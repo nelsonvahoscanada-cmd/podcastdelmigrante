@@ -14,8 +14,15 @@
     card.querySelectorAll(".inv-state").forEach((el) => (el.hidden = el.dataset.state !== state));
     card.setAttribute("aria-busy", state === "cargando" ? "true" : "false");
   };
-  const error = (msg) => {
+  /* Portal de Stripe como camino de recuperación (solo una URL de billing.stripe.com) */
+  const portalOk = (u) => typeof u === "string" && /^https:\/\/billing\.stripe\.com\//.test(u);
+  const error = (msg, portal) => {
     card.querySelector("[data-error-text]").textContent = msg;
+    const a = document.getElementById("pagoPortal");
+    if (a) {
+      a.hidden = !portalOk(portal);
+      if (portalOk(portal)) a.href = portal;
+    }
     show("error");
   };
   const params = new URLSearchParams(location.search);
@@ -45,7 +52,12 @@
   fetch("/pagos/enlace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })
     .then((r) => r.json().catch(() => ({})))
     .then((d) => {
-      if (!d.ok) return error(d.error || "No pudimos comprobar tu enlace de pago.");
+      if (!d.ok) return error(d.error || "No pudimos comprobar tu enlace de pago.", d.portal);
+      const aviso = document.getElementById("pagoAviso");
+      if (aviso) {
+        aviso.textContent = d.aviso || "";
+        aviso.hidden = !d.aviso;
+      }
       version = d.condiciones.version;
       card.querySelector("[data-for]").textContent = "Para: " + d.negocio;
       document.getElementById("pagoTest").hidden = !d.modoPrueba;
@@ -85,6 +97,12 @@
       .then((d) => {
         if (d.ok && /^https:\/\/checkout\.stripe\.com\//.test(d.url)) {
           location.assign(d.url);
+          return;
+        }
+        /* Estados que no admiten un nuevo cobro: se muestra el mensaje y, si
+           corresponde, el portal de Stripe (sin volver a ofrecer el pago). */
+        if (d.portal || d.estado === "pago_en_proceso" || (d.estado && /^suscripcion_/.test(d.estado))) {
+          error(d.error, d.portal);
           return;
         }
         throw new Error(d.error || "No pudimos abrir la página de pago.");

@@ -37,7 +37,16 @@ export const LINK_ID_RE = /^PAY-\d{8}-[A-Z2-9]{6}$/;
 export const TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;
 const SESSION_RE = /^cs_(test|live)_[A-Za-z0-9]{10,}$/;
 const DEFAULTS = { grace_days: 7, link_ttl_days: 7, delivery_business_days: 10, refund_window_days: 30 };
-const LIVE_STATUSES = ["incomplete", "trialing", "active", "past_due", "unpaid", "paused"];
+/* Suscripción CONTRATADA: el primer pago se hizo (o está en prueba). Solo
+   estas impiden contratar otra vez y solo una puede existir por membresía
+   (índice idx_billing_subs_one_contracted, migración 0007). */
+export const SUSCRIPCION_CONTRATADA = ["trialing", "active", "past_due", "unpaid", "paused"];
+/* INTENTO de contratación: Stripe Checkout crea la suscripción «incomplete»
+   cuando el primer cobro falla; pasa a «incomplete_expired» si no se paga.
+   Se conserva como historial y nunca bloquea un nuevo intento. */
+export const INTENTO_DE_PAGO = ["incomplete", "incomplete_expired"];
+const ESTADO_CONTRATADA = { active: "suscripcion_activa", trialing: "suscripcion_en_prueba", past_due: "suscripcion_pago_pendiente", unpaid: "suscripcion_impagada", paused: "suscripcion_pausada" };
+const enLista = (lista) => lista.map(() => "?").join(",");
 const INVOICE_RANK = { draft: 0, open: 1, uncollectible: 2, void: 3, paid: 3 };
 /* El estado de una factura solo avanza; la comparación va dentro del UPSERT. */
 const RANGO_SQL = (col) => `(CASE ${col} ${Object.entries(INVOICE_RANK).map(([k, v]) => `WHEN '${k}' THEN ${v}`).join(" ")} ELSE 0 END)`;
@@ -181,8 +190,8 @@ export async function crearEnlacePago(db, { applicationId, actor, livemode = 0, 
     const ok = await puedeCobrar(db, m.id);
     if (!ok.ok) throw fail(ok.motivo, "Esta membresía no admite cobros (" + ok.motivo + ").");
   }
-  const live = await db.prepare(`SELECT 1 AS x FROM billing_subscriptions WHERE membership_id = ? AND status IN (${LIVE_STATUSES.map(() => "?").join(",")})`).bind(m.id, ...LIVE_STATUSES).first();
-  if (live) throw fail("ya_suscrita", "La membresía ya tiene una suscripción vigente.");
+  const live = await db.prepare(`SELECT 1 AS x FROM billing_subscriptions WHERE membership_id = ? AND status IN (${enLista(SUSCRIPCION_CONTRATADA)})`).bind(m.id, ...SUSCRIPCION_CONTRATADA).first();
+  if (live) throw fail("ya_suscrita", "La membresía ya tiene una suscripción contratada.");
   const cfg = await settings(db);
   const token = newToken();
   const link = { id: newLinkId(now), expires_at: new Date(now.getTime() + cfg.link_ttl_days * 86400000).toISOString() };
@@ -214,9 +223,13 @@ export async function enlacePorToken(db, token, now = new Date()) {
   if (l.status === "vencido" || l.expires_at <= now.toISOString()) return { estado: "vencido", link: l };
   const ok = await puedeCobrar(db, l.membership_id);
   if (!ok.ok) return { estado: "no_permitido", link: l };
-  const live = await db.prepare(`SELECT 1 AS x FROM billing_subscriptions WHERE membership_id = ? AND status IN (${LIVE_STATUSES.map(() => "?").join(",")})`).bind(l.membership_id, ...LIVE_STATUSES).first();
-  if (live) return { estado: "ya_suscrita", link: l };
-  return { estado: "valido", link: l };
+  /* Una suscripción contratada: cada estado tiene su propio mensaje y camino
+     de recuperación (portal de Stripe), nunca un cobro nuevo. */
+  const contratada = await db.prepare(`SELECT status FROM billing_subscriptions WHERE membership_id = ? AND status IN (${enLista(SUSCRIPCION_CONTRATADA)}) ORDER BY created_at DESC LIMIT 1`).bind(l.membership_id, ...SUSCRIPCION_CONTRATADA).first();
+  if (contratada) return { estado: ESTADO_CONTRATADA[contratada.status], link: l };
+  /* Un intento anterior sin pagar no bloquea: se informa y se puede reintentar. */
+  const intento = await db.prepare(`SELECT status FROM billing_subscriptions WHERE membership_id = ? AND status IN (${enLista(INTENTO_DE_PAGO)}) ORDER BY created_at DESC LIMIT 1`).bind(l.membership_id, ...INTENTO_DE_PAGO).first();
+  return { estado: "valido", link: l, intentoAnterior: intento ? intento.status : null };
 }
 
 /* ---------- Checkout ---------- */
@@ -230,8 +243,19 @@ export async function crearCheckout(env, db, { token, termsVersion, siteOrigin, 
   const r = await enlacePorToken(db, token, now);
   if (r.estado !== "valido") throw fail(r.estado, r.estado === "invalido" ? 404 : 409);
   const l = r.link;
-  if (l.checkout_session_id && l.checkout_url && l.checkout_expires_at > new Date(now.getTime() + 60000).toISOString()) {
-    return { url: l.checkout_url, reused: true };
+  const abierta = (x) => x.checkout_session_id && x.checkout_url && x.checkout_expires_at > new Date(now.getTime() + 60000).toISOString();
+  if (abierta(l)) return { url: l.checkout_url, reused: true };
+  /* Hay una sesión anterior (vencida según nuestros datos): se consulta en
+     Stripe antes de crear otra. Si se pagó y el aviso aún no llegó, no se
+     permite un segundo cobro; si sigue abierta, se reutiliza; si venció de
+     verdad, nunca se vuelve a entregar. */
+  if (l.checkout_session_id) {
+    const prev = await stripeRequest(env, "GET", `/v1/checkout/sessions/${l.checkout_session_id}`, {}).catch(() => null);
+    if (prev && prev.status === "complete") throw fail("pago_en_proceso", 409);
+    if (prev && prev.status === "open" && prev.url && prev.expires_at * 1000 > now.getTime() + 60000) {
+      await db.prepare("UPDATE billing_payment_links SET checkout_expires_at = ? WHERE id = ? AND checkout_session_id = ?").bind(iso(prev.expires_at), l.id, prev.id).run();
+      return { url: prev.url, reused: true };
+    }
   }
   const attempts = await db.prepare("SELECT COUNT(*) AS n FROM billing_audit WHERE object_id = ? AND action = 'checkout_creado'").bind(l.id).first();
   const cust = await db.prepare("SELECT stripe_customer_id FROM billing_customers WHERE membership_id = ?").bind(l.membership_id).first();
@@ -258,12 +282,28 @@ export async function crearCheckout(env, db, { token, termsVersion, siteOrigin, 
     params.automatic_tax = { enabled: true };
     if (cust) params.customer_update = { address: "auto" };
   }
-  const session = await stripeRequest(env, "POST", "/v1/checkout/sessions", params, { idempotencyKey: `checkout-${l.id}-${(attempts && attempts.n) || 0}` });
+  /* Clave idempotente = enlace + sesión anterior + intentos: dos peticiones
+     simultáneas que ven el mismo estado piden a Stripe la MISMA sesión. */
+  const previa = l.checkout_session_id || "ninguna";
+  const session = await stripeRequest(env, "POST", "/v1/checkout/sessions", params, { idempotencyKey: `checkout-${l.id}-${previa}-${(attempts && attempts.n) || 0}` });
   if (session.livemode) throw fail("modo_real", 503);
-  await db.batch([
-    db.prepare("UPDATE billing_payment_links SET checkout_session_id = ?, checkout_url = ?, checkout_expires_at = ?, terms_version = ?, accepted_at = ? WHERE id = ? AND status = 'pendiente'").bind(session.id, session.url, iso(session.expires_at || expiresAt), TERMS_VERSION, now.toISOString(), l.id),
-    db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) VALUES (?, 'cliente', 'checkout_creado', ?, ?, ?)").bind(now.toISOString(), l.membership_id, l.id, `Condiciones ${TERMS_VERSION} aceptadas`),
+  /* Solo se guarda si nadie guardó otra sesión entretanto (comparación atómica). */
+  const out = await db.batch([
+    db.prepare("UPDATE billing_payment_links SET checkout_session_id = ?, checkout_url = ?, checkout_expires_at = ?, terms_version = ?, accepted_at = ? WHERE id = ? AND status = 'pendiente' AND checkout_session_id IS ?").bind(session.id, session.url, iso(session.expires_at || expiresAt), TERMS_VERSION, now.toISOString(), l.id, l.checkout_session_id || null),
+    /* Una fila por sesión realmente guardada en el enlace */
+    db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) SELECT ?, 'cliente', 'checkout_creado', ?, ?, ? WHERE EXISTS (SELECT 1 FROM billing_payment_links WHERE id = ? AND checkout_session_id = ?) AND NOT EXISTS (SELECT 1 FROM billing_audit WHERE object_id = ? AND action = 'checkout_creado' AND detail LIKE ?)")
+      .bind(now.toISOString(), l.membership_id, l.id, `Condiciones ${TERMS_VERSION} aceptadas · ${session.id}`, l.id, session.id, l.id, "%" + session.id),
   ]);
+  if (!cambios(out[0])) {
+    const actual = await db.prepare("SELECT * FROM billing_payment_links WHERE id = ?").bind(l.id).first();
+    if (actual && actual.checkout_session_id !== session.id) {
+      /* Otra petición guardó su sesión primero: esta nunca se entrega y se
+         cierra en Stripe para que no quede una segunda sesión utilizable. */
+      await stripeRequest(env, "POST", `/v1/checkout/sessions/${session.id}/expire`, {}).catch(() => {});
+      if (actual.status === "pendiente" && abierta(actual)) return { url: actual.checkout_url, reused: true };
+      throw fail("en_curso", 409);
+    }
+  }
   return { url: session.url, reused: false };
 }
 
@@ -358,7 +398,9 @@ async function aplicar(env, db, event, obj) {
       return { result: "aplicado" };
     }
     case "checkout.session.expired": {
-      await db.prepare("UPDATE billing_payment_links SET checkout_session_id = NULL, checkout_url = NULL, checkout_expires_at = NULL WHERE checkout_session_id = ? AND status = 'pendiente'").bind(obj.id).run();
+      /* Se conserva el identificador (para consultarlo en Stripe) y se marca
+         vencida: su URL ya no se entrega nunca. */
+      await db.prepare("UPDATE billing_payment_links SET checkout_expires_at = ? WHERE checkout_session_id = ? AND status = 'pendiente'").bind(iso(event.created) || nowIso(), obj.id).run();
       return { result: "aplicado", detail: "sesión vencida: el enlace puede usarse otra vez" };
     }
     case "customer.subscription.created":
@@ -373,7 +415,7 @@ async function aplicar(env, db, event, obj) {
       if (!subId) return { result: "ignorado", detail: "factura sin suscripción" };
       /* La suscripción primero (estado y orden), luego la factura desde la API */
       const s = await sincronizarSuscripcion(env, db, subId, event.created);
-      if (s.result === "rechazado") return s;
+      if (s.result === "rechazado" && !s.duplicada) return s;
       /* Factura desde la API (fuente de verdad) con el cargo y su transacción
          de saldo: así se obtienen el cargo, el pago y la comisión real en una
          sola consulta. Si la API falla, se usa el evento y la conciliación
@@ -382,12 +424,21 @@ async function aplicar(env, db, event, obj) {
         console.error("Factura no disponible en la API; se usa el evento", obj.id, (e && (e.code || e.status)) || "error");
         return obj;
       });
-      await guardarFactura(env, db, inv, subId);
+      await guardarFactura(env, db, inv, subId, { membershipId: s.duplicada ? s.membershipId : null });
+      if (s.duplicada) {
+        /* Cobro en una segunda suscripción de la misma membresía: la factura
+           queda registrada (nada se oculta) y se alerta para revisión humana.
+           Nunca se devuelve dinero automáticamente. */
+        if (inv.status === "paid") await auditUnaVez(db, "alerta_critica_cobro_duplicado", s.membershipId, inv.id, `Factura ${inv.number || inv.id} cobrada en la suscripción ${subId}, distinta de la contratada`);
+        return { result: "aplicado", detail: "cobro en suscripción duplicada: revisión humana" };
+      }
       const sub = await db.prepare("SELECT membership_id FROM billing_subscriptions WHERE stripe_subscription_id = ?").bind(subId).first();
       if (event.type === "invoice.payment_failed" && sub) {
         /* Un aviso de rechazo que llega tarde (la factura ya está pagada) no
            vuelve a abrir el período de gracia. */
-        if (inv.status !== "paid") await db.prepare("UPDATE billing_subscriptions SET first_failed_at = COALESCE(first_failed_at, ?), updated_at = ? WHERE stripe_subscription_id = ? AND status <> 'active'").bind(iso(event.created), nowIso(), subId).run();
+        /* Solo una renovación rechazada de una suscripción contratada abre la
+           gracia; el rechazo del primer pago (intento «incomplete») no. */
+        if (inv.status !== "paid" && (inv.billing_reason || obj.billing_reason) !== "subscription_create") await db.prepare("UPDATE billing_subscriptions SET first_failed_at = COALESCE(first_failed_at, ?), updated_at = ? WHERE stripe_subscription_id = ? AND status IN ('past_due', 'unpaid')").bind(iso(event.created), nowIso(), subId).run();
         await audit(db, "stripe", "pago_rechazado", sub.membership_id, obj.id, `intento ${obj.attempt_count || 1}`);
       }
       if (event.type === "invoice.paid" && sub) {
@@ -475,13 +526,16 @@ export async function sincronizarSuscripcion(env, db, subscriptionId, _eventCrea
        membresía. Se relee esa otra en la API: si ya terminó, se corrige y se
        reintenta; si sigue vigente, es un duplicado real y queda como alerta
        para revisión humana. Nunca se sobrescribe. */
-    const otra = await db.prepare(`SELECT stripe_subscription_id FROM billing_subscriptions WHERE membership_id = ? AND stripe_subscription_id <> ? AND status IN (${LIVE_STATUSES.map(() => "?").join(",")})`).bind(mid, s.id, ...LIVE_STATUSES).first();
+    /* Con el índice nuevo (0007) solo choca con otra CONTRATADA; con el antiguo
+       también con un intento «incomplete», que se relee por si ya venció. */
+    const bloqueantes = [...SUSCRIPCION_CONTRATADA, "incomplete"];
+    const otra = await db.prepare(`SELECT stripe_subscription_id, status FROM billing_subscriptions WHERE membership_id = ? AND stripe_subscription_id <> ? AND status IN (${enLista(bloqueantes)}) ORDER BY created_at DESC`).bind(mid, s.id, ...bloqueantes).first();
     if (otra && !reintento) {
       await sincronizarSuscripcion(env, db, otra.stripe_subscription_id, 0, { reintento: true });
       return sincronizarSuscripcion(env, db, s.id, 0, { reintento: true });
     }
-    await auditUnaVez(db, "alerta_suscripcion_duplicada", mid, s.id, `Otra suscripción vigente: ${otra ? otra.stripe_subscription_id : "?"}`);
-    return { result: "rechazado", detail: "otra suscripción vigente para la membresía" };
+    await auditUnaVez(db, "alerta_critica_suscripcion_duplicada", mid, s.id, `Otra suscripción: ${otra ? `${otra.stripe_subscription_id} (${otra.status})` : "?"} · estado de esta: ${s.status}`);
+    return { result: "rechazado", detail: "otra suscripción contratada para la membresía", duplicada: true, membershipId: mid };
   }
   if (!cambios(r)) return { result: "ignorado", detail: "ya hay un estado más reciente" };
   if (customer) await db.prepare("INSERT OR IGNORE INTO billing_customers (membership_id, stripe_customer_id, livemode, created_at) VALUES (?, ?, 0, ?)").bind(mid, customer, nowIso()).run();
@@ -509,7 +563,7 @@ async function alertasCancelacion(db, s, mid) {
 
 /* Guarda la factura (subtotal, impuestos y total por separado). Su estado solo
    avanza: un evento antiguo no devuelve una factura pagada a «abierta». */
-export async function guardarFactura(env, db, inv, subscriptionId) {
+export async function guardarFactura(env, db, inv, subscriptionId, { membershipId = null } = {}) {
   const sub = await db.prepare("SELECT membership_id FROM billing_subscriptions WHERE stripe_subscription_id = ?").bind(subscriptionId).first();
   const line = (inv.lines && inv.lines.data && inv.lines.data[0]) || {};
   const taxes = (inv.total_taxes || inv.total_tax_amounts || []).map((t) => ({ amount: t.amount, rate: t.tax_rate_details || t.tax_rate || null, taxable: t.taxable_amount }));
@@ -528,7 +582,7 @@ export async function guardarFactura(env, db, inv, subscriptionId) {
        WHERE ${RANGO_SQL("excluded.status")} >= ${RANGO_SQL("billing_invoices.status")}`
     )
     .bind(
-      inv.id, subscriptionId, sub ? sub.membership_id : null, typeof inv.customer === "object" ? inv.customer && inv.customer.id : inv.customer || null, inv.number || null, inv.status, inv.billing_reason || null, inv.currency || null,
+      inv.id, subscriptionId, sub ? sub.membership_id : membershipId, typeof inv.customer === "object" ? inv.customer && inv.customer.id : inv.customer || null, inv.number || null, inv.status, inv.billing_reason || null, inv.currency || null,
       inv.subtotal != null ? inv.subtotal : null, tax || 0, inv.total != null ? inv.total : null, inv.amount_paid != null ? inv.amount_paid : null, JSON.stringify(taxes), addr.state || null, pi, charge,
       inv.hosted_invoice_url || null, inv.invoice_pdf || null, iso(line.period && line.period.start), iso(line.period && line.period.end), iso(paidAt), inv.attempt_count != null ? inv.attempt_count : null, iso(inv.next_payment_attempt),
       inv.livemode ? 1 : 0, inv.created || null, nowIso(), nowIso()
@@ -602,7 +656,8 @@ ${portal}
    beneficios es una decisión comercial posterior (nunca automática). */
 export function estadoFinanciero(sub, cfg, now = new Date()) {
   if (!sub) return { estado: "sin_suscripcion" };
-  if (sub.status === "canceled" || sub.status === "incomplete_expired") return { estado: "cancelada" };
+  if (sub.status === "incomplete_expired") return { estado: "sin_suscripcion" };
+  if (sub.status === "canceled") return { estado: "cancelada" };
   if (sub.status === "incomplete") return { estado: "pendiente_pago" };
   if (sub.first_failed_at || sub.status === "past_due" || sub.status === "unpaid") {
     const desde = sub.first_failed_at ? new Date(sub.first_failed_at) : now;
@@ -694,7 +749,7 @@ export async function revocarEnlace(db, { linkId, actor, now = new Date() }) {
 
 /* Cancelar al final del período (cancelar = true) o deshacerlo (false). */
 export async function cancelarAlFinal(env, db, { membershipId, actor, cancelar, now = new Date() }) {
-  const sub = await db.prepare(`SELECT stripe_subscription_id, cancel_at_period_end FROM billing_subscriptions WHERE membership_id = ? AND status IN (${LIVE_STATUSES.map(() => "?").join(",")})`).bind(membershipId, ...LIVE_STATUSES).first();
+  const sub = await db.prepare(`SELECT stripe_subscription_id, cancel_at_period_end FROM billing_subscriptions WHERE membership_id = ? AND status IN (${enLista(SUSCRIPCION_CONTRATADA)})`).bind(membershipId, ...SUSCRIPCION_CONTRATADA).first();
   if (!sub) throw Object.assign(new Error("sin_suscripcion"), { code: "sin_suscripcion" });
   if (!!sub.cancel_at_period_end === !!cancelar) return { ok: true, sinCambios: true };
   await stripeRequest(env, "POST", `/v1/subscriptions/${sub.stripe_subscription_id}`, { cancel_at_period_end: !!cancelar }, { idempotencyKey: `${cancelar ? "cancelar" : "reactivar"}-${sub.stripe_subscription_id}-${now.toISOString().slice(0, 16)}` });

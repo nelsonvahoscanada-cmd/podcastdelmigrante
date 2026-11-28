@@ -366,3 +366,38 @@ test("página de confirmación: no afirma que se envió un correo; remite al por
   assert.ok(html.includes("Tu pago está confirmado. Puedes consultar y descargar tu recibo y tu factura desde el portal seguro de Stripe."));
   assert.ok(!/te envió por correo|recibirás el recibo por correo/.test(html));
 });
+
+test("panel: un intento «incomplete» no cuenta en el MRR ni aparece en gracia; con una contratación posterior se muestra la contratada", async () => {
+  addApplication("SOL-20261128-INTEN1");
+  const { body } = await call(post("/api/facturacion/enlaces", { applicationId: "SOL-20261128-INTEN1", confirm: true }));
+  const mid = body.membershipId;
+  const intento = S.addSubscription({ status: "incomplete", metadata: { membership_id: mid } });
+  await P.sincronizarSuscripcion(env, db(), intento.id);
+  let r = (await get("/api/facturacion/resumen")).body;
+  assert.equal(r.mrr.centavos, 0);
+  assert.equal(r.conteos.en_gracia, 0);
+  let s = (await get("/api/facturacion/suscripciones")).body.suscripciones.find((x) => x.membership_id === mid);
+  assert.equal(s.financiero, "pendiente_pago");
+  const contratada = S.addSubscription({ status: "active", metadata: { membership_id: mid } });
+  await P.sincronizarSuscripcion(env, db(), contratada.id);
+  r = (await get("/api/facturacion/resumen")).body;
+  assert.equal(r.mrr.centavos, 2499);
+  s = (await get("/api/facturacion/suscripciones")).body.suscripciones.find((x) => x.membership_id === mid);
+  assert.equal(s.stripe_subscription_id, contratada.id, "se muestra la contratada, no el intento");
+  assert.equal(s.financiero, "al_dia");
+  assert.equal(r.alertas_criticas, 0);
+  /* Un intento que llega a la base DESPUÉS de la contratada (evento tardío) no la oculta */
+  const tardio = S.addSubscription({ status: "incomplete", metadata: { membership_id: mid } });
+  await new Promise((res) => setTimeout(res, 5));
+  await P.sincronizarSuscripcion(env, db(), tardio.id);
+  s = (await get("/api/facturacion/suscripciones")).body.suscripciones.find((x) => x.membership_id === mid);
+  assert.equal(s.stripe_subscription_id, contratada.id);
+  assert.equal((await get("/api/facturacion/resumen")).body.mrr.centavos, 2499);
+});
+
+test("página de pago: aviso de intento anterior y portal como recuperación, sin estilos ni scripts en línea", () => {
+  const html = readFileSync(new URL("../../pago.html", import.meta.url), "utf8");
+  assert.match(html, /id="pagoAviso"/);
+  assert.match(html, /id="pagoPortal"/);
+  assert.ok(!/ style=/.test(html));
+});

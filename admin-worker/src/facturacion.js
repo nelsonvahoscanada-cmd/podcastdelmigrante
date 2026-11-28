@@ -105,7 +105,8 @@ export async function suscripciones(db, f = {}, now = new Date()) {
               (SELECT expires_at FROM billing_payment_links l WHERE l.membership_id = m.id ORDER BY l.created_at DESC LIMIT 1) AS enlace_vence
          FROM business_memberships m
          LEFT JOIN business_applications a ON a.id = m.application_id
-         LEFT JOIN billing_subscriptions s ON s.stripe_subscription_id = (SELECT stripe_subscription_id FROM billing_subscriptions x WHERE x.membership_id = m.id ORDER BY x.created_at DESC LIMIT 1)
+         LEFT JOIN billing_subscriptions s ON s.stripe_subscription_id = (SELECT stripe_subscription_id FROM billing_subscriptions x WHERE x.membership_id = m.id
+                ORDER BY (x.status IN ('trialing','active','past_due','unpaid','paused')) DESC, x.created_at DESC LIMIT 1)
         WHERE m.plan = 'PREMIUM_PAID' AND NOT EXISTS (SELECT 1 FROM billing_protected p WHERE p.business_id = m.business_id)
           ${f.empresa ? "AND (m.business_name LIKE ? OR m.business_id LIKE ? OR m.id LIKE ?)" : ""}
         ORDER BY m.created_at DESC`
@@ -149,6 +150,7 @@ export async function resumen(db, f = {}, now = new Date()) {
   const eb = f.empresa ? [like(f.empresa)] : [];
   const PAGO = "m.plan = 'PREMIUM_PAID' AND NOT EXISTS (SELECT 1 FROM billing_protected p WHERE p.business_id = m.business_id)";
   const mrr = await db.prepare(`SELECT COALESCE(SUM(s.amount), 0) AS c, COUNT(*) AS n, COALESCE(SUM(CASE WHEN s.cancel_at_period_end = 1 THEN s.amount ELSE 0 END), 0) AS pc, SUM(CASE WHEN s.cancel_at_period_end = 1 THEN 1 ELSE 0 END) AS pn FROM billing_subscriptions s JOIN business_memberships m ON m.id = s.membership_id WHERE ${PAGO} AND s.status IN ('active','past_due','trialing')${empresa}`).bind(...eb).first();
+  const criticas = await db.prepare(`SELECT COUNT(*) AS n FROM billing_audit a LEFT JOIN business_memberships m ON m.id = a.membership_id WHERE a.action LIKE 'alerta_critica%'${empresa}`).bind(...eb).first();
   const alertasCancel = await db.prepare(`SELECT COUNT(*) AS n FROM billing_audit a LEFT JOIN business_memberships m ON m.id = a.membership_id WHERE a.action IN ('alerta_cancelacion_programada','alerta_cancelacion_inesperada')${empresa}`).bind(...eb).first();
   const fact = await db
     .prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(i.subtotal),0) AS ingresos, COALESCE(SUM(i.tax),0) AS impuestos, COALESCE(SUM(i.amount_paid),0) AS cobrado, COALESCE(SUM(i.stripe_fee),0) AS comisiones, SUM(CASE WHEN i.stripe_fee IS NULL THEN 1 ELSE 0 END) AS sin_comision
@@ -178,6 +180,7 @@ export async function resumen(db, f = {}, now = new Date()) {
     cancelacion_programada: { centavos: mrr.pc || 0, suscripciones: mrr.pn || 0 },
     mrr_futuro: { centavos: mrr.c - (mrr.pc || 0), suscripciones: mrr.n - (mrr.pn || 0) },
     alertas_cancelacion: alertasCancel.n,
+    alertas_criticas: criticas.n,
     ingresos: fact.ingresos,
     impuestos: fact.impuestos,
     cobrado: fact.cobrado,

@@ -179,7 +179,7 @@ test("otra suscripción (identificador distinto) para la misma membresía: nunca
   assert.equal(r.resultado, "rechazado");
   assert.equal(n("SELECT COUNT(*) n FROM billing_subscriptions"), 1);
   assert.equal(row("SELECT stripe_subscription_id AS id, status FROM billing_subscriptions").id, sub.id, "la original queda intacta");
-  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'alerta_suscripcion_duplicada' AND object_id = ?", sub2.id), 1);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'alerta_critica_suscripcion_duplicada' AND object_id = ?", sub2.id), 1);
   /* La primera terminó en Stripe pero el aviso aún no llegó: se relee y se acepta la nueva */
   Object.assign(S.subscriptions.get(sub.id), { status: "canceled", canceled_at: 1, ended_at: 1 });
   const r2 = await (await sendEvent(event("customer.subscription.updated", { id: sub2.id, object: "subscription" }))).json();

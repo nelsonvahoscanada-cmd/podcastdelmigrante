@@ -6,17 +6,9 @@
 */
 import { pagosStatus, closedResponse, jsonResponse } from "../_lib/pagos-env.js";
 import { crearCheckout, schemaReady } from "../_lib/pagos.js";
+import { MENSAJES, CON_PORTAL, portalDe } from "../_lib/pagos-mensajes.js";
 
 const SITE_ORIGIN = "https://podcastdelmigrante.com";
-const MENSAJES = {
-  condiciones: "Las condiciones cambiaron: recarga la página y vuelve a revisarlas.",
-  invalido: "Este enlace de pago no es válido.",
-  vencido: "Este enlace de pago venció. Escríbenos y te enviamos uno nuevo.",
-  usado: "Este enlace de pago ya se usó.",
-  revocado: "Este enlace de pago ya no está activo.",
-  no_permitido: "Este enlace no requiere ningún pago.",
-  ya_suscrita: "Tu suscripción ya está activa.",
-};
 
 function originOf(request, env) {
   const url = new URL(request.url);
@@ -37,7 +29,10 @@ export async function onRequestPost({ request, env }) {
     const r = await crearCheckout(env, env.PAGOS_DB, { token: body.token, termsVersion: body.condiciones, siteOrigin: originOf(request, env) });
     return jsonResponse({ ok: true, url: r.url });
   } catch (e) {
-    if (e && e.status && MENSAJES[e.code]) return jsonResponse({ ok: false, estado: e.code, error: MENSAJES[e.code] }, e.status);
+    if (e && e.status && MENSAJES[e.code]) {
+      const portal = CON_PORTAL.has(e.code) ? portalDe(env) : null;
+      return jsonResponse({ ok: false, estado: e.code, error: MENSAJES[e.code], ...(portal ? { portal } : {}) }, e.status);
+    }
     console.error("Checkout no creado", (e && (e.code || e.status)) || "error");
     return jsonResponse({ ok: false, error: "No pudimos abrir la página de pago. Intenta de nuevo en unos minutos." }, 502);
   }

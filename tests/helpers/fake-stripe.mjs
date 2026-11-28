@@ -81,9 +81,17 @@ export function fakeStripe({ livemode = false } = {}) {
     const body = new URLSearchParams(init.body || "");
     let out;
     if (method === "POST" && u.pathname === "/v1/checkout/sessions") {
-      out = { id: "cs_test_" + id("sess").replace(/[^A-Za-z0-9]/g, ""), object: "checkout.session", livemode, url: "https://checkout.stripe.com/c/pay/" + seq, expires_at: Number(body.get("expires_at")), mode: body.get("mode"),
+      out = { id: "cs_test_" + id("sess").replace(/[^A-Za-z0-9]/g, ""), object: "checkout.session", livemode, status: "open", url: "https://checkout.stripe.com/c/pay/" + seq, expires_at: Number(body.get("expires_at")), mode: body.get("mode"),
         client_reference_id: body.get("client_reference_id"), customer: body.get("customer"), customer_email: body.get("customer_email"), params: Object.fromEntries(body) };
       S.sessions.set(out.id, out);
+    } else if (method === "GET" && /^\/v1\/checkout\/sessions\/[^/]+$/.test(u.pathname)) {
+      out = S.sessions.get(u.pathname.split("/").pop());
+      if (!out) return notFound();
+    } else if (method === "POST" && /^\/v1\/checkout\/sessions\/[^/]+\/expire$/.test(u.pathname)) {
+      out = S.sessions.get(u.pathname.split("/")[4]);
+      if (!out) return notFound();
+      if (out.status !== "open") return json({ error: { type: "invalid_request_error", message: "Only open sessions can be expired" } }, 400);
+      out.status = "expired";
     } else if (method === "GET" && /^\/v1\/subscriptions\/[^/]+$/.test(u.pathname)) {
       out = S.subscriptions.get(u.pathname.split("/").pop());
       if (!out) return notFound();

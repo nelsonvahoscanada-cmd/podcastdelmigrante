@@ -31,6 +31,16 @@ Después aplica las migraciones **en esa base**, desde una terminal con Wrangler
 
 Comprobación: la consola de D1 de la base de pruebas debe mostrar las tablas `billing_*` y 5 filas en `billing_protected`. **No ejecutes este comando sobre `podcastdelmigrante-directorio`**, que es la base de producción.
 
+#### Migración 0007 (índice de una sola suscripción contratada)
+
+Cuando el primer cobro falla, Stripe Checkout deja una suscripción «incomplete». La 0007 cambia el índice para que solo cuente las suscripciones **contratadas** (`trialing`, `active`, `past_due`, `unpaid`, `paused`). Así un intento fallido no impide registrar una contratación nueva y pagada.
+
+- **Base de pruebas** (ya tiene 0001 a 0006): aplicar solo `0007_suscripcion_contratada.sql`.
+  - Primero crea el índice nuevo y después elimina el antiguo, así que nunca queda una ventana sin protección.
+  - No cambia ningún dato ni los triggers.
+- **Instalación nueva** (por ejemplo, la futura de producción): aplicar 0001 a 0007 en orden. La 0006 no se modifica.
+- **Reversión:** está comentada al final de la 0007. Solo es posible mientras ninguna membresía tenga a la vez un intento «incomplete» y una suscripción contratada.
+
 ### 2. Stripe en modo de prueba (cuenta existente de eRadio Global Corp.)
 
 No crees otra cuenta. Activa **Test mode** (o un *Sandbox*) en el panel de Stripe.

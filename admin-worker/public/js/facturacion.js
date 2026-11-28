@@ -76,6 +76,7 @@
       tile(String(c.gracia_vencida), "Gracia vencida", "Beneficios suspendibles; el perfil no se borra", c.gracia_vencida ? "tile--alerta" : ""),
       tile(String(c.pagos_rechazados_periodo), "Pagos rechazados", "En el período"),
       tile(String(c.canceladas_periodo), "Canceladas", "Suscripciones terminadas en el período"),
+      tile(String(r.alertas_criticas || 0), "Alertas críticas", "Cobros o suscripciones duplicadas: revisión humana en la auditoría", r.alertas_criticas ? "tile--alerta" : ""),
       tile(String(r.alertas_cancelacion), "Alertas de cancelación", "Cancelaciones no pedidas: revisar en la auditoría", r.alertas_cancelacion ? "tile--alerta" : ""),
     ].join("");
     const note = $("#feeNote");

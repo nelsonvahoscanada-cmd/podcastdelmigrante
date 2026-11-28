@@ -90,6 +90,7 @@
 
       <div class="inv-state" data-state="valido" hidden>
         <p class="inv-for" data-for></p>
+        <p class="pago-aviso" id="pagoAviso" role="status" hidden></p>
         <div class="inv-price" aria-label="24.99 dólares canadienses al mes más impuestos aplicables">
           <span class="inv-price__label">Perfil Empresarial Premium</span>
           <span class="inv-price__amount">$24.99</span>
@@ -114,6 +115,7 @@
 
       <div class="inv-state" data-state="error" hidden>
         <p class="inv-lead" data-error-text></p>
+        <a class="reg-btn reg-btn--primary" id="pagoPortal" href="#" rel="noopener" hidden>Abrir el portal seguro de Stripe</a>
         <p class="inv-small">¿Necesitas ayuda? Escríbenos a <a href="mailto:podcastdelmigrante@gmail.com?subject=Pago%20Perfil%20Premium">podcastdelmigrante@gmail.com</a>.</p>
         <a class="reg-btn reg-btn--outline" href="planes-directorio">Ver los planes del directorio</a>
       </div>

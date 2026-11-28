@@ -12,6 +12,7 @@
 .pago-card .inv-actions { text-align: center; }
 .pago-card .inv-cta[disabled] { opacity: 0.45; cursor: not-allowed; }
 .pago-error { color: #a12a1b; font-weight: 700; }
+.pago-aviso { margin: 0 auto 16px; padding: 10px 14px; max-width: 46ch; border-left: 4px solid #6f9a03; border-radius: 8px; background: #eef4e0; color: #111; font-weight: 600; }
 .pago-ok { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; font-size: 2rem; font-weight: 700; color: #fff; background: var(--verde, #6f9a03); }
 .pago-card .inv-lead { text-align: center; }
 .pago-card .reg-btn--outline { display: block; width: fit-content; margin: 18px auto 0; }
