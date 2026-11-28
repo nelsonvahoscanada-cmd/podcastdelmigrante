@@ -70,7 +70,7 @@ export const STRIPE_API_VERSION = "2025-01-27.acacia";
    2025-03-31.basil) y Stripe rechaza la consulta entera si se pide. */
 export const EXPANSIONES_VALIDAS = {
   invoice: ["charge", "charge.balance_transaction", "payment_intent"],
-  charge: ["balance_transaction"],
+  charge: ["balance_transaction", "refunds"],
 };
 
 /* Llamada a la API. `idempotencyKey` evita cobros u objetos duplicados si la

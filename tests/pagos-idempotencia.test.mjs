@@ -74,31 +74,40 @@ test("simulador estricto: la misma clave con otros parámetros es 400 idempotenc
   await assert.rejects(stripeRequest(env, "POST", "/v1/checkout/sessions", { mode: "subscription", customer: "cus_1", customer_email: "a@example.com" }), (e) => e.status === 400);
 });
 
-test("INCIDENTE DEMTS3: sesión creada pero no guardada; el reintento 4 min 37 s después recupera LA MISMA sesión (sin 400 ni 502)", async () => {
+test("INCIDENTE DEMTS3: sesión creada pero no guardada → se CIERRA en Stripe al instante; el reintento 4 min 37 s después entrega UNA sesión nueva (sin 400 ni 502)", async () => {
   const l = await enlace();
-  const t1 = enTramo(194); /* 21:33:14 dentro del tramo 21:30–21:40 */
-  const t2 = enTramo(471); /* 21:37:51, mismo tramo */
   const volver = fallaGuardadoUnaVez();
-  await assert.rejects(crear(l, t1));
+  await assert.rejects(crear(l, enTramo(194)));
   volver();
-  assert.equal(S.sessions.size, 1, "Stripe creó la sesión");
-  assert.equal(row("SELECT checkout_session_id AS s FROM billing_payment_links").s, null, "pero no quedó guardada");
-  const r = await crear(l, t2);
-  assert.deepEqual(S.rejected, [], "Stripe no rechaza la repetición");
-  assert.equal(S.sessions.size, 1, "no se crea otra sesión: se recupera la huérfana");
-  assert.equal(r.url, [...S.sessions.values()][0].url);
-  assert.equal(row("SELECT checkout_session_id AS s FROM billing_payment_links").s, [...S.sessions.values()][0].id);
-  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'checkout_creado'"), 1);
+  const huerfana = [...S.sessions.values()][0];
+  assert.equal(huerfana.status, "expired", "la sesión no guardada se cierra: nunca queda utilizable");
+  assert.ok(row("SELECT detail FROM billing_audit WHERE action = 'error_checkout'").detail.includes(huerfana.id), "el fallo queda registrado con la sesión");
+  const r = await crear(l, enTramo(471));
+  assert.deepEqual(S.rejected, [], "Stripe no rechaza nada");
+  const abiertas = [...S.sessions.values()].filter((x) => x.status === "open");
+  assert.equal(abiertas.length, 1, "una sola sesión utilizable");
+  assert.equal(r.url, abiertas[0].url);
+  assert.equal(row("SELECT checkout_session_id AS s FROM billing_payment_links").s, abiertas[0].id);
 });
 
-test("la repetición devuelve una sesión que ya no está abierta (cerrada en Stripe): nunca se entrega; respuesta «en curso»", async () => {
+test("la repetición devuelve una sesión ya cerrada: nunca se entrega; se entrega UNA nueva, también con peticiones simultáneas", async () => {
   const l = await enlace();
   const volver = fallaGuardadoUnaVez();
   await assert.rejects(crear(l, enTramo(20)));
   volver();
-  [...S.sessions.values()][0].status = "expired";
-  await assert.rejects(crear(l, enTramo(40)), (e) => e.code === "en_curso" && e.status === 409);
-  assert.equal(row("SELECT checkout_session_id AS s FROM billing_payment_links").s, null, "la sesión cerrada no se guarda");
+  const urls = await Promise.all([1, 2, 3].map(() => crear(l, enTramo(40)).then((x) => x.url)));
+  assert.equal(new Set(urls).size, 1, "la misma sesión nueva para todas");
+  assert.equal([...S.sessions.values()].filter((x) => x.status === "open").length, 1);
+  assert.ok(!urls.includes([...S.sessions.values()][0].url), "la cerrada no se entrega");
+});
+
+test("dos peticiones en tramos DISTINTOS de 10 minutos: la segunda reutiliza la sesión guardada; nunca dos sesiones utilizables", async () => {
+  const l = await enlace();
+  const a = await crear(l, enTramo(590));
+  const b = await crear(l, enTramo(610));
+  assert.equal(b.url, a.url);
+  assert.equal(b.reused, true);
+  assert.equal(S.sessions.size, 1);
 });
 
 test("reintento en OTRO tramo tras un guardado fallido: sesión nueva guardada; la huérfana nunca se entrega y vence sola", async () => {
@@ -111,7 +120,7 @@ test("reintento en OTRO tramo tras un guardado fallido: sesión nueva guardada; 
   assert.deepEqual(S.rejected, []);
   assert.notEqual(r.url, huerfana.url, "la huérfana no se entrega");
   assert.equal(row("SELECT checkout_session_id AS s FROM billing_payment_links").s, [...S.sessions.values()][1].id);
-  assert.ok(huerfana.expires_at - S.ahora() <= 4200, "y vence sola en menos de 70 minutos");
+  assert.equal(huerfana.status, "expired", "la huérfana se cerró en Stripe al fallar el guardado");
 });
 
 test("parámetros que cambian entre intentos (aparece el cliente en Stripe): otra clave, nunca un 400 de idempotencia", async () => {
@@ -277,4 +286,45 @@ test("conciliación: una factura PAGADA en Stripe cuyo aviso se perdió se regis
   assert.equal(n("SELECT COUNT(*) n FROM billing_invoices"), 2);
   assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'primer_pago_confirmado'"), 1);
   assert.deepEqual(S.rejected, []);
+});
+
+test("sesión huérfana: aunque llegara a completarse (imposible: su URL nunca se entregó y se cierra), el cobro no se oculta: queda registrado y alertado si duplica", async () => {
+  const l = await enlace();
+  const a = await crear(l);
+  const s1 = [...S.sessions.values()][0];
+  const send = async (ev) => { const raw = JSON.stringify(ev); return (await webhook({ request: new Request(SITE + "/pagos/webhook", { method: "POST", headers: { "Stripe-Signature": await signPayload(raw, WHSEC) }, body: raw }), env })).status; };
+  const pagar = async (ses) => {
+    const sub = S.addSubscription({ status: "active", metadata: { membership_id: l.membershipId } });
+    const inv = S.addInvoice({ subscription: sub.id, tax: 0, total: 2499, amount_paid: 2499, total_tax_amounts: [] });
+    for (const ev of [event("checkout.session.completed", { id: ses.id, object: "checkout.session", mode: "subscription", payment_status: "paid", client_reference_id: l.membershipId, customer: sub.customer, subscription: sub.id, metadata: { membership_id: l.membershipId, payment_link_id: l.linkId } }), event("invoice.paid", { id: inv.id, subscription: sub.id })]) assert.equal(await send(ev), 200);
+    return inv;
+  };
+  await pagar(s1);
+  /* Supuesto extremo: una segunda sesión del mismo enlace también se cobra */
+  const huerfana = { id: "cs_test_HUERFANA", object: "checkout.session", status: "complete", metadata: { payment_link_id: l.linkId } };
+  const inv2 = await pagar(huerfana);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_invoices WHERE status = 'paid'"), 2, "ambos cobros registrados");
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'alerta_critica_cobro_duplicado' AND object_id = ?", inv2.id), 1, "el segundo, con alerta crítica");
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'primer_pago_confirmado'"), 1);
+  assert.ok(a.url);
+});
+
+test("conciliación: una devolución hecha en Stripe cuyo aviso se perdió se registra (importe y detalle); repetirla no duplica nada", async () => {
+  const l = await enlace();
+  await crear(l);
+  const ses = [...S.sessions.values()][0];
+  const sub = S.addSubscription({ status: "active", metadata: { membership_id: l.membershipId } });
+  const inv = S.addInvoice({ subscription: sub.id, tax: 0, total: 2499, amount_paid: 2499, total_tax_amounts: [] });
+  const send = async (ev) => { const raw = JSON.stringify(ev); return (await webhook({ request: new Request(SITE + "/pagos/webhook", { method: "POST", headers: { "Stripe-Signature": await signPayload(raw, WHSEC) }, body: raw }), env })).status; };
+  for (const ev of [event("checkout.session.completed", { id: ses.id, object: "checkout.session", mode: "subscription", payment_status: "paid", client_reference_id: l.membershipId, customer: sub.customer, subscription: sub.id, metadata: { membership_id: l.membershipId, payment_link_id: l.linkId } }), event("invoice.paid", { id: inv.id, subscription: sub.id })]) await send(ev);
+  /* Devolución hecha desde el Dashboard de Stripe; charge.refunded no llega */
+  S.refunds.push({ id: "re_PERDIDA", object: "refund", amount: 2499, currency: "cad", status: "succeeded", charge: inv.charge, payment_intent: inv.payment_intent, created: S.ahora() });
+  const r1 = await P.conciliar(env, db());
+  assert.equal(r1.devoluciones_recuperadas, 1);
+  assert.equal(row("SELECT amount_refunded FROM billing_invoices").amount_refunded, 2499);
+  assert.deepEqual([row("SELECT stripe_refund_id AS id, amount FROM billing_refunds").id, row("SELECT amount FROM billing_refunds").amount], ["re_PERDIDA", 2499]);
+  const r2 = await P.conciliar(env, db());
+  assert.equal(r2.devoluciones_recuperadas, 0);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_refunds"), 1);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_invoices"), 1, "nada se borra ni se duplica");
 });

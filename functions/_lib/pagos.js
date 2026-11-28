@@ -321,23 +321,38 @@ export async function crearCheckout(env, db, { token, termsVersion, siteOrigin, 
      una sesión se creó pero no llegó a guardarse, la repetición del mismo
      tramo la recupera (Stripe devuelve la misma). */
   const previa = l.checkout_session_id || "ninguna";
-  let session;
-  try {
-    session = await stripeRequest(env, "POST", "/v1/checkout/sessions", params, { idempotencyKey: `checkout-${l.id}-${previa}-${await firma(params)}` });
-  } catch (e) {
-    if (e instanceof StripeError) e.referencia = await registrarErrorStripe(db, { accion: "error_checkout", membershipId: l.membership_id, objectId: l.id, error: e });
-    throw e;
+  const clave = `checkout-${l.id}-${previa}-${await firma(params)}`;
+  const pedir = async (k) => {
+    try {
+      return await stripeRequest(env, "POST", "/v1/checkout/sessions", params, { idempotencyKey: k });
+    } catch (e) {
+      if (e instanceof StripeError) e.referencia = await registrarErrorStripe(db, { accion: "error_checkout", membershipId: l.membership_id, objectId: l.id, error: e });
+      throw e;
+    }
+  };
+  let session = await pedir(clave);
+  /* La repetición devolvió una sesión ya cerrada (p. ej. cerrada por un
+     guardado fallido): nunca se entrega; se pide UNA nueva con una clave
+     derivada de la cerrada (determinista: dos peticiones simultáneas reciben
+     la misma sesión nueva). */
+  if (session.status && session.status !== "open") {
+    session = await pedir(`${clave}-tras-${session.id}`);
+    if (session.status && session.status !== "open") throw fail("en_curso", 409);
   }
-  /* Una sesión devuelta que ya no está abierta nunca se entrega */
-  if (session.status && session.status !== "open") throw fail("en_curso", 409);
   if (session.livemode) throw fail("modo_real", 503);
-  /* Solo se guarda si nadie guardó otra sesión entretanto (comparación atómica). */
+  /* Solo se guarda si nadie guardó otra sesión entretanto (comparación atómica).
+     Si el guardado falla, la sesión se CIERRA en Stripe en el acto: nunca
+     queda una sesión utilizable que el enlace no conozca. */
   const out = await db.batch([
     db.prepare("UPDATE billing_payment_links SET checkout_session_id = ?, checkout_url = ?, checkout_expires_at = ?, terms_version = ?, accepted_at = ? WHERE id = ? AND status = 'pendiente' AND checkout_session_id IS ?").bind(session.id, session.url, iso(session.expires_at || expiresAt), TERMS_VERSION, now.toISOString(), l.id, l.checkout_session_id || null),
     /* Una fila por sesión realmente guardada en el enlace */
     db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) SELECT ?, 'cliente', 'checkout_creado', ?, ?, ? WHERE EXISTS (SELECT 1 FROM billing_payment_links WHERE id = ? AND checkout_session_id = ?) AND NOT EXISTS (SELECT 1 FROM billing_audit WHERE object_id = ? AND action = 'checkout_creado' AND detail LIKE ?)")
       .bind(now.toISOString(), l.membership_id, l.id, `Condiciones ${TERMS_VERSION} aceptadas · ${session.id}`, l.id, session.id, l.id, "%" + session.id),
-  ]);
+  ]).catch(async (e) => {
+    await stripeRequest(env, "POST", `/v1/checkout/sessions/${session.id}/expire`, {}).catch(() => {});
+    e.referencia = await registrarErrorStripe(db, { accion: "error_checkout", membershipId: l.membership_id, objectId: l.id, error: Object.assign(e, { requestId: session.id }) });
+    throw e;
+  });
   if (!cambios(out[0])) {
     const actual = await db.prepare("SELECT * FROM billing_payment_links WHERE id = ?").bind(l.id).first();
     if (actual && actual.checkout_session_id !== session.id) {
@@ -803,6 +818,20 @@ export async function conciliar(env, db, { desde = Math.floor(Date.now() / 1000)
     if (!page.has_more || !(page.data || []).length) break;
     after = page.data[page.data.length - 1].id;
   }
+  /* Devoluciones hechas en Stripe (panel o Dashboard) cuyo aviso charge.refunded
+     se perdió: importe devuelto acumulado (nunca baja) y cada devolución. */
+  res.devoluciones_recuperadas = 0;
+  const cobradas = await db.prepare("SELECT stripe_invoice_id, membership_id, charge_id, amount_refunded FROM billing_invoices WHERE status = 'paid' AND charge_id IS NOT NULL AND COALESCE(paid_at, created_at) >= ? LIMIT 200").bind(iso(desde)).all();
+  for (const f of cobradas.results || []) {
+    const ch = await stripeRequest(env, "GET", `/v1/charges/${f.charge_id}`, { expand: EXPANSIONES_VALIDAS.charge }).catch(() => null);
+    if (!ch || !(ch.amount_refunded > (f.amount_refunded || 0))) continue;
+    for (const rf of (ch.refunds && ch.refunds.data) || []) {
+      await db.prepare("INSERT OR IGNORE INTO billing_refunds (stripe_refund_id, stripe_invoice_id, charge_id, membership_id, amount, currency, status, reason, requested_by, livemode, stripe_created, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stripe', 0, ?, ?)").bind(rf.id, f.stripe_invoice_id, f.charge_id, f.membership_id, rf.amount, rf.currency || "cad", rf.status || null, rf.reason || null, rf.created || null, nowIso()).run();
+    }
+    await db.prepare("UPDATE billing_invoices SET amount_refunded = MAX(COALESCE(amount_refunded, 0), ?), updated_at = ? WHERE stripe_invoice_id = ?").bind(ch.amount_refunded, nowIso(), f.stripe_invoice_id).run();
+    await auditUnaVez(db, "devolucion_recuperada", f.membership_id, f.charge_id, `Devuelto ${ch.amount_refunded} según Stripe; registrado por la conciliación`);
+    res.devoluciones_recuperadas++;
+  }
   const sinComision = await db.prepare("SELECT stripe_invoice_id, charge_id FROM billing_invoices WHERE status = 'paid' AND stripe_fee IS NULL AND charge_id IS NOT NULL LIMIT 100").all();
   res.comisiones = 0;
   for (const f of sinComision.results || []) {
@@ -811,7 +840,7 @@ export async function conciliar(env, db, { desde = Math.floor(Date.now() / 1000)
     if (r && r.stripe_fee != null) res.comisiones++;
   }
   await db.prepare("UPDATE billing_payment_links SET status = 'vencido' WHERE status = 'pendiente' AND expires_at <= ?").bind(nowIso()).run();
-  await audit(db, "sistema", "conciliacion", null, null, `revisadas ${res.revisadas}, corregidas ${res.corregidas}, alertas ${res.alertas}, comisiones ${res.comisiones}, facturas recuperadas ${res.facturas_recuperadas}`);
+  await audit(db, "sistema", "conciliacion", null, null, `revisadas ${res.revisadas}, corregidas ${res.corregidas}, alertas ${res.alertas}, comisiones ${res.comisiones}, facturas recuperadas ${res.facturas_recuperadas}, devoluciones recuperadas ${res.devoluciones_recuperadas}`);
   return res;
 }
 

@@ -11,7 +11,7 @@ let seq = 0;
    con 400 igual que en Stripe). */
 const ACACIA_EXPAND = {
   invoice: ["charge", "charge.balance_transaction", "payment_intent", "payment_intent.latest_charge", "subscription", "customer"],
-  charge: ["balance_transaction", "payment_intent", "invoice", "customer"],
+  charge: ["balance_transaction", "payment_intent", "invoice", "customer", "refunds"],
 };
 const id = (p) => `${p}_${String(++seq).padStart(6, "0")}TESTOBJ`;
 
@@ -41,7 +41,8 @@ export function fakeStripe({ livemode = false } = {}) {
   const chargeOf = (inv, withBt) => {
     const txn = "txn_" + inv.charge;
     const bt = S.feesPending ? null : { id: txn, object: "balance_transaction", fee: Math.round(inv.amount_paid * 0.029) + 30 };
-    return { id: inv.charge, object: "charge", amount: inv.amount_paid, payment_intent: inv.payment_intent, invoice: inv.id, balance_transaction: withBt ? bt : bt && txn };
+    const refunds = S.refunds.filter((r) => r.charge === inv.charge || (r.payment_intent && r.payment_intent === inv.payment_intent));
+    return { id: inv.charge, object: "charge", amount: inv.amount_paid, amount_refunded: refunds.reduce((t, r) => t + r.amount, 0), refunds: { object: "list", data: refunds }, payment_intent: inv.payment_intent, invoice: inv.id, balance_transaction: withBt ? bt : bt && txn };
   };
   /* Cada respuesta lleva su Request-Id, como Stripe */
   let reqSeq = 0;

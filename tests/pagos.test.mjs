@@ -440,6 +440,7 @@ test("API fijada en 2025-01-27.acacia: todas las llamadas llevan la versión y n
   await sendEvent(event("invoice.paid", { id: r2.id, subscription: sub.id, billing_reason: "subscription_cycle" }));
   S.subscriptions.get(sub.id).cancel_at_period_end = true;
   await sendEvent(event("customer.subscription.updated", { id: sub.id }));
+  const cargosAntes = S.calls.filter((c) => c.path.startsWith("/v1/charges/")).length;
   await P.conciliar(env, db());
   await P.devolverPrimerPago(env, db(), { membershipId: link.membershipId, actor: "admin@example.com", motivo: "No se pudo aprobar" });
 
@@ -451,7 +452,7 @@ test("API fijada en 2025-01-27.acacia: todas las llamadas llevan la versión y n
   assert.equal(f.payment_intent_id, inv.payment_intent);
   assert.equal(f.stripe_fee, Math.round(2624 * 0.029) + 30, "comisión real desde la transacción de saldo");
   assert.equal(row("SELECT stripe_fee FROM billing_invoices WHERE stripe_invoice_id = ?", r2.id).stripe_fee, Math.round(2499 * 0.029) + 30);
-  assert.equal(S.calls.filter((c) => c.path.startsWith("/v1/charges/")).length, 0, "la comisión llega con la factura, sin consultas extra");
+  assert.equal(cargosAntes, 0, "al procesar los webhooks, la comisión llega con la factura, sin consultas extra");
   assert.equal(S.refunds[0].payment_intent, inv.payment_intent, "la devolución usa el pago del primer cobro");
 });
 
