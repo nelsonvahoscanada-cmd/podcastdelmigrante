@@ -11,10 +11,12 @@
   en un cliente real y el script comprueba D1 después de cada paso.
 
   Credenciales (variables de entorno o proxy de red; nunca en el código):
-    CF_API_TOKEN       Cloudflare «D1: Edit» (solo la cuenta)
+    CF_API_TOKEN       Cloudflare «D1: Read»: SOLO LECTURA (la plataforma impide
+                       cualquier escritura en cualquier base, incluida producción)
     STRIPE_SECRET_KEY  clave restringida de PRUEBA «escenarios-test»:
                        Test clocks, Customers, PaymentMethods, Subscriptions,
-                       Invoices: Write · Prices, Balance, Charges: Read
+                       Invoices, Refunds: Write · Prices, Balance, Charges,
+                       Checkout Sessions: Read
   Protecciones: base con nombre e id de PRUEBAS; Stripe en modo de prueba;
   precio de 24.99 CAD mensual; nunca toca BIZ-001…005 ni cortesías.
 */
@@ -24,13 +26,14 @@ import { sqlSoloLectura } from "./verificar-sql.mjs";
 export const MEM = "MEM-20261128-DEMTS4", SOL = "SOL-20261128-DEMTS4";
 export const PASOS = [
   ["0", "Protecciones: base de PRUEBAS por nombre e id; Stripe en modo de prueba; precio 24.99 CAD mensual"],
-  ["1", "D1: crear la solicitud y la membresía ficticias DEMTS4 (repetible, sin BIZ-id)"],
+  ["1", "D1 (solo lectura): comprobar que existen la solicitud y la membresía ficticias DEMTS4 (las crea la dirección con un bloque SQL)"],
   ["2", "Stripe: reloj de prueba + cliente ficticio + tarjeta 4242 como predeterminada"],
   ["3", "Stripe: suscripción mensual con metadata.membership_id → D1: activa, factura pagada, comisión, 1 confirmación"],
   ["4", "Tarjeta que falla (pm_card_chargeCustomerFail) y avance del reloj a la renovación → D1: factura rechazada, past_due, gracia abierta (7 días)"],
   ["5", "Avance de 8 días sin pagar → D1: gracia vencida, beneficios suspendibles, la membresía y la miniweb siguen intactas"],
   ["6", "Actualización de tarjeta (4242) y pago de la factura abierta → D1: activa, gracia cerrada, factura de renovación pagada con comisión"],
   ["7", "Cancelación al final del período → D1: cancela_al_final; avance del reloj → cancelada; membresía y estadísticas conservadas"],
+  ["7b", "Devolución del primer pago en TEST (dinero simulado) → D1: devolución registrada por webhook"],
   ["8", "Verificador del circuito financiero completo (solo lectura)"],
 ];
 
@@ -50,9 +53,8 @@ async function ejecutar() {
   const P = await import("../../functions/_lib/pagos.js");
   const env = { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || "rk_test_inyectada_por_el_proxy" };
   const st = (m, path, params = {}, key) => stripeRequest(env, m, path, params, key ? { idempotencyKey: `escenario-demts4-${key}` } : {});
-  const d1 = async (sql, params = [], { escritura = false } = {}) => {
-    if (!escritura && !sqlSoloLectura(sql)) throw new Error("Consulta no permitida");
-    if (escritura && !/^INSERT INTO (business_applications|business_memberships) /.test(sql.trim())) throw new Error("Escritura no permitida");
+  const d1 = async (sql, params = []) => {
+    if (!sqlSoloLectura(sql)) throw new Error("Consulta no permitida (solo lectura)");
     const j = await (await fetch(`${CF}/query`, { method: "POST", headers: cfH, body: JSON.stringify({ sql, params }) })).json();
     if (!j.success) throw new Error("D1: " + JSON.stringify(j.errors).slice(0, 200));
     return j.result[0].results;
@@ -77,15 +79,11 @@ async function ejecutar() {
   if (price.unit_amount !== 2499 || price.currency !== "cad" || !price.recurring || price.recurring.interval !== "month") throw new Error("El precio no es 24.99 CAD mensual: detenido");
   paso(0, true, "Base de PRUEBAS, Stripe de prueba y precio 24.99 CAD mensual.");
 
-  /* 1. Empresa ficticia */
-  const ahora = new Date().toISOString();
-  await d1(`INSERT INTO business_applications (id, idempotency_key, created_at, updated_at, status, name, category, city, province, representative, summary, email, image_kind, image_key, image_type, image_bytes, consent_version, consent_at, notes)
-    SELECT ?, 'prueba-stripe-demo4', ?, ?, 'aprobada', 'Empresa Demo 4 — Renovaciones', 'servicios', 'Calgary', 'Alberta', 'Persona Demo', 'Empresa ficticia (Test Clock). No se publica.', 'empresa-demo4@example.com', 'logo', 'pruebas/sin-imagen', 'image/png', 0, 'prueba-stripe-2026-11', ?, 'Plan solicitado: Plan Premium. PRUEBA DE STRIPE: no publicar.'
-    FROM billing_settings WHERE key = 'link_ttl_days' AND NOT EXISTS (SELECT 1 FROM business_applications WHERE id = ?)`, [SOL, ahora, ahora, ahora, SOL], { escritura: true });
-  await d1(`INSERT INTO business_memberships (id, plan, status, business_name, application_id, created_at, updated_at, updated_by)
-    SELECT ?, 'PREMIUM_PAID', 'en_revision', 'Empresa Demo 4 — Renovaciones', ?, ?, ?, 'escenario-test-clock'
-    FROM billing_settings WHERE key = 'link_ttl_days' AND NOT EXISTS (SELECT 1 FROM business_memberships WHERE id = ?)`, [MEM, SOL, ahora, ahora, MEM], { escritura: true });
-  paso(1, true, `${SOL} / ${MEM} listas.`);
+  /* 1. Empresa ficticia (creada por la dirección; aquí solo se comprueba) */
+  const m1 = (await d1("SELECT m.plan, m.status, m.business_id, a.status AS editorial FROM business_memberships m JOIN business_applications a ON a.id = m.application_id WHERE m.id = ?", [MEM]))[0];
+  const previas = (await d1("SELECT COUNT(*) AS n FROM billing_subscriptions WHERE membership_id = ?", [MEM]))[0];
+  if (!m1 || m1.plan !== "PREMIUM_PAID" || m1.status !== "en_revision" || m1.business_id || previas.n) throw new Error(`DEMTS4 no está lista (${JSON.stringify({ m1, suscripciones: previas.n })}): ejecutar el bloque SQL de preparación`);
+  paso(1, true, `${SOL} / ${MEM} listas, sin suscripciones previas.`);
 
   /* 2. Reloj, cliente y tarjeta */
   const t0 = Math.floor(Date.now() / 1000);
@@ -148,6 +146,18 @@ async function ejecutar() {
   await esperar("cancelada en D1", async () => ((await subD1()) || {}).status === "canceled", 300);
   const mem7 = (await d1("SELECT status FROM business_memberships WHERE id = ?", [MEM]))[0];
   paso(7, mem7 && mem7.status !== "retirada", `Cancelada al final del período; membresía ${mem7 && mem7.status} conservada.`);
+
+  /* 7b. Devolución del primer pago (dinero simulado de TEST) → D1 la registra por webhook */
+  const primera = (await d1("SELECT stripe_invoice_id, payment_intent_id, amount_paid FROM billing_invoices WHERE membership_id = ? AND billing_reason = 'subscription_create' AND status = 'paid'", [MEM]))[0];
+  if (primera && primera.payment_intent_id) {
+    await st("POST", "/v1/refunds", { payment_intent: primera.payment_intent_id, amount: primera.amount_paid, metadata: { membership_id: MEM, factura: primera.stripe_invoice_id } }, "devolucion");
+    await esperar("devolución registrada en D1", async () => {
+      const f = (await d1("SELECT amount_refunded FROM billing_invoices WHERE stripe_invoice_id = ?", [primera.stripe_invoice_id]))[0];
+      const r = (await d1("SELECT COUNT(*) AS n FROM billing_refunds WHERE stripe_invoice_id = ?", [primera.stripe_invoice_id]))[0];
+      return f && f.amount_refunded === primera.amount_paid && r.n === 1;
+    });
+    paso("7b", true, `Devolución de ${primera.amount_paid} registrada (importe y detalle).`);
+  } else paso("7b", false, "No se encontró el primer pago con su PaymentIntent.");
 
   /* 8. Verificación completa */
   const r = await verificar({ d1: (sql, p) => d1(sql, p), stripe: (m, path, params) => st(m, path, params) });

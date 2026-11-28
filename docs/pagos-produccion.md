@@ -48,10 +48,11 @@
 
 **Claves solo de TEST para la verificación automática:**
 
-- `verificador-test`: solo lectura de Balance, Subscriptions, Invoices, Charges, Checkout Sessions y Customers.
-- `escenarios-test`: para la fase 4 automatizada.
-  - **Write:** Test clocks, Customers, PaymentMethods, Subscriptions, Invoices.
-  - **Read:** Prices, Balance, Charges.
+- `automatizacion-test`, una sola clave para el verificador y los escenarios:
+  - **Write:** Test clocks, Customers, PaymentMethods, Subscriptions, Invoices, Refunds.
+  - **Read:** Prices, Balance, Charges, Checkout Sessions.
+  - **Todo lo demás:** None.
+- **Cloudflare:** token **D1: Read** (solo lectura). La plataforma impide cualquier escritura en cualquier base, incluida producción. Las filas de las empresas ficticias las crea la dirección con un bloque SQL.
 
 ## 4. Seguridad de los webhooks (revisada)
 
