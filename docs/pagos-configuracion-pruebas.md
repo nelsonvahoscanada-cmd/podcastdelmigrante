@@ -69,6 +69,8 @@ No crees otra cuenta. Activa **Test mode** (o un *Sandbox*) en el panel de Strip
 
    Copia la clave `rk_test_…` **solo** para pegarla en el paso 3.
 
+   > La lista **definitiva** de permisos mínimos por clave (sitio, panel y verificación automática) está en `docs/pagos-produccion.md`, sección 3. Esa lista manda si difiere de esta tabla; por ejemplo, incluye **Balance: Read**, necesario para leer la comisión real.
+
 ### 3. Cloudflare Pages: entorno **Preview** únicamente
 
 Workers & Pages → el proyecto del sitio → Settings → *Variables and Secrets* y *Bindings*, eligiendo **Preview**, nunca *Production*:

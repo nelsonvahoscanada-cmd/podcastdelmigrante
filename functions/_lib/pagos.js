@@ -778,6 +778,31 @@ export async function conciliar(env, db, { desde = Math.floor(Date.now() / 1000)
     if (!page.has_more || !(page.data || []).length) break;
     after = page.data[page.data.length - 1].id;
   }
+  /* Facturas pagadas en Stripe que D1 no tiene (aviso perdido y reintentos de
+     Stripe agotados): se registran con la MISMA lógica del webhook
+     invoice.paid (suscripción, factura, comisión, primer pago una sola vez,
+     alerta si es un cobro duplicado). Solo las de nuestras suscripciones. */
+  res.facturas_recuperadas = 0;
+  after = undefined;
+  for (let p = 0; p < maxPaginas; p++) {
+    const page = await stripeRequest(env, "GET", "/v1/invoices", { status: "paid", limit: 100, created: { gte: desde }, ...(after ? { starting_after: after } : {}) });
+    for (const inv of page.data || []) {
+      const subId = subscriptionIdOf(inv);
+      if (!subId) continue;
+      const ya = await db.prepare("SELECT status FROM billing_invoices WHERE stripe_invoice_id = ?").bind(inv.id).first();
+      if (ya && ya.status === "paid") continue;
+      const sub = await db.prepare("SELECT 1 AS x FROM billing_subscriptions WHERE stripe_subscription_id = ?").bind(subId).first();
+      const s = sub ? null : await stripeRequest(env, "GET", `/v1/subscriptions/${subId}`, {}).catch(() => null);
+      if (!sub && !(s && s.metadata && s.metadata.membership_id)) continue; /* no es nuestra */
+      const out = await aplicar(env, db, { id: "conciliacion-" + inv.id, type: "invoice.paid", created: inv.created || 0 }, inv);
+      if (out.result === "aplicado") {
+        res.facturas_recuperadas++;
+        await auditUnaVez(db, "factura_recuperada", null, inv.id, `Factura ${inv.number || inv.id} pagada en Stripe y registrada por la conciliación`);
+      } else res.alertas++;
+    }
+    if (!page.has_more || !(page.data || []).length) break;
+    after = page.data[page.data.length - 1].id;
+  }
   const sinComision = await db.prepare("SELECT stripe_invoice_id, charge_id FROM billing_invoices WHERE status = 'paid' AND stripe_fee IS NULL AND charge_id IS NOT NULL LIMIT 100").all();
   res.comisiones = 0;
   for (const f of sinComision.results || []) {
@@ -786,7 +811,7 @@ export async function conciliar(env, db, { desde = Math.floor(Date.now() / 1000)
     if (r && r.stripe_fee != null) res.comisiones++;
   }
   await db.prepare("UPDATE billing_payment_links SET status = 'vencido' WHERE status = 'pendiente' AND expires_at <= ?").bind(nowIso()).run();
-  await audit(db, "sistema", "conciliacion", null, null, `revisadas ${res.revisadas}, corregidas ${res.corregidas}, alertas ${res.alertas}, comisiones ${res.comisiones}`);
+  await audit(db, "sistema", "conciliacion", null, null, `revisadas ${res.revisadas}, corregidas ${res.corregidas}, alertas ${res.alertas}, comisiones ${res.comisiones}, facturas recuperadas ${res.facturas_recuperadas}`);
   return res;
 }
 

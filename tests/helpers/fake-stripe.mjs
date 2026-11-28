@@ -98,9 +98,18 @@ export function fakeStripe({ livemode = false } = {}) {
       const exp = Number(body.get("expires_at"));
       if (body.has("expires_at") && (!Number.isInteger(exp) || exp < S.ahora() + 1800 || exp > S.ahora() + 86400)) return reject("The `expires_at` timestamp must be between 30 minutes and 24 hours from Checkout Session creation.");
       if (body.get("customer") && body.get("customer_email")) return reject("You may only specify one of these parameters: customer, customer_email.");
-      out = { id: "cs_test_" + id("sess").replace(/[^A-Za-z0-9]/g, ""), object: "checkout.session", livemode, status: "open", url: "https://checkout.stripe.com/c/pay/" + seq, expires_at: Number(body.get("expires_at")), mode: body.get("mode"),
+      const meta = {};
+      for (const [k, v] of body) { const m = /^metadata\[(\w+)\]$/.exec(k); if (m) meta[m[1]] = v; }
+      out = { id: "cs_test_" + id("sess").replace(/[^A-Za-z0-9]/g, ""), object: "checkout.session", livemode, status: "open", created: S.ahora(), metadata: meta, url: "https://checkout.stripe.com/c/pay/" + seq, expires_at: Number(body.get("expires_at")), mode: body.get("mode"),
         client_reference_id: body.get("client_reference_id"), customer: body.get("customer"), customer_email: body.get("customer_email"), params: Object.fromEntries(body) };
       S.sessions.set(out.id, out);
+    } else if (method === "GET" && u.pathname === "/v1/balance") {
+      out = { object: "balance", livemode, available: [{ amount: 0, currency: "cad" }] };
+    } else if (method === "GET" && u.pathname === "/v1/checkout/sessions") {
+      out = { object: "list", data: [...S.sessions.values()].reverse(), has_more: false };
+    } else if (method === "GET" && u.pathname === "/v1/invoices") {
+      const st = u.searchParams.get("status");
+      out = { object: "list", data: [...S.invoices.values()].filter((i) => !st || i.status === st).reverse(), has_more: false };
     } else if (method === "GET" && /^\/v1\/checkout\/sessions\/[^/]+$/.test(u.pathname)) {
       out = S.sessions.get(u.pathname.split("/").pop());
       if (!out) return notFound();

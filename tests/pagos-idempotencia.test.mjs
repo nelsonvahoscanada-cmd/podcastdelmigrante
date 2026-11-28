@@ -65,10 +65,11 @@ const enTramo = (desfase) => new Date((Math.floor(Date.now() / 1000 / P.TRAMO_CH
 
 test("simulador estricto: la misma clave con otros parámetros es 400 idempotency_error (como Stripe); con los mismos, se repite", async () => {
   const k = { idempotencyKey: "clave-prueba" };
-  const a = await stripeRequest(env, "POST", "/v1/checkout/sessions", { mode: "subscription", expires_at: S.ahora() + 3600 }, k);
-  const b = await stripeRequest(env, "POST", "/v1/checkout/sessions", { mode: "subscription", expires_at: S.ahora() + 3600 }, k);
+  const exp = S.ahora() + 3600;
+  const a = await stripeRequest(env, "POST", "/v1/checkout/sessions", { mode: "subscription", expires_at: exp }, k);
+  const b = await stripeRequest(env, "POST", "/v1/checkout/sessions", { mode: "subscription", expires_at: exp }, k);
   assert.equal(a.id, b.id);
-  await assert.rejects(stripeRequest(env, "POST", "/v1/checkout/sessions", { mode: "subscription", expires_at: S.ahora() + 3900 }, k), (e) => e.status === 400 && e.type === "idempotency_error" && /^req_/.test(e.requestId));
+  await assert.rejects(stripeRequest(env, "POST", "/v1/checkout/sessions", { mode: "subscription", expires_at: exp + 300 }, k), (e) => e.status === 400 && e.type === "idempotency_error" && /^req_/.test(e.requestId));
   await assert.rejects(stripeRequest(env, "POST", "/v1/checkout/sessions", { mode: "subscription", expires_at: S.ahora() + 60 }), (e) => e.status === 400, "expires_at < 30 min");
   await assert.rejects(stripeRequest(env, "POST", "/v1/checkout/sessions", { mode: "subscription", customer: "cus_1", customer_email: "a@example.com" }), (e) => e.status === 400);
 });
@@ -248,5 +249,32 @@ test("cancelar → reactivar → cancelar en el MISMO minuto: tres peticiones re
   assert.equal(S.subscriptions.get(sub.id).cancel_at_period_end, true);
   assert.equal(row("SELECT cancel_at_period_end AS c FROM billing_subscriptions").c, 1);
   assert.equal(S.calls.filter((c) => c.method === "POST" && c.path === `/v1/subscriptions/${sub.id}`).length, 3);
+  assert.deepEqual(S.rejected, []);
+});
+
+test("conciliación: una factura PAGADA en Stripe cuyo aviso se perdió se registra (primer pago una sola vez); repetirla no duplica nada", async () => {
+  const l = await enlace();
+  await crear(l);
+  const ses = [...S.sessions.values()][0];
+  const sub = S.addSubscription({ status: "active", metadata: { membership_id: l.membershipId } });
+  const inv = S.addInvoice({ subscription: sub.id, tax: 0, total: 2499, amount_paid: 2499, total_tax_amounts: [] });
+  const send = async (ev) => { const raw = JSON.stringify(ev); return (await webhook({ request: new Request(SITE + "/pagos/webhook", { method: "POST", headers: { "Stripe-Signature": await signPayload(raw, WHSEC) }, body: raw }), env })).status; };
+  /* Solo llega checkout.session.completed; invoice.paid se perdió */
+  await send(event("checkout.session.completed", { id: ses.id, object: "checkout.session", mode: "subscription", payment_status: "paid", client_reference_id: l.membershipId, customer: sub.customer, subscription: sub.id, metadata: { membership_id: l.membershipId, payment_link_id: l.linkId } }));
+  assert.equal(n("SELECT COUNT(*) n FROM billing_invoices WHERE status = 'paid'"), 0);
+  /* Y una renovación cuyo aviso también se perdió */
+  const ren = S.addInvoice({ subscription: sub.id, tax: 0, total: 2499, amount_paid: 2499, total_tax_amounts: [], billing_reason: "subscription_cycle" });
+  /* Factura pagada de una suscripción AJENA (sin metadata): se ignora */
+  const ajena = S.addSubscription({ status: "active", metadata: {} });
+  S.addInvoice({ subscription: ajena.id, amount_paid: 999 });
+  const r1 = await P.conciliar(env, db());
+  assert.equal(r1.facturas_recuperadas, 2);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_invoices WHERE status = 'paid'"), 2);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'primer_pago_confirmado'"), 1);
+  assert.ok(row("SELECT stripe_fee FROM billing_invoices WHERE stripe_invoice_id = ?", ren.id).stripe_fee > 0);
+  const r2 = await P.conciliar(env, db());
+  assert.equal(r2.facturas_recuperadas, 0);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_invoices"), 2);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'primer_pago_confirmado'"), 1);
   assert.deepEqual(S.rejected, []);
 });
