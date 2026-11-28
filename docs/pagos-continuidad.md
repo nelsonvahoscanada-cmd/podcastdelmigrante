@@ -1,4 +1,4 @@
-# Pagos Stripe: estado de continuidad (28-11-2026, 22:45 UTC)
+# Pagos Stripe: estado de continuidad (28-11-2026, 23:30 UTC; último código `fda984f6`)
 
 Archivo para retomar el trabajo en una sesión nueva sin repetir la investigación. No contiene secretos.
 
@@ -48,6 +48,23 @@ Archivo para retomar el trabajo en una sesión nueva sin repetir la investigaci�
 - diferencia con Stripe 0.00;
 - protección intacta y ningún evento atascado.
 
+## Escenario Test Clock DEMTS4 (TEST real)
+
+- **Corrida 1** (reloj `clock_1UguLH…`): pasos 0–4 correctos. Hallazgo: la recuperación de ingresos de Stripe canceló la suscripción unos 2 días después del rechazo, antes de la gracia de 7 días. Además, la gracia contaba desde la hora real. Se corrigió en `fda984f6`: la gracia cuenta desde la finalización de la factura rechazada, y el escenario se puede repetir. La alerta `alerta_cancelacion_inesperada: 1` del verificador viene de esta corrida y es la esperada.
+- **Corrida 2** (reloj `clock_1UguNs2YP6njtwDV0SCtJUft`): pasos 0–7 **correctos**:
+  - alta pagada;
+  - renovación rechazada (`past_due`, en gracia);
+  - gracia vencida a los 8 días, sin borrar nada;
+  - cambio de tarjeta y cobro;
+  - cancelación al final del período, con la membresía conservada.
+- **Paso 7b** (devolución): Stripe respondió 403. La clave necesita **Charges and Refunds: Write**.
+- **Verificador después de las corridas:**
+  - 0 críticos;
+  - 5 facturas pagadas;
+  - ingresos 124.95, comisiones 5.70, neto 119.25 CAD;
+  - diferencia con Stripe 0.00.
+- **Comisión:** 1.22 CAD con la tarjeta de prueba de EE. UU. (4242) y 1.02 CAD con la canadiense.
+
 ## Accesos temporales de TEST
 
 Guardados en el entorno de la sesión como secretos de red; el proxy los inyecta.
@@ -68,12 +85,13 @@ NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt node scripts/p
 ## Pendiente (en orden)
 
 1. **Dirección:**
-   - crear DEMTS4 (el SQL está en la sección C de las instrucciones; también puede pedirse de nuevo);
+   - Stripe → clave `automatizacion-test` → **Charges and Refunds: Write** (solo TEST), para el paso 7b;
+   - Stripe TEST → Settings → Billing → Revenue recovery: reintentos de 2 semanas o más antes de cancelar, coherente con los 7 días de gracia;
    - pagar DEMTS3 con 3-D Secure;
    - desplegar el panel de pruebas: aplicación de Access para `admin-pruebas.podcastdelmigrante.com`, Workers Builds en la rama `claude/pagos-panel` con el directorio `admin-worker` y el comando `npx wrangler deploy --env pruebas`, y sus variables y secretos según `docs/facturacion-panel-configuracion.md`;
    - después, pulsar «Conciliar ahora» en el panel.
 2. **Claude:**
-   - ejecutar `escenario-renovacion.mjs --ejecutar` (fase 4 con Test Clock: renovación, rechazo, gracia, gracia vencida, cambio de tarjeta, cancelación y devolución simulada);
+   - repetir `escenario-renovacion.mjs --ejecutar` cuando exista el permiso (crea un reloj nuevo; los pasos 0–7 ya pasaron);
    - volver a ejecutar `verificar.mjs`;
    - revisar el panel.
 3. **Revocar los accesos temporales al terminar:**
