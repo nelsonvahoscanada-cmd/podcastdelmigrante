@@ -5,7 +5,7 @@
   Nunca recibe datos de tarjeta. Mismo origen obligatorio.
 */
 import { pagosStatus, closedResponse, jsonResponse } from "../_lib/pagos-env.js";
-import { crearCheckout, schemaReady } from "../_lib/pagos.js";
+import { crearCheckout, schemaReady, limpiarError } from "../_lib/pagos.js";
 import { MENSAJES, CON_PORTAL, portalDe } from "../_lib/pagos-mensajes.js";
 
 const SITE_ORIGIN = "https://podcastdelmigrante.com";
@@ -33,8 +33,15 @@ export async function onRequestPost({ request, env }) {
       const portal = CON_PORTAL.has(e.code) ? portalDe(env) : null;
       return jsonResponse({ ok: false, estado: e.code, error: MENSAJES[e.code], ...(portal ? { portal } : {}) }, e.status);
     }
-    console.error("Checkout no creado", (e && (e.code || e.status)) || "error");
-    return jsonResponse({ ok: false, error: "No pudimos abrir la página de pago. Intenta de nuevo en unos minutos." }, 502);
+    /* Error de Stripe ya registrado en la auditoría (con su Request-Id): el
+       cliente solo recibe un mensaje genérico y una referencia para citarla.
+       Permisos o configuración (401/403) → 503; el resto → 502. */
+    const referencia = (e && e.referencia) || null;
+    if (e && (e.status === 401 || e.status === 403)) {
+      return jsonResponse({ ok: false, error: "El pago en línea no está disponible en este momento. Ya registramos el problema; inténtalo más tarde o escríbenos.", ...(referencia ? { referencia } : {}) }, 503);
+    }
+    if (!referencia) console.error("Checkout no creado", limpiarError(e));
+    return jsonResponse({ ok: false, error: "No pudimos abrir la página de pago. Intenta de nuevo en unos minutos.", ...(referencia ? { referencia } : {}) }, 502);
   }
 }
 

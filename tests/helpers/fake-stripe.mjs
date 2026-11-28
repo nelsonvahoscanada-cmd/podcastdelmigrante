@@ -43,7 +43,11 @@ export function fakeStripe({ livemode = false } = {}) {
     const bt = S.feesPending ? null : { id: txn, object: "balance_transaction", fee: Math.round(inv.amount_paid * 0.029) + 30 };
     return { id: inv.charge, object: "charge", amount: inv.amount_paid, payment_intent: inv.payment_intent, invoice: inv.id, balance_transaction: withBt ? bt : bt && txn };
   };
-  const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+  /* Cada respuesta lleva su Request-Id, como Stripe */
+  let reqSeq = 0;
+  const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: Object.assign({ "Content-Type": "application/json", "Request-Id": "req_" + String(++reqSeq).padStart(6, "0") + "SIMULADO" }, extra) });
+  /* Reloj del simulador (segundos): por defecto el real; las pruebas pueden adelantarlo */
+  S.ahora = () => Math.floor(Date.now() / 1000);
   const notFound = () => json({ error: { type: "invalid_request_error", code: "resource_missing", message: "No such object" } }, 404);
 
   /* Devuelve una función que libera la respuesta retenida. */
@@ -62,9 +66,9 @@ export function fakeStripe({ livemode = false } = {}) {
     const version = init.headers && init.headers["Stripe-Version"];
     S.calls.push({ method, path: u.pathname, idem: init.headers && init.headers["Idempotency-Key"], version });
     if (!/^Bearer (sk|rk)_test_/.test(auth)) return json({ error: { type: "authentication_error", message: "bad key" } }, 401);
-    const reject = (message) => {
-      S.rejected.push({ method, path: u.pathname, message });
-      return json({ error: { type: "invalid_request_error", message } }, 400);
+    const reject = (message, type = "invalid_request_error") => {
+      S.rejected.push({ method, path: u.pathname, message, type });
+      return json({ error: { type, message } }, 400);
     };
     if (version !== STRIPE_API_VERSION) return reject("Stripe-Version distinta de " + STRIPE_API_VERSION + ": " + version);
     const expand = [];
@@ -77,10 +81,23 @@ export function fakeStripe({ livemode = false } = {}) {
       return json({ error: { type: "api_error", message: S.fallar.mensaje || "fallo simulado" } }, S.fallar.status || 500);
     }
     const idem = init.headers && init.headers["Idempotency-Key"];
-    if (idem && S.idem.has(idem)) return json(S.idem.get(idem));
     const body = new URLSearchParams(init.body || "");
+    /* Idempotencia ESTRICTA, como Stripe: la misma clave con otro método, ruta
+       o parámetros es un error 400 (idempotency_error); con los mismos, se
+       repite la respuesta guardada (cabecera Idempotent-Replayed). */
+    if (idem && S.idem.has(idem)) {
+      const prev = S.idem.get(idem);
+      if (prev.firma !== `${method} ${u.pathname} ${init.body || ""}`) {
+        return reject("Keys for idempotent requests can only be used with the same parameters they were first used with. Try using a key other than '" + idem + "' if you meant to execute a different request.", "idempotency_error");
+      }
+      return json(prev.out, 200, { "Idempotent-Replayed": "true" });
+    }
     let out;
     if (method === "POST" && u.pathname === "/v1/checkout/sessions") {
+      /* Validaciones reales de Stripe que afectan a la integración */
+      const exp = Number(body.get("expires_at"));
+      if (body.has("expires_at") && (!Number.isInteger(exp) || exp < S.ahora() + 1800 || exp > S.ahora() + 86400)) return reject("The `expires_at` timestamp must be between 30 minutes and 24 hours from Checkout Session creation.");
+      if (body.get("customer") && body.get("customer_email")) return reject("You may only specify one of these parameters: customer, customer_email.");
       out = { id: "cs_test_" + id("sess").replace(/[^A-Za-z0-9]/g, ""), object: "checkout.session", livemode, status: "open", url: "https://checkout.stripe.com/c/pay/" + seq, expires_at: Number(body.get("expires_at")), mode: body.get("mode"),
         client_reference_id: body.get("client_reference_id"), customer: body.get("customer"), customer_email: body.get("customer_email"), params: Object.fromEntries(body) };
       S.sessions.set(out.id, out);
@@ -121,7 +138,7 @@ export function fakeStripe({ livemode = false } = {}) {
     } else {
       return notFound();
     }
-    if (idem) S.idem.set(idem, out);
+    if (idem) S.idem.set(idem, { firma: `${method} ${u.pathname} ${init.body || ""}`, out });
     /* Retener una respuesta: la foto del objeto se toma AHORA y se entrega
        cuando la prueba lo libere (simula una lectura lenta de la API). */
     if (S.retener && S.retener.metodo === method && S.retener.ruta === u.pathname && !S.retener.usada) {

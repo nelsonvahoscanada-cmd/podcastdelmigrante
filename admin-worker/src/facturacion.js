@@ -319,7 +319,7 @@ export async function accion(env, identity, ruta, input, siteOrigin) {
     if (msgs[code]) return fail(409, msgs[code]);
     if (/UNIQUE constraint/.test(String(e && e.message))) return fail(409, "Otra operación igual se hizo al mismo tiempo. Actualiza la página.");
     console.error("Facturación: acción fallida", ruta.tipo, code || (e && e.status) || "error");
-    return fail(502, "No se pudo completar la acción. Intenta de nuevo; no se hizo ningún cambio duplicado.");
+    return fail(502, "No se pudo completar la acción. Intenta de nuevo; no se hizo ningún cambio duplicado." + (e && e.referencia ? ` Referencia: ${e.referencia}.` : ""));
   }
   return fail(404, "No encontrado");
 }

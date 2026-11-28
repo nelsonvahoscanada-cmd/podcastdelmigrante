@@ -105,7 +105,7 @@
           error(d.error, d.portal);
           return;
         }
-        throw new Error(d.error || "No pudimos abrir la página de pago.");
+        throw new Error((d.error || "No pudimos abrir la página de pago.") + (d.referencia ? ` Referencia: ${d.referencia}.` : ""));
       })
       .catch((e) => {
         delete go.dataset.busy;

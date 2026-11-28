@@ -18,7 +18,7 @@
     cortesía PREMIUM_GIFT o figuran en billing_protected. La regla se aplica
     aquí (mensaje claro) y en la base (triggers de 0006).
 */
-import { stripeRequest, EXPANSIONES_VALIDAS, STRIPE_API_VERSION } from "./stripe.js";
+import { stripeRequest, StripeError, EXPANSIONES_VALIDAS, STRIPE_API_VERSION } from "./stripe.js";
 
 export const PRICE_CENTS = 2499;
 export const CURRENCY = "cad";
@@ -142,13 +142,46 @@ const cambios = (r) => Number((r && r.meta && r.meta.changes) || 0);
 
 /* Mensaje técnico apto para registros: sin correos, claves ni secretos, corto. */
 export function limpiarError(e) {
-  const m = String((e && (e.message || e.code)) || e || "error");
+  let m = String((e && (e.message || e.code)) || e || "error");
+  if (e && e.requestId) m += ` · ${e.requestId}`;
+  if (e && e.stripeMessage) m += ` · ${e.stripeMessage}`;
   return m
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[correo]")
-    .replace(/\b(sk|rk|pk)_(test|live)_[A-Za-z0-9]+/g, "[clave]")
+    .replace(/\b(sk|rk|pk)_(test|live)_[A-Za-z0-9*]+/g, "[clave]")
     .replace(/whsec_[A-Za-z0-9]+/g, "[secreto]")
     .replace(/Bearer\s+\S+/gi, "Bearer [oculto]")
     .slice(0, 200);
+}
+
+/* Error de Stripe en una operación del cliente (p. ej. crear el Checkout):
+   queda en la auditoría con estado, tipo, código, Request-Id y mensaje
+   limpio. Devuelve una referencia corta para que el cliente la cite. */
+export async function registrarErrorStripe(db, { accion, membershipId = null, objectId = null, error }) {
+  const referencia = "ERR-" + Date.now().toString(36).toUpperCase() + "-" + Math.floor(Math.random() * 1296).toString(36).toUpperCase().padStart(2, "0");
+  const detalle = `${referencia} · ${error && error.status ? `HTTP ${error.status}` : "sin respuesta"}${error && error.type ? ` ${error.type}` : ""}${error && error.code ? `/${error.code}` : ""} · ${limpiarError(error)}`;
+  try {
+    await db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) VALUES (?, 'sistema', ?, ?, ?, ?)").bind(nowIso(), accion, membershipId, objectId, detalle.slice(0, 400)).run();
+  } catch (e) {
+    console.error("Auditoría no registrada", limpiarError(e));
+  }
+  console.error("Stripe", accion, detalle);
+  return referencia;
+}
+
+/* Firma estable de un objeto (claves ordenadas) para claves de idempotencia */
+async function firma(obj) {
+  const orden = (v) => (Array.isArray(v) ? v.map(orden) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, orden(v[k])])) : v);
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(orden(obj))));
+  return [...new Uint8Array(d)].slice(0, 12).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+/* Vencimiento de la sesión de Checkout ESTABLE por tramos de 10 minutos:
+   todas las peticiones del mismo tramo envían exactamente el mismo
+   expires_at (entre 60 y 70 minutos por delante; Stripe exige 30 min–24 h). */
+export const TRAMO_CHECKOUT_S = 600;
+export function vencimientoCheckout(now = new Date()) {
+  const s = Math.floor(now.getTime() / 1000);
+  return Math.floor(s / TRAMO_CHECKOUT_S) * TRAMO_CHECKOUT_S + 4200;
 }
 
 async function applicationNote(db, applicationId, detail) {
@@ -257,9 +290,8 @@ export async function crearCheckout(env, db, { token, termsVersion, siteOrigin, 
       return { url: prev.url, reused: true };
     }
   }
-  const attempts = await db.prepare("SELECT COUNT(*) AS n FROM billing_audit WHERE object_id = ? AND action = 'checkout_creado'").bind(l.id).first();
   const cust = await db.prepare("SELECT stripe_customer_id FROM billing_customers WHERE membership_id = ?").bind(l.membership_id).first();
-  const expiresAt = Math.floor(now.getTime() / 1000) + 3600; /* la sesión de Stripe vence en 1 hora */
+  const expiresAt = vencimientoCheckout(now); /* estable dentro del tramo: misma clave ⇒ mismos parámetros */
   const meta = { membership_id: l.membership_id, payment_link_id: l.id, application_id: l.application_id || "", terms_version: TERMS_VERSION };
   const params = {
     mode: "subscription",
@@ -282,10 +314,22 @@ export async function crearCheckout(env, db, { token, termsVersion, siteOrigin, 
     params.automatic_tax = { enabled: true };
     if (cust) params.customer_update = { address: "auto" };
   }
-  /* Clave idempotente = enlace + sesión anterior + intentos: dos peticiones
-     simultáneas que ven el mismo estado piden a Stripe la MISMA sesión. */
+  /* Clave idempotente = enlace + sesión anterior + firma de los parámetros
+     EXACTOS que se envían (incluido expires_at por tramos). Misma clave ⇒
+     mismos parámetros, siempre: Stripe nunca rechaza la repetición, y dos
+     peticiones simultáneas con el mismo estado reciben la MISMA sesión. Si
+     una sesión se creó pero no llegó a guardarse, la repetición del mismo
+     tramo la recupera (Stripe devuelve la misma). */
   const previa = l.checkout_session_id || "ninguna";
-  const session = await stripeRequest(env, "POST", "/v1/checkout/sessions", params, { idempotencyKey: `checkout-${l.id}-${previa}-${(attempts && attempts.n) || 0}` });
+  let session;
+  try {
+    session = await stripeRequest(env, "POST", "/v1/checkout/sessions", params, { idempotencyKey: `checkout-${l.id}-${previa}-${await firma(params)}` });
+  } catch (e) {
+    if (e instanceof StripeError) e.referencia = await registrarErrorStripe(db, { accion: "error_checkout", membershipId: l.membership_id, objectId: l.id, error: e });
+    throw e;
+  }
+  /* Una sesión devuelta que ya no está abierta nunca se entrega */
+  if (session.status && session.status !== "open") throw fail("en_curso", 409);
   if (session.livemode) throw fail("modo_real", 503);
   /* Solo se guarda si nadie guardó otra sesión entretanto (comparación atómica). */
   const out = await db.batch([
@@ -684,11 +728,22 @@ export async function devolverPrimerPago(env, db, { membershipId, actor, motivo,
      una devolución ya registrada también cuenta (no se pide dos veces). */
   const previa = await db.prepare("SELECT 1 AS x FROM billing_refunds WHERE stripe_invoice_id = ? AND COALESCE(status, '') NOT IN ('failed', 'canceled')").bind(inv.stripe_invoice_id).first();
   if (previa) throw fail("ya_devuelto");
-  const params = { amount: (inv.amount_paid || 0) - (inv.amount_refunded || 0), reason: "requested_by_customer", metadata: { membership_id: membershipId, motivo: String(motivo || "").slice(0, 200) } };
+  /* Parámetros ESTABLES para la clave: el motivo (texto libre del panel) no
+     viaja a Stripe, se guarda solo en D1. Así un reintento —aunque se escriba
+     otro motivo— repite exactamente la misma petición y Stripe devuelve la
+     MISMA devolución: nunca un 400 de idempotencia ni una segunda devolución. */
+  const importe = (inv.amount_paid || 0) - (inv.amount_refunded || 0);
+  const params = { amount: importe, reason: "requested_by_customer", metadata: { membership_id: membershipId, factura: inv.stripe_invoice_id } };
   if (inv.payment_intent_id) params.payment_intent = inv.payment_intent_id;
   else if (inv.charge_id) params.charge = inv.charge_id;
   else throw fail("sin_cargo");
-  const refund = await stripeRequest(env, "POST", "/v1/refunds", params, { idempotencyKey: `devolucion-${inv.stripe_invoice_id}` });
+  let refund;
+  try {
+    refund = await stripeRequest(env, "POST", "/v1/refunds", params, { idempotencyKey: `devolucion-${inv.stripe_invoice_id}-${importe}` });
+  } catch (e) {
+    if (e instanceof StripeError) e.referencia = await registrarErrorStripe(db, { accion: "error_devolucion", membershipId, objectId: inv.stripe_invoice_id, error: e });
+    throw e;
+  }
   await db.prepare("INSERT OR IGNORE INTO billing_refunds (stripe_refund_id, stripe_invoice_id, charge_id, membership_id, amount, currency, status, reason, requested_by, livemode, stripe_created, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)").bind(refund.id, inv.stripe_invoice_id, refund.charge || inv.charge_id, membershipId, refund.amount, refund.currency, refund.status || null, String(motivo || "").slice(0, 200), actor, refund.created || null, now.toISOString()).run();
   if (inv.stripe_subscription_id) {
     await stripeRequest(env, "DELETE", `/v1/subscriptions/${inv.stripe_subscription_id}`, {}, {}).catch((e) => {
@@ -752,7 +807,16 @@ export async function cancelarAlFinal(env, db, { membershipId, actor, cancelar, 
   const sub = await db.prepare(`SELECT stripe_subscription_id, cancel_at_period_end FROM billing_subscriptions WHERE membership_id = ? AND status IN (${enLista(SUSCRIPCION_CONTRATADA)})`).bind(membershipId, ...SUSCRIPCION_CONTRATADA).first();
   if (!sub) throw Object.assign(new Error("sin_suscripcion"), { code: "sin_suscripcion" });
   if (!!sub.cancel_at_period_end === !!cancelar) return { ok: true, sinCambios: true };
-  await stripeRequest(env, "POST", `/v1/subscriptions/${sub.stripe_subscription_id}`, { cancel_at_period_end: !!cancelar }, { idempotencyKey: `${cancelar ? "cancelar" : "reactivar"}-${sub.stripe_subscription_id}-${now.toISOString().slice(0, 16)}` });
+  /* Clave = acción + suscripción + número de cambios ya hechos: un reintento de
+     la MISMA operación repite la petición; cancelar → reactivar → cancelar
+     (aunque sea en el mismo minuto) son tres peticiones distintas. */
+  const hechos = await db.prepare("SELECT COUNT(*) AS n FROM billing_audit WHERE object_id = ? AND action IN ('cancelacion_programada', 'cancelacion_retirada')").bind(sub.stripe_subscription_id).first();
+  try {
+    await stripeRequest(env, "POST", `/v1/subscriptions/${sub.stripe_subscription_id}`, { cancel_at_period_end: !!cancelar }, { idempotencyKey: `${cancelar ? "cancelar" : "reactivar"}-${sub.stripe_subscription_id}-${(hechos && hechos.n) || 0}` });
+  } catch (e) {
+    if (e instanceof StripeError) e.referencia = await registrarErrorStripe(db, { accion: "error_cancelacion", membershipId, objectId: sub.stripe_subscription_id, error: e });
+    throw e;
+  }
   await sincronizarSuscripcion(env, db, sub.stripe_subscription_id, Math.floor(now.getTime() / 1000));
   await audit(db, actor, cancelar ? "cancelacion_programada" : "cancelacion_retirada", membershipId, sub.stripe_subscription_id, null);
   return { ok: true };

@@ -46,11 +46,14 @@ export function encodeForm(params, prefix = "", out = new URLSearchParams()) {
 }
 
 export class StripeError extends Error {
-  constructor(status, type, code, message) {
+  constructor(status, type, code, message, requestId) {
     super(`Stripe ${status}${type ? ` ${type}` : ""}${code ? ` (${code})` : ""}`);
     this.status = status;
     this.type = type || "";
     this.code = code || "";
+    /* Identificador de la petición en Stripe (Developers → Logs): permite
+       localizar el error exacto sin exponer nada al cliente. */
+    this.requestId = requestId || "";
     /* El mensaje de Stripe puede mencionar datos del cliente: no se propaga a registros. */
     this.stripeMessage = message || "";
   }
@@ -91,9 +94,10 @@ export async function stripeRequest(env, method, path, params, { idempotencyKey 
   }
   const res = await fetch(url, { method, headers, body });
   const data = await res.json().catch(() => ({}));
+  const requestId = (res.headers && res.headers.get && res.headers.get("Request-Id")) || "";
   if (!res.ok) {
     const e = data && data.error ? data.error : {};
-    throw new StripeError(res.status, e.type, e.code, e.message);
+    throw new StripeError(res.status, e.type, e.code, e.message, requestId);
   }
   return data;
 }
