@@ -51,7 +51,7 @@ async function ejecutar() {
   const cfH = { Authorization: `Bearer ${process.env.CF_API_TOKEN || "inyectado-por-el-proxy"}`, "Content-Type": "application/json" };
   const { stripeRequest } = await import("../../functions/_lib/stripe.js");
   const P = await import("../../functions/_lib/pagos.js");
-  const env = { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || "rk_test_inyectada_por_el_proxy" };
+  const env = { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || "rk_test_InyectadaPorElProxyDeRed000000" };
   const st = (m, path, params = {}, key) => stripeRequest(env, m, path, params, key ? { idempotencyKey: `escenario-demts4-${key}` } : {});
   const d1 = async (sql, params = []) => {
     if (!sqlSoloLectura(sql)) throw new Error("Consulta no permitida (solo lectura)");
@@ -75,7 +75,10 @@ async function ejecutar() {
   const info = await (await fetch(CF, { headers: cfH })).json();
   if (!info.success || info.result.name !== BASE_PRUEBAS.nombre || info.result.uuid !== BASE_PRUEBAS.id) throw new Error("La base no es la de PRUEBAS: detenido");
   if ((await st("GET", "/v1/balance")).livemode) throw new Error("Stripe en modo REAL: detenido");
-  const price = await st("GET", `/v1/prices/${process.env.STRIPE_PRICE_ID}`);
+  /* Precio de PRUEBA por su clave de búsqueda (o por variable, si se indica) */
+  const price = process.env.STRIPE_PRICE_ID
+    ? await st("GET", `/v1/prices/${process.env.STRIPE_PRICE_ID}`)
+    : ((await st("GET", "/v1/prices", { lookup_keys: ["premium_mensual_cad"], active: true, limit: 1 })).data || [])[0] || {};
   if (price.unit_amount !== 2499 || price.currency !== "cad" || !price.recurring || price.recurring.interval !== "month") throw new Error("El precio no es 24.99 CAD mensual: detenido");
   paso(0, true, "Base de PRUEBAS, Stripe de prueba y precio 24.99 CAD mensual.");
 

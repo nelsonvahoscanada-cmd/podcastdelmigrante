@@ -363,7 +363,31 @@ export async function crearCheckout(env, db, { token, termsVersion, siteOrigin, 
       throw fail("en_curso", 409);
     }
   }
+  await cerrarSesionesSobrantes(env, db, l, session.id);
   return { url: session.url, reused: false };
+}
+
+/* Cierra en Stripe cualquier otra sesión ABIERTA del mismo enlace (por
+   ejemplo, una huérfana de una petición interrumpida): nunca quedan dos
+   sesiones utilizables. Busca por cliente o por correo; mejor esfuerzo. */
+async function cerrarSesionesSobrantes(env, db, l, actualId) {
+  try {
+    const filtro = l.email ? { "customer_details[email]": l.email } : {};
+    const cust = l.membership_id ? await db.prepare("SELECT stripe_customer_id FROM billing_customers WHERE membership_id = ?").bind(l.membership_id).first() : null;
+    const consultas = [cust ? { customer: cust.stripe_customer_id } : null, l.email ? filtro : null].filter(Boolean);
+    const vistas = new Set();
+    for (const params of consultas) {
+      const lista = await stripeRequest(env, "GET", "/v1/checkout/sessions", { status: "open", limit: 20, ...params });
+      for (const x of lista.data || []) {
+        if (vistas.has(x.id) || x.id === actualId || x.status !== "open" || !x.metadata || x.metadata.payment_link_id !== l.id) continue;
+        vistas.add(x.id);
+        await stripeRequest(env, "POST", `/v1/checkout/sessions/${x.id}/expire`, {}).catch(() => {});
+        await auditUnaVez(db, "sesion_sobrante_cerrada", l.membership_id, x.id, `Sesión abierta no guardada en ${l.id}: cerrada en Stripe`);
+      }
+    }
+  } catch (e) {
+    console.error("Limpieza de sesiones no completada", limpiarError(e));
+  }
 }
 
 /* Estado mínimo para la página de confirmación (por id de sesión). */

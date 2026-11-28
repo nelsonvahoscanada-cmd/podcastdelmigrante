@@ -16,7 +16,7 @@ function originOf(request, env) {
   return env.PAGOS_SITE_ORIGIN || (url.hostname.endsWith(".pages.dev") || url.hostname === "127.0.0.1" || url.hostname === "localhost" ? url.origin : SITE_ORIGIN);
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   const status = pagosStatus(env);
   if (!status.open) return closedResponse(status);
   const origin = request.headers.get("Origin");
@@ -26,7 +26,13 @@ export async function onRequestPost({ request, env }) {
   const body = await request.json().catch(() => ({}));
   if (!body || body.aceptaCondiciones !== true) return jsonResponse({ ok: false, error: "Debes aceptar las condiciones antes de pagar." }, 400);
   try {
-    const r = await crearCheckout(env, env.PAGOS_DB, { token: body.token, termsVersion: body.condiciones, siteOrigin: originOf(request, env) });
+    /* El trabajo continúa aunque el navegador se desconecte (recarga, cierre,
+       doble pulsación): la sesión creada en Stripe siempre queda guardada en
+       el enlace o cerrada. Sin esto, una cancelación entre Stripe y D1 dejaba
+       una sesión abierta que el enlace no conocía (incidente DEMTS3, 21:33). */
+    const tarea = crearCheckout(env, env.PAGOS_DB, { token: body.token, termsVersion: body.condiciones, siteOrigin: originOf(request, env) });
+    if (typeof waitUntil === "function") waitUntil(tarea.catch(() => {}));
+    const r = await tarea;
     return jsonResponse({ ok: true, url: r.url });
   } catch (e) {
     if (e && e.status && MENSAJES[e.code]) {

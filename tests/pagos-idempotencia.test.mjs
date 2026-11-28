@@ -328,3 +328,30 @@ test("conciliación: una devolución hecha en Stripe cuyo aviso se perdió se re
   assert.equal(n("SELECT COUNT(*) n FROM billing_refunds"), 1);
   assert.equal(n("SELECT COUNT(*) n FROM billing_invoices"), 1, "nada se borra ni se duplica");
 });
+
+test("petición interrumpida (el Worker se cancela entre Stripe y D1): la sesión abierta y no guardada se CIERRA al crear la siguiente; nunca dos utilizables", async () => {
+  const l = await enlace();
+  /* Lo que dejó la petición de las 21:33: sesión abierta en Stripe, enlace sin ella, nada en la auditoría */
+  const exp = S.ahora() + 3600;
+  S.sessions.set("cs_test_INTERRUMPIDA", { id: "cs_test_INTERRUMPIDA", object: "checkout.session", status: "open", created: S.ahora(), expires_at: exp, url: "https://checkout.stripe.com/c/pay/interrumpida", metadata: { payment_link_id: l.linkId } });
+  const r = await crear(l, enTramo(5 * P.TRAMO_CHECKOUT_S));
+  assert.notEqual(r.url, "https://checkout.stripe.com/c/pay/interrumpida");
+  assert.equal(S.sessions.get("cs_test_INTERRUMPIDA").status, "expired", "la huérfana queda cerrada");
+  assert.equal([...S.sessions.values()].filter((x) => x.status === "open").length, 1);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'sesion_sobrante_cerrada' AND object_id = 'cs_test_INTERRUMPIDA'"), 1);
+  /* Una sesión abierta de OTRO enlace nunca se toca */
+  const otro = await enlace("SOL-20261128-OTRA01");
+  S.sessions.set("cs_test_AJENA", { id: "cs_test_AJENA", object: "checkout.session", status: "open", created: S.ahora(), expires_at: exp, url: "https://x/ajena", metadata: { payment_link_id: "PAY-OTRO" } });
+  await crear(otro);
+  assert.equal(S.sessions.get("cs_test_AJENA").status, "open");
+});
+
+test("/pagos/checkout encarga el trabajo a waitUntil: continúa aunque el navegador se desconecte", async () => {
+  const l = await enlace();
+  const encargadas = [];
+  const r = await checkout({ request: new Request(SITE + "/pagos/checkout", { method: "POST", headers: { "Content-Type": "application/json", Origin: SITE }, body: JSON.stringify({ token: l.token, aceptaCondiciones: true, condiciones: P.TERMS_VERSION }) }), env, waitUntil: (p) => encargadas.push(p) });
+  assert.equal(r.status, 200);
+  assert.equal(encargadas.length, 1);
+  await Promise.all(encargadas);
+  assert.ok(row("SELECT checkout_session_id AS s FROM billing_payment_links").s);
+});

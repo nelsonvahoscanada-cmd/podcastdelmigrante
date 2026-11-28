@@ -16,6 +16,15 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
   const aviso = (area, detalle) => hallazgos.push({ nivel: "AVISO", area, detalle });
   const critico = (area, detalle) => hallazgos.push({ nivel: "CRITICO", area, detalle });
   const uno = async (sql, p = []) => (await d1(sql, p))[0] || {};
+  /* Listados de Stripe: un permiso que falte se informa, no detiene la verificación */
+  const lista = async (path, params, area) => {
+    try {
+      return (await stripe("GET", path, params)).data || [];
+    } catch (e) {
+      critico(area, `No se pudo listar ${path} en Stripe: ${e.status || "?"} ${e.code || ""}${e.code === "more_permissions_required" ? " (falta un permiso en la clave)" : ""}`);
+      return null;
+    }
+  };
   const desde = Math.floor(ahora.getTime() / 1000) - diasAtras * 86400;
 
   /* 1. Stripe en modo de prueba (nunca real) */
@@ -61,7 +70,7 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
     if (difs.length) (CONTRATADA.includes(r.status) ? critico : aviso)("suscripciones", `${s.membership_id} · ${s.stripe_subscription_id}: ${difs.join("; ")}`);
   }
   if (subsD1.length) ok("suscripciones", `${subsD1.length} suscripción(es) de D1 comparadas con Stripe.`);
-  const subsStripe = (await stripe("GET", "/v1/subscriptions", { status: "all", limit: 100, created: { gte: desde } })).data || [];
+  const subsStripe = (await lista("/v1/subscriptions", { status: "all", limit: 100, created: { gte: desde } }, "suscripciones")) || [];
   for (const s of subsStripe) {
     const mid = s.metadata && s.metadata.membership_id;
     if (!mid || porId.has(s.id)) continue;
@@ -86,7 +95,7 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
     if (f.stripe_fee == null) aviso("comisiones", `${f.stripe_invoice_id}: comisión pendiente en D1 (la conciliación la completa).`);
     else if (fee != null && fee !== f.stripe_fee) { t.difComision += Math.abs(fee - f.stripe_fee); critico("comisiones", `${f.stripe_invoice_id}: comisión D1 ${f.stripe_fee} ≠ Stripe ${fee}`); }
   }
-  const pagadasStripe = (await stripe("GET", "/v1/invoices", { status: "paid", limit: 100, created: { gte: desde } })).data || [];
+  const pagadasStripe = (await lista("/v1/invoices", { status: "paid", limit: 100, created: { gte: desde } }, "facturas")) || [];
   const enD1 = new Set(facD1.map((f) => f.stripe_invoice_id));
   for (const inv of pagadasStripe) {
     const sub = typeof inv.subscription === "object" && inv.subscription ? inv.subscription.id : inv.subscription;
@@ -100,7 +109,7 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
   /* 6. Sesiones de Checkout: pagadas sin registro, huérfanas abiertas */
   const enlaces = await d1("SELECT id, membership_id, status, checkout_session_id FROM billing_payment_links");
   const enlacePorId = new Map(enlaces.map((l) => [l.id, l]));
-  const sesiones = ((await stripe("GET", "/v1/checkout/sessions", { limit: 100, created: { gte: desde } })).data || []).filter((x) => x.metadata && enlacePorId.has(x.metadata.payment_link_id));
+  const sesiones = ((await lista("/v1/checkout/sessions", { limit: 100, created: { gte: desde } }, "checkout")) || []).filter((x) => x.metadata && enlacePorId.has(x.metadata.payment_link_id));
   for (const ses of sesiones) {
     const l = enlacePorId.get(ses.metadata.payment_link_id);
     if (ses.status === "complete") {

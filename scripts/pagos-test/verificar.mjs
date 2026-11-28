@@ -29,7 +29,7 @@ async function d1(sql, params = []) {
   if (!j.success) throw new Error("D1: " + JSON.stringify(j.errors || j).slice(0, 200));
   return j.result[0].results;
 }
-const env = { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || "rk_test_inyectada_por_el_proxy" };
+const env = { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || "rk_test_InyectadaPorElProxyDeRed000000" };
 async function stripe(method, path, params) {
   if (method !== "GET") throw new Error("Solo lectura en Stripe");
   return stripeRequest(env, "GET", path, params);
