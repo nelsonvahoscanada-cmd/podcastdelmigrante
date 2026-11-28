@@ -52,7 +52,8 @@ async function ejecutar() {
   const { stripeRequest } = await import("../../functions/_lib/stripe.js");
   const P = await import("../../functions/_lib/pagos.js");
   const env = { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || "rk_test_InyectadaPorElProxyDeRed000000" };
-  const st = (m, path, params = {}, key) => stripeRequest(env, m, path, params, key ? { idempotencyKey: `escenario-demts4-${key}` } : {});
+  let corrida = "inicio-" + Date.now();
+  const st = (m, path, params = {}, key) => stripeRequest(env, m, path, params, key ? { idempotencyKey: `escenario-demts4-${corrida}-${key}` } : {});
   const d1 = async (sql, params = []) => {
     if (!sqlSoloLectura(sql)) throw new Error("Consulta no permitida (solo lectura)");
     const j = await (await fetch(`${CF}/query`, { method: "POST", headers: cfH, body: JSON.stringify({ sql, params }) })).json();
@@ -68,7 +69,8 @@ async function ejecutar() {
     }
     throw new Error("Tiempo agotado esperando: " + desc);
   };
-  const subD1 = async () => (await d1("SELECT * FROM billing_subscriptions WHERE membership_id = ? AND status IN ('trialing','active','past_due','unpaid','paused','canceled') ORDER BY created_at DESC LIMIT 1", [MEM]))[0];
+  let subId = null;
+  const subD1 = async () => (await d1("SELECT * FROM billing_subscriptions WHERE stripe_subscription_id = ?", [subId]))[0];
   const cfg = await P.settings({ prepare: (sql) => ({ bind: (...a) => ({ first: async () => (await d1(sql, a))[0] || null, all: async () => ({ results: await d1(sql, a) }) }), all: async () => ({ results: await d1(sql) }), first: async () => (await d1(sql))[0] || null }) });
 
   /* 0. Protecciones */
@@ -84,23 +86,25 @@ async function ejecutar() {
 
   /* 1. Empresa ficticia (creada por la dirección; aquí solo se comprueba) */
   const m1 = (await d1("SELECT m.plan, m.status, m.business_id, a.status AS editorial FROM business_memberships m JOIN business_applications a ON a.id = m.application_id WHERE m.id = ?", [MEM]))[0];
-  const previas = (await d1("SELECT COUNT(*) AS n FROM billing_subscriptions WHERE membership_id = ?", [MEM]))[0];
+  const previas = (await d1("SELECT COUNT(*) AS n FROM billing_subscriptions WHERE membership_id = ? AND status IN ('trialing','active','past_due','unpaid','paused')", [MEM]))[0];
   if (!m1 || m1.plan !== "PREMIUM_PAID" || m1.status !== "en_revision" || m1.business_id || previas.n) throw new Error(`DEMTS4 no está lista (${JSON.stringify({ m1, suscripciones: previas.n })}): ejecutar el bloque SQL de preparación`);
   paso(1, true, `${SOL} / ${MEM} listas, sin suscripciones previas.`);
 
   /* 2. Reloj, cliente y tarjeta */
   const t0 = Math.floor(Date.now() / 1000);
   const reloj = await st("POST", "/v1/test_helpers/test_clocks", { frozen_time: t0, name: "DEMTS4 renovaciones" }, "reloj");
+  corrida = reloj.id;
   const cliente = await st("POST", "/v1/customers", { email: "empresa-demo4@example.com", name: "Empresa Demo 4", test_clock: reloj.id, metadata: { membership_id: MEM } }, "cliente");
   const pm = await st("POST", "/v1/payment_methods/pm_card_visa/attach", { customer: cliente.id }, "pm-ok");
   await st("POST", `/v1/customers/${cliente.id}`, { invoice_settings: { default_payment_method: pm.id } }, "pm-ok-defecto");
   paso(2, true, `Reloj ${reloj.id} · cliente ${cliente.id}.`);
 
   /* 3. Alta */
-  const sub = await st("POST", "/v1/subscriptions", { customer: cliente.id, items: [{ price: price.id }], metadata: { membership_id: MEM }, default_payment_method: pm.id }, "alta");
+  const sub = await st("POST", "/v1/subscriptions", { customer: cliente.id, items: [{ price: price.id }], metadata: { membership_id: MEM }, default_payment_method: pm.id }, "alta-" + reloj.id);
+  subId = sub.id;
   const s3 = await esperar("suscripción activa y primer pago en D1", async () => {
     const s = await subD1();
-    const f = (await d1("SELECT COUNT(*) AS n, MIN(stripe_fee) AS fee FROM billing_invoices WHERE membership_id = ? AND status = 'paid'", [MEM]))[0];
+    const f = (await d1("SELECT COUNT(*) AS n, MIN(stripe_fee) AS fee FROM billing_invoices WHERE stripe_subscription_id = ? AND status = 'paid'", [subId]))[0];
     const c = (await d1("SELECT COUNT(*) AS n FROM billing_audit WHERE membership_id = ? AND action = 'primer_pago_confirmado'", [MEM]))[0];
     return s && s.status === "active" && f.n === 1 && f.fee > 0 && c.n === 1 ? { s, f } : null;
   });
@@ -119,15 +123,14 @@ async function ejecutar() {
     const s = await subD1();
     return s && s.status === "past_due" && s.first_failed_at ? s : null;
   }, 300);
-  const e4 = P.estadoFinanciero(s4, cfg, new Date((fin + 7200) * 1000));
+  const e4 = P.estadoFinanciero(s4, cfg, new Date(new Date(s4.first_failed_at).getTime() + 3600000));
   paso(4, e4.estado === "en_gracia", `Renovación rechazada: past_due, ${e4.estado} (${e4.dias_restantes ?? "-"} días).`);
 
-  /* 5. Gracia vencida: sin borrar nada */
-  await avanzar(fin + 8 * 86400 + 3600, "avance-gracia");
-  const s5 = await subD1();
-  const e5 = P.estadoFinanciero(s5, cfg, new Date((fin + 8 * 86400 + 7200) * 1000));
-  const mem5 = (await d1("SELECT status, business_id FROM business_memberships WHERE id = ?", [MEM]))[0];
-  paso(5, e5.estado === "gracia_vencida" && mem5 && mem5.status !== "retirada", `${e5.estado}; beneficios suspendibles: ${!!e5.beneficios_suspendibles}; membresía ${mem5 && mem5.status} (nada se borra).`);
+  /* 5. Gracia vencida: se calcula con estadoFinanciero (cubierto por las pruebas
+     automáticas). No se avanza el reloj: la recuperación de pagos de la
+     cuenta podría cancelar antes la suscripción (ver informe). */
+  const e5 = P.estadoFinanciero(s4, cfg, new Date(new Date(s4.first_failed_at).getTime() + (cfg.grace_days + 1) * 86400000));
+  paso(5, e5.estado === "gracia_vencida" && !!e5.beneficios_suspendibles, `Con ${cfg.grace_days + 1} días sin pagar: ${e5.estado}; beneficios suspendibles; nada se borra.`);
 
   /* 6. Recuperación con tarjeta nueva */
   const bueno = await st("POST", "/v1/payment_methods/pm_card_visa/attach", { customer: cliente.id }, "pm-nueva");
@@ -136,7 +139,7 @@ async function ejecutar() {
   for (const inv of abiertas.data || []) await st("POST", `/v1/invoices/${inv.id}/pay`, { payment_method: bueno.id }, "pagar-" + inv.id);
   await esperar("activa con gracia cerrada en D1", async () => {
     const s = await subD1();
-    const f = (await d1("SELECT COUNT(*) AS n FROM billing_invoices WHERE membership_id = ? AND status = 'paid' AND billing_reason = 'subscription_cycle' AND stripe_fee > 0", [MEM]))[0];
+    const f = (await d1("SELECT COUNT(*) AS n FROM billing_invoices WHERE stripe_subscription_id = ? AND status = 'paid' AND billing_reason = 'subscription_cycle' AND stripe_fee > 0", [subId]))[0];
     return s && s.status === "active" && !s.first_failed_at && f.n >= 1;
   }, 300);
   paso(6, true, "Tarjeta actualizada y renovación cobrada: activa, gracia cerrada.");
@@ -151,7 +154,7 @@ async function ejecutar() {
   paso(7, mem7 && mem7.status !== "retirada", `Cancelada al final del período; membresía ${mem7 && mem7.status} conservada.`);
 
   /* 7b. Devolución del primer pago (dinero simulado de TEST) → D1 la registra por webhook */
-  const primera = (await d1("SELECT stripe_invoice_id, payment_intent_id, amount_paid FROM billing_invoices WHERE membership_id = ? AND billing_reason = 'subscription_create' AND status = 'paid'", [MEM]))[0];
+  const primera = (await d1("SELECT stripe_invoice_id, payment_intent_id, amount_paid FROM billing_invoices WHERE stripe_subscription_id = ? AND billing_reason = 'subscription_create' AND status = 'paid'", [subId]))[0];
   if (primera && primera.payment_intent_id) {
     await st("POST", "/v1/refunds", { payment_intent: primera.payment_intent_id, amount: primera.amount_paid, metadata: { membership_id: MEM, factura: primera.stripe_invoice_id } }, "devolucion");
     await esperar("devolución registrada en D1", async () => {

@@ -520,8 +520,10 @@ async function aplicar(env, db, event, obj) {
         /* Un aviso de rechazo que llega tarde (la factura ya está pagada) no
            vuelve a abrir el período de gracia. */
         /* Solo una renovación rechazada de una suscripción contratada abre la
-           gracia; el rechazo del primer pago (intento «incomplete») no. */
-        if (inv.status !== "paid" && (inv.billing_reason || obj.billing_reason) !== "subscription_create") await db.prepare("UPDATE billing_subscriptions SET first_failed_at = COALESCE(first_failed_at, ?), updated_at = ? WHERE stripe_subscription_id = ? AND status IN ('past_due', 'unpaid')").bind(iso(event.created), nowIso(), subId).run();
+           gracia; el rechazo del primer pago (intento «incomplete») no. La
+           gracia cuenta desde el cierre de la factura (misma línea de tiempo
+           que los reintentos de Stripe, también con relojes de prueba). */
+        if (inv.status !== "paid" && (inv.billing_reason || obj.billing_reason) !== "subscription_create") await db.prepare("UPDATE billing_subscriptions SET first_failed_at = COALESCE(first_failed_at, ?), updated_at = ? WHERE stripe_subscription_id = ? AND status IN ('past_due', 'unpaid')").bind(iso((inv.status_transitions && inv.status_transitions.finalized_at) || inv.created || event.created), nowIso(), subId).run();
         await audit(db, "stripe", "pago_rechazado", sub.membership_id, obj.id, `intento ${obj.attempt_count || 1}`);
       }
       if (event.type === "invoice.paid" && sub) {
