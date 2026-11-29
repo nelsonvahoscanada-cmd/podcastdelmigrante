@@ -18,6 +18,7 @@
 | 10 | **Webhook de modo real** a `https://podcastdelmigrante.com/pagos/webhook`, con los mismos 12 eventos y la versión `2025-01-27.acacia` | Dirección | Pendiente |
 | 11 | **Base de producción**: aplicar `0006_facturacion.sql` y `0007_suscripcion_contratada.sql` en orden, con verificación previa y posterior | Dirección y Claude | Pendiente (requiere autorización) |
 | 12 | Código: habilitar el modo real cambiando `LIVE_MODE_ALLOWED` en un PR revisado y autorizado | Claude, con autorización | Pendiente |
+| 14 | **Aprobaciones de Stripe:** si la cuenta exige aprobación humana para las devoluciones (`approval_required`), quien aprueba debe hacerlo en el Dashboard; el panel lo indica | Dirección | Revisar en modo real |
 | 13 | Fases 3 a 5 verificadas en **TEST real**, no solo simuladas (ver el informe final) | Claude y dirección | Parcial |
 
 ## 2. Orden de fusión y despliegue

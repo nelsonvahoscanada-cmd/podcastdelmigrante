@@ -1,4 +1,4 @@
-# Pagos Stripe: estado de continuidad (28-11-2026, 23:30 UTC; último código `fda984f6`)
+# Pagos Stripe: estado de continuidad (29-11-2026, 18:30 UTC; último código `37d382f`)
 
 Archivo para retomar el trabajo en una sesión nueva sin repetir la investigación. No contiene secretos.
 
@@ -64,6 +64,28 @@ Archivo para retomar el trabajo en una sesión nueva sin repetir la investigaci�
   - ingresos 124.95, comisiones 5.70, neto 119.25 CAD;
   - diferencia con Stripe 0.00.
 - **Comisión:** 1.22 CAD con la tarjeta de prueba de EE. UU. (4242) y 1.02 CAD con la canadiense.
+
+## Sesión del 29-11-2026
+
+- **ERR-MX24K1DO-MV (DEMTS3)**:
+  - **Causa:** D1 real rechaza los patrones LIKE de más de 50 bytes («LIKE or GLOB pattern too complex»), y el registro de auditoría del Checkout usaba LIKE con el id de sesión, de 66 caracteres. El guardado falló y la sesión se cerró en Stripe (`cs_test_a0wb…`: `expired`, `unpaid`), como estaba previsto.
+  - **Corrección `db837405`:**
+    - la auditoría compara el final exacto del texto en lugar de usar LIKE;
+    - el simulador de D1 impone el mismo límite y el de Stripe usa ids de longitud real;
+    - la búsqueda del panel recorta el texto a 48 bytes.
+  - **Estado de DEMTS3:** el enlace sigue en `pendiente`; el siguiente intento crea una sesión nueva.
+  - **Sin verificar:** la vista previa no es accesible desde la sesión (el proxy de red responde 403), así que la apertura del pago no se comprobó en TEST real.
+- **Devolución:** Stripe TEST respondió `403 approval_required`: la devolución quedó retenida hasta que una persona la apruebe en el Dashboard (`apreq_test_61Vqa7QlKUsTK1Fgc16TV4WcI7A89tBuyyUSC1A4uPJg`, factura `in_1UguNt2YP6njtwDVvw3uzFkL`, 24.99 CAD). Al aprobarla, se ejecuta sola. En `d6b86e5f` el panel muestra un aviso claro en ese caso, sin registrar la devolución ni cancelar la suscripción.
+- **Reintentos agotados** (reloj `clock_1UhCBi2YP6njtwDVagXV0VT6`, `escenario-renovacion.mjs --ejecutar --agotar`):
+  - a los 8 días, la suscripción sigue en `past_due`;
+  - a los 16 días, Stripe la cancela (`payment_failed`) y D1 lo refleja;
+  - la membresía se conserva.
+- **Verificador:**
+  - 0 críticos;
+  - 6 facturas pagadas;
+  - ingresos 149.94, comisiones 6.92, neto 143.02 CAD;
+  - diferencia con Stripe 0.00.
+  - Avisos esperados: `error_checkout` (el de DEMTS3 antes de la corrección) y `alerta_cancelacion_inesperada` (cancelaciones de las pruebas de impago).
 
 ## Accesos temporales de TEST
 
