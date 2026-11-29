@@ -38,11 +38,11 @@ export function fakeStripe({ livemode = false } = {}) {
 
   /* Cargo de una factura; la transacción de saldo (comisión real) solo viene
      expandida si se pide, como en Stripe. */
-  const chargeOf = (inv, withBt) => {
+  const chargeOf = (inv, withBt, withRefunds) => {
     const txn = "txn_" + inv.charge;
     const bt = S.feesPending ? null : { id: txn, object: "balance_transaction", fee: Math.round(inv.amount_paid * 0.029) + 30 };
     const refunds = S.refunds.filter((r) => r.charge === inv.charge || (r.payment_intent && r.payment_intent === inv.payment_intent));
-    return { id: inv.charge, object: "charge", amount: inv.amount_paid, amount_refunded: refunds.reduce((t, r) => t + r.amount, 0), refunds: { object: "list", data: refunds }, payment_intent: inv.payment_intent, invoice: inv.id, balance_transaction: withBt ? bt : bt && txn };
+    return { id: inv.charge, object: "charge", amount: inv.amount_paid, amount_refunded: refunds.reduce((t, r) => t + r.amount, 0), ...(withRefunds ? { refunds: { object: "list", data: refunds } } : {}), payment_intent: inv.payment_intent, invoice: inv.id, balance_transaction: withBt ? bt : bt && txn };
   };
   /* Cada respuesta lleva su Request-Id, como Stripe */
   let reqSeq = 0;
@@ -133,7 +133,7 @@ export function fakeStripe({ livemode = false } = {}) {
     } else if (method === "GET" && /^\/v1\/charges\/[^/]+$/.test(u.pathname)) {
       const inv = [...S.invoices.values()].find((i) => i.charge === u.pathname.split("/").pop());
       if (!inv) return notFound();
-      out = chargeOf(inv, expand.includes("balance_transaction"));
+      out = chargeOf(inv, expand.includes("balance_transaction"), expand.includes("refunds")); /* como acacia: refunds solo si se expande */
     } else if (method === "GET" && u.pathname === "/v1/subscriptions") {
       out = { object: "list", data: [...S.subscriptions.values()], has_more: false };
     } else if (method === "GET" && /^\/v1\/invoices\/[^/]+$/.test(u.pathname)) {

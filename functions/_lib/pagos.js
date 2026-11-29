@@ -534,7 +534,10 @@ async function aplicar(env, db, event, obj) {
       return { result: "aplicado" };
     }
     case "charge.refunded": {
-      const refunds = (obj.refunds && obj.refunds.data) || [];
+      /* Desde 2022-11-15 (y en acacia) el cargo del evento no trae la lista de
+         devoluciones: se lee de la API con refunds expandido. */
+      let refunds = obj.refunds && obj.refunds.data;
+      if (!refunds) refunds = ((await stripeRequest(env, "GET", `/v1/charges/${obj.id}`, { expand: EXPANSIONES_VALIDAS.charge })).refunds || {}).data || [];
       const inv = await db.prepare("SELECT stripe_invoice_id, membership_id FROM billing_invoices WHERE charge_id = ? OR (payment_intent_id IS NOT NULL AND payment_intent_id = ?)").bind(obj.id, obj.payment_intent || "").first();
       for (const rf of refunds) {
         await db

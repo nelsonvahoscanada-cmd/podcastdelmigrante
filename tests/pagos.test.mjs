@@ -349,12 +349,22 @@ test("devolución del 100 % del primer pago dentro de 30 días, con cancelación
   assert.equal(row("SELECT status FROM billing_subscriptions WHERE stripe_subscription_id = ?", sub.id).status, "canceled");
   assert.ok(row("SELECT 1 AS x FROM billing_audit WHERE action = 'devolucion_primer_pago' AND actor = 'admin@example.com'"));
   /* El reembolso llega también como evento de Stripe */
-  await sendEvent(event("charge.refunded", { id: inv.charge, payment_intent: inv.payment_intent, amount_refunded: 2624, refunds: { data: [{ id: S.refunds[0].id, amount: 2624, currency: "cad", status: "succeeded" }] } }));
+  await sendEvent(event("charge.refunded", { id: inv.charge, payment_intent: inv.payment_intent, amount_refunded: 2624 })); /* como en Stripe real (acacia): sin la lista de devoluciones */
   assert.equal(row("SELECT COUNT(*) AS n FROM billing_refunds").n, 1, "sin duplicar la devolución");
   assert.equal(row("SELECT amount_refunded FROM billing_invoices WHERE stripe_invoice_id = ?", inv.id).amount_refunded, 2624);
   await assert.rejects(P.devolverPrimerPago(env, db(), { membershipId: link.membershipId, actor: "a" }), (e) => e.code === "ya_devuelto");
   const { link: l2 } = await pagarPrimerMes("SOL-20261127-BBBBBB");
   await assert.rejects(P.devolverPrimerPago(env, db(), { membershipId: l2.membershipId, actor: "a", now: new Date(Date.now() + 31 * 86400000) }), (e) => e.code === "fuera_de_plazo");
+});
+
+test("devolución hecha en el Dashboard de Stripe: charge.refunded sin lista (acacia) crea el detalle una sola vez", async () => {
+  const { link } = await pagarPrimerMes("SOL-20261127-DASHB1");
+  const inv = [...S.invoices.values()].find((i) => i.status === "paid" && i.metadata?.membership_id === link.membershipId) || [...S.invoices.values()].filter((i) => i.status === "paid").pop();
+  S.refunds.push({ id: "re_dashboard1", object: "refund", charge: inv.charge, payment_intent: inv.payment_intent, amount: inv.amount_paid, currency: "cad", status: "succeeded", created: 1 });
+  await sendEvent(event("charge.refunded", { id: inv.charge, payment_intent: inv.payment_intent, amount_refunded: inv.amount_paid }));
+  await sendEvent(event("charge.refunded", { id: inv.charge, payment_intent: inv.payment_intent, amount_refunded: inv.amount_paid }));
+  assert.equal(row("SELECT COUNT(*) AS n FROM billing_refunds WHERE stripe_refund_id = 're_dashboard1'").n, 1);
+  assert.equal(row("SELECT amount_refunded FROM billing_invoices WHERE stripe_invoice_id = ?", inv.id).amount_refunded, inv.amount_paid);
 });
 
 test("protección también en el webhook: un pago asociado a una cortesía se rechaza y queda como alerta", async () => {
