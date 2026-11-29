@@ -186,6 +186,101 @@ const DISCLAIMERS = {
 ========================================================= */
 const ARTICLES = [
   {
+    /* Informe especial de cierre de temporada (noviembre de 2026): reportaje
+       de Nelson Vahos en el Mosaic Theatre de Brooks, con la traducción y el
+       acompañamiento de Diana Amaya. Texto entregado por la dirección el
+       29-11-2026. Sitio del teatro (https://mosaictheatre.ca/) y video del
+       canal oficial verificados ese día. La portada es una composición
+       gráfica (no es una fotografía documental); la imagen original de la
+       entrevista es la miniatura del video. Sin patrocinadores. */
+    id: "ART-2026-045",
+    slug: "brooks-mosaic-theatre-cine-une-culturas",
+    category: "Comunidad",
+    contentType: "Noticia",
+    title: "Brooks Mosaic Theatre: un cine que une culturas y devuelve la vida a una comunidad",
+    dek: "Un histórico cine de Alberta renace gracias al esfuerzo de sus voluntarios, convirtiéndose en un espacio donde los inmigrantes pueden disfrutar del séptimo arte en su propio idioma y sentirse parte de la comunidad canadiense.",
+    excerpt: "El Mosaic Theatre de Brooks, recuperado por la ciudad y operado por voluntarios, proyecta películas en español y en otros idiomas con «World Wednesday». Informe especial de cierre de temporada.",
+    author: { mode: "colaborador", name: "Nelson Vahos" },
+    edition: "Noviembre 2026",
+    publishedAt: "2026-11-29T13:00:00-07:00",
+    updatedAt: null,
+    readingTimeOverride: null,
+    location: { country: "Canadá", province: "Alberta", city: "Brooks" },
+    demo: false,
+    prerender: true,
+    heroImage: {
+      background: "url('assets/brooks-mosaic-theatre-cine-une-culturas.jpg')",
+      aspectRatio: "1672/941",
+      alt: "Portada del informe especial de El Podcast del Migrante: Diana Amaya, Lisa, representante del Mosaic Theatre, y Nelson Vahos, con micrófonos frente a la taquilla del teatro en Brooks; el titular «Un cine que une culturas», el logotipo del Mosaic Theatre y el distintivo «Cierre de temporada — Noviembre 2026».",
+      credit: "Portada editorial de El Podcast del Migrante: composición gráfica, no es una fotografía documental. Las imágenes originales de la entrevista están en el video.",
+      socialFocus: "50% 100%",
+    },
+    bodyHtml: `
+      <p class="article-badges"><span class="article-badge article-badge--especial">Informe especial</span> <span class="article-badge article-badge--temporada">Cierre de temporada — Noviembre 2026</span></p>
+      <p><strong>Por Nelson Vahos | El Podcast del Migrante</strong><br>Brooks, Alberta, Canadá.<br>Traducción y acompañamiento: Diana Amaya.</p>
+      <p>En una ciudad donde convergen diferentes nacionalidades, idiomas, tradiciones y culturas, el cine se está convirtiendo en mucho más que un lugar de entretenimiento. Es un espacio de integración, encuentro y construcción de comunidad.</p>
+      <p>El Podcast del Migrante visitó las instalaciones del Mosaic Theatre de Brooks, donde conversamos con Lisa, representante de esta iniciativa comunitaria, con el acompañamiento de Diana Amaya en la traducción.</p>
+      <h2>Una nueva oportunidad para un espacio histórico</h2>
+      <p>Después de permanecer cerrado, el antiguo cine de Brooks recibió una nueva oportunidad gracias a la intervención de la administración municipal, que adquirió el edificio para recuperar este importante espacio cultural.</p>
+      <p>Su funcionamiento quedó en manos de una organización sin ánimo de lucro, liderada por integrantes de la propia comunidad.</p>
+      <p>Así nació una nueva etapa para el Mosaic Theatre, un proyecto que busca preservar la historia de la ciudad y responder a las necesidades de una población cada vez más diversa.</p>
+      <h2>Películas en español y otros idiomas</h2>
+      <p>Una de las iniciativas más interesantes es <strong>World Wednesday</strong>, o Miércoles del Mundo, una programación que busca acercar el cine a las diferentes comunidades culturales de Brooks.</p>
+      <p>Durante nuestra visita conocimos la iniciativa de proyectar películas en español, ofreciendo a la comunidad latina la oportunidad de disfrutar del cine en su propio idioma.</p>
+      <p>La programación también ha incluido producciones filipinas e indígenas, además de propuestas cinematográficas de otros países.</p>
+      <p>La organización está abierta a recibir sugerencias para incorporar películas de diferentes culturas, incluyendo producciones coreanas, de Bollywood y de otras comunidades representadas en Brooks.</p>
+      <p>Algunas de estas funciones especiales ofrecen entrada gratuita.</p>
+      <h2>Un cine que funciona gracias a sus voluntarios</h2>
+      <p>Uno de los aspectos más admirables de esta iniciativa es que su funcionamiento está a cargo de personas voluntarias.</p>
+      <p>Desde quienes proyectan las películas hasta quienes preparan las palomitas de maíz, atienden al público y mantienen limpias las instalaciones, todos aportan su tiempo para mantener vivo este espacio.</p>
+      <p>Es una demostración de lo que puede conseguir una comunidad cuando trabaja unida alrededor de un propósito común.</p>
+      <h2>Mucho más que una sala de cine</h2>
+      <p>El nombre Mosaic Theatre representa precisamente la diversidad de Brooks: pequeñas piezas que, al reunirse, forman una gran obra.</p>
+      <p>Además de las proyecciones cinematográficas, el teatro busca ofrecer espacios para:</p>
+      <ul>
+        <li>Obras de teatro.</li>
+        <li>Espectáculos de comedia.</li>
+        <li>Conferencias y presentaciones.</li>
+        <li>Actividades escolares.</li>
+        <li>Eventos de recaudación de fondos.</li>
+        <li>Eventos privados.</li>
+        <li>Encuentros culturales y comunitarios.</li>
+      </ul>
+      <p>Las personas y organizaciones interesadas en utilizar las instalaciones pueden comunicarse directamente con el equipo del teatro.</p>
+      <h2>La integración también se construye desde la cultura</h2>
+      <p>Para quienes hemos llegado a Canadá desde diferentes lugares del mundo, encontrar espacios donde nuestras costumbres, nuestro idioma y nuestra identidad sean reconocidos tiene un significado especial.</p>
+      <p>El Mosaic Theatre demuestra que la integración no significa abandonar nuestras raíces, sino encontrar oportunidades para compartirlas con los demás.</p>
+      <p>Desde El Podcast del Migrante queremos reconocer el trabajo de quienes han hecho posible la recuperación de este espacio y de todos aquellos voluntarios que contribuyen a construir una comunidad más inclusiva.</p>
+      <p>Con este informe especial cerramos nuestra temporada de noviembre, reafirmando nuestro compromiso de contar las historias que inspiran, conectan y generan oportunidades para los migrantes.</p>
+      <h2>Conoce el Mosaic Theatre</h2>
+      <p>Brooks, Alberta, Canadá.</p>
+      <p><strong>Página web:</strong> <a href="https://mosaictheatre.ca/" target="_blank" rel="noopener">mosaictheatre.ca</a></p>
+      <p>Consulta su programación y descubre las próximas actividades culturales.</p>
+      <p><em>Una producción periodística de Nelson Vahos para El Podcast del Migrante, con el acompañamiento de Diana Amaya.</em></p>
+      <p><strong>El Podcast del Migrante</strong><br>Conectando latinos, construyendo futuro.<br>Una producción de eRadio Global Corp.</p>
+    `,
+    video: {
+      youtubeId: "HiPFGj2VUeo",
+      heading: "🎥 Mira nuestra entrevista completa",
+      title: "¡El cine de Brooks tiene una nueva historia! Así funciona Mosaic Theatre y cómo puedes alquilarlo",
+    },
+    sources: [
+      { label: "Mosaic Theatre (Brooks, Alberta) — sitio oficial", href: "https://mosaictheatre.ca/" },
+    ],
+    correctionNote: null,
+    disclaimerCategory: null,
+    relatedSlugs: [],
+    showNewsletter: true,
+    sponsored: false,
+    translationSlug: null,
+    lang: "es",
+    seo: {
+      fullTitle: "Brooks Mosaic Theatre: un cine que une culturas | El Podcast del Migrante",
+      description: "Informe especial: el Mosaic Theatre de Brooks, Alberta, renace con voluntarios y proyecta cine en español y otros idiomas con World Wednesday. Mira la entrevista.",
+      canonicalPath: "/comunidad/brooks-mosaic-theatre-cine-une-culturas/",
+    },
+  },
+  {
     /* Beneficios de la CRA para recién llegados (CGEB y CCB): texto editorial
        entregado por la dirección (16-11-2026), con fecha editorial del 16 de
        noviembre de 2026. Portada: imagen de la dirección (familia frente al

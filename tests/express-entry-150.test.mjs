@@ -20,16 +20,16 @@ const art = ctx.A.find((a) => a.slug === SLUG);
 const texto = art.bodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 test("portada: sale del bloque destacado con la noticia de la CRA para recién llegados (16-11-2026), sigue publicada y conserva su URL", () => {
-  assert.equal(ctx.H.main.slug, "recien-llegados-canada-beneficios-cra-cgeb-ccb");
+  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
   assert.ok(!ctx.H.secondary.some((s) => s.slug === SLUG), "ya no aparece entre las destacadas");
   assert.ok(art && !art.draft, "sigue publicada");
   assert.ok(existsSync(join(ROOT, `articulo-${SLUG}.html`)), "y conserva su URL");
   assert.deepEqual(Array.from(ctx.H.secondary, (s) => s.slug), [
+    "recien-llegados-canada-beneficios-cra-cgeb-ccb",
     "canada-33000-residencias-permanentes-trabajadores-2026",
     "canada-suplemento-alimentos-679-presupuesto-2026",
     "alberta-rent-assistance-benefit-ayuda-alquiler",
     "masterclass-gratuita-ley-intrinseca-creacion-eder-campos",
-    "canada-cambios-proceso-refugio-3-noviembre-2026",
   ]);
 });
 
