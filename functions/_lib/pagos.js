@@ -784,6 +784,9 @@ export async function devolverPrimerPago(env, db, { membershipId, actor, motivo,
     refund = await stripeRequest(env, "POST", "/v1/refunds", params, { idempotencyKey: `devolucion-${inv.stripe_invoice_id}-${importe}` });
   } catch (e) {
     if (e instanceof StripeError) e.referencia = await registrarErrorStripe(db, { accion: "error_devolucion", membershipId, objectId: inv.stripe_invoice_id, error: e });
+    /* Stripe puede retener la devolución hasta que una persona la apruebe en su
+       panel; al aprobarla se ejecuta sola y el webhook la registra. */
+    if (e && e.code === "approval_required") throw fail("aprobacion_pendiente");
     throw e;
   }
   await db.prepare("INSERT OR IGNORE INTO billing_refunds (stripe_refund_id, stripe_invoice_id, charge_id, membership_id, amount, currency, status, reason, requested_by, livemode, stripe_created, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)").bind(refund.id, inv.stripe_invoice_id, refund.charge || inv.charge_id, membershipId, refund.amount, refund.currency, refund.status || null, String(motivo || "").slice(0, 200), actor, refund.created || null, now.toISOString()).run();

@@ -79,7 +79,7 @@ export function fakeStripe({ livemode = false } = {}) {
     /* Fallo provocado (p. ej. error 500 de la API) en las próximas N llamadas a una ruta */
     if (S.fallar && S.fallar.metodo === method && u.pathname.startsWith(S.fallar.ruta) && S.fallar.veces > 0) {
       S.fallar.veces--;
-      return json({ error: { type: "api_error", message: S.fallar.mensaje || "fallo simulado" } }, S.fallar.status || 500);
+      return json({ error: { type: S.fallar.tipo || "api_error", code: S.fallar.code, message: S.fallar.mensaje || "fallo simulado" } }, S.fallar.status || 500);
     }
     const idem = init.headers && init.headers["Idempotency-Key"];
     const body = new URLSearchParams(init.body || "");

@@ -270,6 +270,16 @@ test("devolución: exige motivo y escribir el identificador; 100 % del primer pa
   assert.equal(r.neto, Math.round(2499 - r.comisiones - 2499), "la parte sin impuestos de la devolución se descuenta");
 });
 
+test("devolución retenida por Stripe hasta una aprobación humana: aviso claro, sin registro ni cancelación", async () => {
+  const p = await pagar("SOL-20261127-FFFFF2");
+  S.fallar = { metodo: "POST", ruta: "/v1/refunds", veces: 1, status: 403, tipo: "invalid_request_error", code: "approval_required", mensaje: "This action requires human approval" };
+  const r = await call(post(`/api/facturacion/membresias/${p.membershipId}/devolver`, { confirm: true, confirmText: p.membershipId, motivo: "El negocio no pudo aprobarse" }));
+  assert.equal(r.res.status, 409);
+  assert.match(r.body.error || JSON.stringify(r.body), /apruebe/);
+  assert.equal(S.subscriptions.get(p.sub.id).status, "active");
+  assert.equal(rows("SELECT COUNT(*) AS n FROM billing_refunds")[0].n, 0);
+});
+
 test("exportación CSV: facturas, suscripciones y resumen; celdas protegidas contra fórmulas", async () => {
   const p = await pagar("SOL-20261127-GGGGG1");
   run("UPDATE business_memberships SET business_name = '=HYPERLINK(\"http://x\")' WHERE id = ?", p.membershipId);

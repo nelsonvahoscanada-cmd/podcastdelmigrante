@@ -320,6 +320,7 @@ export async function accion(env, identity, ruta, input, siteOrigin) {
       estado: "Solo se genera el enlace para solicitudes en revisión o aprobadas.", gratuito: "La solicitud es del plan Gratuito: no se cobra.", cortesia: "Cortesía: nunca se cobra.", protegido: "Perfil protegido: nunca se cobra.",
       perfil_protegido: "Perfil protegido: nunca se cobra.", ya_suscrita: "Ya tiene una suscripción vigente.", no_existe: "No existe.", no_pendiente: "El enlace ya no está pendiente.", sin_suscripcion: "No tiene una suscripción vigente.",
       sin_primer_pago: "No hay un primer pago para devolver.", fuera_de_plazo: "Fuera del plazo de devolución.", ya_devuelto: "Ya se devolvió.", ajuste_desconocido: "Ajuste desconocido.", concurrente: "Otra persona generó el enlace al mismo tiempo. Actualiza la página.", fuera_de_rango: "Valor fuera del rango permitido.",
+      aprobacion_pendiente: "Stripe retuvo la devolución hasta que una persona la apruebe en su panel. Al aprobarla se ejecuta y queda registrada; después repite esta acción para cancelar la suscripción.",
     };
     if (msgs[code]) return fail(409, msgs[code]);
     if (/UNIQUE constraint/.test(String(e && e.message))) return fail(409, "Otra operación igual se hizo al mismo tiempo. Actualiza la página.");
