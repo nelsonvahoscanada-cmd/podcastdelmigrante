@@ -854,10 +854,12 @@ export async function conciliar(env, db, { desde = Math.floor(Date.now() / 1000)
   /* Devoluciones hechas en Stripe (panel o Dashboard) cuyo aviso charge.refunded
      se perdió: importe devuelto acumulado (nunca baja) y cada devolución. */
   res.devoluciones_recuperadas = 0;
-  const cobradas = await db.prepare("SELECT stripe_invoice_id, membership_id, charge_id, amount_refunded FROM billing_invoices WHERE status = 'paid' AND charge_id IS NOT NULL AND COALESCE(paid_at, created_at) >= ? LIMIT 200").bind(iso(desde)).all();
+  /* También repara una factura con el importe devuelto ya anotado pero sin el
+     detalle de cada devolución (aviso sin lista de devoluciones). */
+  const cobradas = await db.prepare("SELECT stripe_invoice_id, membership_id, charge_id, amount_refunded, (SELECT COALESCE(SUM(r.amount), 0) FROM billing_refunds r WHERE r.stripe_invoice_id = billing_invoices.stripe_invoice_id AND COALESCE(r.status, '') NOT IN ('failed', 'canceled')) AS detallado FROM billing_invoices WHERE status = 'paid' AND charge_id IS NOT NULL AND COALESCE(paid_at, created_at) >= ? LIMIT 200").bind(iso(desde)).all();
   for (const f of cobradas.results || []) {
     const ch = await stripeRequest(env, "GET", `/v1/charges/${f.charge_id}`, { expand: EXPANSIONES_VALIDAS.charge }).catch(() => null);
-    if (!ch || !(ch.amount_refunded > (f.amount_refunded || 0))) continue;
+    if (!ch || !(ch.amount_refunded > (f.amount_refunded || 0) || ch.amount_refunded > (f.detallado || 0))) continue;
     for (const rf of (ch.refunds && ch.refunds.data) || []) {
       await db.prepare("INSERT OR IGNORE INTO billing_refunds (stripe_refund_id, stripe_invoice_id, charge_id, membership_id, amount, currency, status, reason, requested_by, livemode, stripe_created, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stripe', 0, ?, ?)").bind(rf.id, f.stripe_invoice_id, f.charge_id, f.membership_id, rf.amount, rf.currency || "cad", rf.status || null, rf.reason || null, rf.created || null, nowIso()).run();
     }

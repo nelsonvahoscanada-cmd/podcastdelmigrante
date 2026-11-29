@@ -365,6 +365,12 @@ test("devolución hecha en el Dashboard de Stripe: charge.refunded sin lista (ac
   await sendEvent(event("charge.refunded", { id: inv.charge, payment_intent: inv.payment_intent, amount_refunded: inv.amount_paid }));
   assert.equal(row("SELECT COUNT(*) AS n FROM billing_refunds WHERE stripe_refund_id = 're_dashboard1'").n, 1);
   assert.equal(row("SELECT amount_refunded FROM billing_invoices WHERE stripe_invoice_id = ?", inv.id).amount_refunded, inv.amount_paid);
+  /* Caso real de TEST: el importe quedó anotado pero sin el detalle → la conciliación lo completa */
+  run("DELETE FROM billing_refunds WHERE stripe_refund_id = 're_dashboard1'");
+  const c = await P.conciliar(env, db());
+  assert.equal(c.devoluciones_recuperadas, 1);
+  assert.equal(row("SELECT COUNT(*) AS n FROM billing_refunds WHERE stripe_refund_id = 're_dashboard1'").n, 1);
+  assert.equal((await P.conciliar(env, db())).devoluciones_recuperadas, 0, "la segunda conciliación no repite");
 });
 
 test("protección también en el webhook: un pago asociado a una cortesía se rechaza y queda como alerta", async () => {
