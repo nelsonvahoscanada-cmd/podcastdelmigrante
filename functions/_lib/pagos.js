@@ -411,6 +411,8 @@ export const EVENTOS = [
   "invoice.paid",
   "invoice.payment_failed",
   "invoice.payment_action_required",
+  "invoice.voided",
+  "invoice.marked_uncollectible",
   "charge.refunded",
   "charge.dispute.created",
   "charge.dispute.closed",
@@ -494,7 +496,9 @@ async function aplicar(env, db, event, obj) {
     case "invoice.finalized":
     case "invoice.paid":
     case "invoice.payment_failed":
-    case "invoice.payment_action_required": {
+    case "invoice.payment_action_required":
+    case "invoice.voided":
+    case "invoice.marked_uncollectible": {
       const subId = subscriptionIdOf(obj);
       if (!subId) return { result: "ignorado", detail: "factura sin suscripción" };
       /* La suscripción primero (estado y orden), luego la factura desde la API */
@@ -851,6 +855,16 @@ export async function conciliar(env, db, { desde = Math.floor(Date.now() / 1000)
     if (!page.has_more || !(page.data || []).length) break;
     after = page.data[page.data.length - 1].id;
   }
+  /* Facturas abiertas en D1 que Stripe ya cerró (anulada, incobrable o pagada):
+     p. ej. la del intento de un Checkout vencido, que Stripe anula. */
+  res.facturas_actualizadas = 0;
+  const abiertas = await db.prepare("SELECT stripe_invoice_id, stripe_subscription_id, status FROM billing_invoices WHERE status IN ('draft', 'open') LIMIT 200").all();
+  for (const f of abiertas.results || []) {
+    const inv = await stripeRequest(env, "GET", `/v1/invoices/${f.stripe_invoice_id}`, { expand: EXPANSIONES_VALIDAS.invoice }).catch(() => null);
+    if (!inv || inv.status === f.status || inv.status === "paid") continue; /* las pagadas las recupera el bloque anterior */
+    await guardarFactura(env, db, inv, f.stripe_subscription_id);
+    res.facturas_actualizadas++;
+  }
   /* Devoluciones hechas en Stripe (panel o Dashboard) cuyo aviso charge.refunded
      se perdió: importe devuelto acumulado (nunca baja) y cada devolución. */
   res.devoluciones_recuperadas = 0;
@@ -875,7 +889,7 @@ export async function conciliar(env, db, { desde = Math.floor(Date.now() / 1000)
     if (r && r.stripe_fee != null) res.comisiones++;
   }
   await db.prepare("UPDATE billing_payment_links SET status = 'vencido' WHERE status = 'pendiente' AND expires_at <= ?").bind(nowIso()).run();
-  await audit(db, "sistema", "conciliacion", null, null, `revisadas ${res.revisadas}, corregidas ${res.corregidas}, alertas ${res.alertas}, comisiones ${res.comisiones}, facturas recuperadas ${res.facturas_recuperadas}, devoluciones recuperadas ${res.devoluciones_recuperadas}`);
+  await audit(db, "sistema", "conciliacion", null, null, `revisadas ${res.revisadas}, corregidas ${res.corregidas}, alertas ${res.alertas}, comisiones ${res.comisiones}, facturas recuperadas ${res.facturas_recuperadas}, devoluciones recuperadas ${res.devoluciones_recuperadas}, facturas actualizadas ${res.facturas_actualizadas}`);
   return res;
 }
 

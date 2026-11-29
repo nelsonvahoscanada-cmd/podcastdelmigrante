@@ -373,6 +373,23 @@ test("devolución hecha en el Dashboard de Stripe: charge.refunded sin lista (ac
   assert.equal((await P.conciliar(env, db())).devoluciones_recuperadas, 0, "la segunda conciliación no repite");
 });
 
+test("factura anulada en Stripe: el webhook invoice.voided y la conciliación cierran la factura abierta de D1", async () => {
+  const { sub } = await pagarPrimerMes("SOL-20261127-VOID01");
+  const a = S.addInvoice({ subscription: sub.id, customer: sub.customer, status: "open", amount_paid: 0, status_transitions: {}, billing_reason: "subscription_cycle" });
+  await sendEvent(event("invoice.finalized", { id: a.id, object: "invoice", subscription: sub.id }));
+  assert.equal(row("SELECT status FROM billing_invoices WHERE stripe_invoice_id = ?", a.id).status, "open");
+  a.status = "void";
+  const c = await P.conciliar(env, db());
+  assert.equal(c.facturas_actualizadas, 1);
+  assert.equal(row("SELECT status FROM billing_invoices WHERE stripe_invoice_id = ?", a.id).status, "void");
+  assert.equal((await P.conciliar(env, db())).facturas_actualizadas, 0, "no se repite");
+  const b = S.addInvoice({ subscription: sub.id, customer: sub.customer, status: "open", amount_paid: 0, status_transitions: {}, billing_reason: "subscription_cycle" });
+  await sendEvent(event("invoice.finalized", { id: b.id, object: "invoice", subscription: sub.id }));
+  b.status = "void";
+  await sendEvent(event("invoice.voided", { id: b.id, object: "invoice", subscription: sub.id }));
+  assert.equal(row("SELECT status FROM billing_invoices WHERE stripe_invoice_id = ?", b.id).status, "void");
+});
+
 test("protección también en el webhook: un pago asociado a una cortesía se rechaza y queda como alerta", async () => {
   addMembership("MEM-REGALO", "PREMIUM_GIFT", { status: "activa", businessId: "BIZ-003" });
   const sub = S.addSubscription({ metadata: { membership_id: "MEM-REGALO" } });

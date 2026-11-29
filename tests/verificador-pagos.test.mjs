@@ -51,7 +51,7 @@ test("datos coherentes: TODO OK, con la conciliación (ingresos, comisiones, net
   const r = await run();
   assert.equal(r.resultado, "TODO OK", aMarkdown(r));
   const c = r.hallazgos.find((h) => h.area === "conciliacion").detalle;
-  assert.match(c, /2 factura\(s\) pagada\(s\) · ingresos 49\.98 CAD .* comisiones 2\.04 CAD .* neto 47\.94 CAD · diferencia con Stripe 0\.00 CAD/);
+  assert.match(c, /2 factura\(s\) pagada\(s\) · ingresos 49\.98 CAD .* comisiones 2\.04 CAD .* neto antes de devoluciones 47\.94 CAD · neto después de devoluciones 47\.94 CAD · diferencia con Stripe 0\.00 CAD/);
 });
 
 test("detecta: comisión distinta de Stripe, factura pagada sin registro, sesión completada sin pago registrado, evento atascado", async () => {

@@ -135,11 +135,16 @@
 
   function renderFacturas(items) {
     $("#facturas").innerHTML = table(
-      ["Factura", "Fecha", "Negocio", "Estado", "Prov.", { t: "Sin impuestos", num: true }, { t: "Impuestos", num: true }, { t: "Total", num: true }, { t: "Devuelto", num: true }, { t: "Comisión", num: true }, { t: "Neto", num: true }],
+      ["Factura", "Fecha", "Negocio", "Estado", "Prov.", { t: "Sin impuestos", num: true }, { t: "Impuestos", num: true }, { t: "Total", num: true }, { t: "Devuelto", num: true }, { t: "Comisión", num: true }, { t: "Neto antes de dev.", num: true }, { t: "Neto después de dev.", num: true }],
       items.map((i) => `<tr><td>${i.hosted_invoice_url && /^https:\/\//.test(i.hosted_invoice_url) ? `<a href="${esc(i.hosted_invoice_url)}" target="_blank" rel="noopener noreferrer">${esc(i.number || i.stripe_invoice_id)}</a>` : esc(i.number || i.stripe_invoice_id)}</td>
         <td>${fmtDate(i.paid_at || i.created_at)}</td><td>${esc(i.business_name || "—")}</td><td>${badge(i.status === "paid" ? "al_dia" : i.status === "open" ? "pendiente_pago" : "sin_suscripcion", INV[i.status] || i.status)}</td><td>${esc(i.customer_province || "—")}</td>
         <td class="num">${cad(i.subtotal)}</td><td class="num">${cad(i.tax)}</td><td class="num">${cad(i.total)}</td><td class="num">${i.amount_refunded ? cad(i.amount_refunded) : "—"}</td>
-        <td class="num">${i.stripe_fee == null ? "pendiente" : cad(i.stripe_fee)}</td><td class="num">${i.status === "paid" && i.stripe_fee != null ? cad((i.subtotal || 0) - i.stripe_fee) : "—"}</td></tr>`),
+        <td class="num">${i.stripe_fee == null ? "pendiente" : cad(i.stripe_fee)}</td>${(() => {
+          if (i.status !== "paid" || i.stripe_fee == null) return '<td class="num">—</td><td class="num">—</td>';
+          const antes = (i.subtotal || 0) - i.stripe_fee;
+          const dev = i.total > 0 ? Math.round(((i.amount_refunded || 0) * (i.subtotal || 0)) / i.total) : i.amount_refunded || 0;
+          return `<td class="num">${cad(antes)}</td><td class="num">${cad(antes - dev)}</td>`;
+        })()}</tr>`),
       "No hay facturas con estos filtros."
     );
   }

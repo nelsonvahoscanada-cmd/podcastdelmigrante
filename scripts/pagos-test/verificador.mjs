@@ -104,11 +104,17 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
     if (conocida) critico("facturas", `Factura pagada ${inv.id} (${inv.amount_paid}) de la suscripción ${sub} SIN registro interno.`);
   }
   hallazgos.push({ nivel: t.difCobrado || t.difComision ? "CRITICO" : "OK", area: "conciliacion",
-    detalle: `${facD1.length} factura(s) pagada(s) · ingresos ${cad(t.ingresos)} · impuestos ${cad(t.impuestos)} · cobrado ${cad(t.cobrado)} · comisiones ${cad(t.comisiones)} · devuelto ${cad(t.devuelto)} · neto ${cad(t.ingresos - t.comisiones)} · diferencia con Stripe ${cad(t.difCobrado + t.difComision)}` });
+    detalle: `${facD1.length} factura(s) pagada(s) · ingresos ${cad(t.ingresos)} · impuestos ${cad(t.impuestos)} · cobrado ${cad(t.cobrado)} · comisiones ${cad(t.comisiones)} · devuelto ${cad(t.devuelto)} · neto antes de devoluciones ${cad(t.ingresos - t.comisiones)} · neto después de devoluciones ${cad(t.ingresos - t.comisiones - t.devuelto)} · diferencia con Stripe ${cad(t.difCobrado + t.difComision)}` });
 
   /* 5b. Detalle de devoluciones: el importe devuelto de cada factura debe tener sus filas */
   const sinDetalle = await d1("SELECT i.stripe_invoice_id, i.amount_refunded, (SELECT COALESCE(SUM(r.amount), 0) FROM billing_refunds r WHERE r.stripe_invoice_id = i.stripe_invoice_id AND COALESCE(r.status, '') NOT IN ('failed', 'canceled')) AS detallado FROM billing_invoices i WHERE COALESCE(i.amount_refunded, 0) > 0");
   for (const f of sinDetalle) if (f.detallado < f.amount_refunded) aviso("devoluciones", `Factura ${f.stripe_invoice_id}: devuelto ${f.amount_refunded} sin detalle completo (${f.detallado}); la conciliación lo completa.`);
+
+  /* 5c. Facturas abiertas en D1 que Stripe ya cerró (la conciliación las actualiza) */
+  for (const f of await d1("SELECT stripe_invoice_id, status FROM billing_invoices WHERE status IN ('draft', 'open')")) {
+    const inv = await stripe("GET", `/v1/invoices/${f.stripe_invoice_id}`, {}).catch(() => null);
+    if (inv && inv.status !== f.status) aviso("facturas", `Factura ${f.stripe_invoice_id}: ${f.status} en D1, ${inv.status} en Stripe; la conciliación la actualiza.`);
+  }
 
   /* 6. Sesiones de Checkout: pagadas sin registro, huérfanas abiertas */
   const enlaces = await d1("SELECT id, membership_id, status, checkout_session_id FROM billing_payment_links");

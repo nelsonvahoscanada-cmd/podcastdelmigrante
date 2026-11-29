@@ -76,6 +76,14 @@ function rango(f, now = new Date()) {
   const hasta = f.hasta ? f.hasta + "T23:59:59.999Z" : now.toISOString();
   return { desde, hasta };
 }
+/* Netos de una factura pagada: antes de devoluciones (sin impuestos − comisión),
+   devuelto sin impuestos (proporcional) y después de devoluciones. */
+export function netosFactura(i) {
+  if (i.status !== "paid" || i.stripe_fee == null) return [null, null, null];
+  const antes = (i.subtotal || 0) - i.stripe_fee;
+  const dev = i.total > 0 ? Math.round(((i.amount_refunded || 0) * (i.subtotal || 0)) / i.total) : i.amount_refunded || 0;
+  return [antes, dev, antes - dev];
+}
 /* D1 rechaza patrones LIKE de más de 50 bytes: el texto se recorta a 48 bytes */
 const like = (q) => {
   let t = q.replace(/[%_]/g, "");
@@ -276,9 +284,9 @@ const money = (c) => (c == null ? "" : (c / 100).toFixed(2));
 export async function exportarCSV(db, tipo, f = {}) {
   if (tipo === "facturas") {
     const rows = await facturas(db, f);
-    const head = ["Factura", "Estado", "Motivo", "Fecha de pago", "Período desde", "Período hasta", "Empresa", "BIZ", "Membresía", "Provincia", "Moneda", "Ingreso sin impuestos", "Impuestos", "Total", "Pagado", "Devuelto", "Comisión Stripe", "Neto después de comisión"];
+    const head = ["Factura", "Estado", "Motivo", "Fecha de pago", "Período desde", "Período hasta", "Empresa", "BIZ", "Membresía", "Provincia", "Moneda", "Ingreso sin impuestos", "Impuestos", "Total", "Pagado", "Devuelto", "Comisión Stripe", "Neto antes de devoluciones", "Devuelto sin impuestos", "Neto después de devoluciones"];
     const lines = rows.map((r) => [r.number || r.stripe_invoice_id, r.status, r.billing_reason, (r.paid_at || "").slice(0, 10), (r.period_start || "").slice(0, 10), (r.period_end || "").slice(0, 10), r.business_name, r.business_id, r.membership_id, r.customer_province, String(r.currency || "").toUpperCase(),
-      money(r.subtotal), money(r.tax), money(r.total), money(r.amount_paid), money(r.amount_refunded), money(r.stripe_fee), r.status === "paid" && r.stripe_fee != null ? money((r.subtotal || 0) - r.stripe_fee) : ""]);
+      money(r.subtotal), money(r.tax), money(r.total), money(r.amount_paid), money(r.amount_refunded), money(r.stripe_fee), ...netosFactura(r).map((v) => (v == null ? "" : money(v)))]);
     return [head, ...lines].map((l) => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
   }
   if (tipo === "suscripciones") {

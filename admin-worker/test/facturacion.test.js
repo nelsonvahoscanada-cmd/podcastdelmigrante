@@ -7,7 +7,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../src/index.js";
-import { csvCell } from "../src/facturacion.js";
+import { csvCell, netosFactura } from "../src/facturacion.js";
 import * as P from "../../functions/_lib/pagos.js";
 import { fakeD1 } from "../../tests/helpers/fake-cloudflare.mjs";
 import { fakeStripe, installStripeFetch, event } from "../../tests/helpers/fake-stripe.mjs";
@@ -414,4 +414,10 @@ test("página de pago: aviso de intento anterior y portal como recuperación, si
   assert.match(html, /id="pagoAviso"/);
   assert.match(html, /id="pagoPortal"/);
   assert.ok(!/ style=/.test(html));
+});
+
+test("netos por factura: antes y después de devoluciones (proporción sin impuestos)", () => {
+  assert.deepEqual(netosFactura({ status: "paid", subtotal: 2499, total: 2624, amount_refunded: 2624, stripe_fee: 106 }), [2393, 2499, -106]);
+  assert.deepEqual(netosFactura({ status: "paid", subtotal: 2499, total: 2499, amount_refunded: 0, stripe_fee: 122 }), [2377, 0, 2377]);
+  assert.deepEqual(netosFactura({ status: "open", subtotal: 2499, total: 2499, stripe_fee: null }), [null, null, null]);
 });
