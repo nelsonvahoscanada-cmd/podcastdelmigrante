@@ -1,4 +1,4 @@
-# Pagos Stripe: estado de continuidad (29-11-2026, 18:30 UTC; último código `37d382f`)
+# Pagos Stripe: estado de continuidad (29-11-2026, 18:15 UTC; último código `349444ec`)
 
 Archivo para retomar el trabajo en una sesión nueva sin repetir la investigación. No contiene secretos.
 
@@ -86,6 +86,27 @@ Archivo para retomar el trabajo en una sesión nueva sin repetir la investigaci�
   - ingresos 149.94, comisiones 6.92, neto 143.02 CAD;
   - diferencia con Stripe 0.00.
   - Avisos esperados: `error_checkout` (el de DEMTS3 antes de la corrección) y `alerta_cancelacion_inesperada` (cancelaciones de las pruebas de impago).
+
+## Cierre de TEST (29-11-2026, tarde)
+
+- **DEMTS3, 3-D Secure (TEST real):**
+  - suscripción `sub_1UhCJ42YP6njtwDVmNJRylxf` activa en Stripe y en D1;
+  - factura `in_1UhCJ42YP6njtwDVpyIylXwk` pagada: 24.99 CAD, comisión 1.22;
+  - una sola `primer_pago_confirmado`;
+  - enlace `usado` y membresía `en_revision`;
+  - la factura del intento anterior está `void` en Stripe.
+- **Devolución de DEMTS4 (TEST real):**
+  - `re_3UguNt2YP6njtwDV0aXA6JR4` `succeeded`, única;
+  - factura con 2499 devueltos.
+  - **Defecto encontrado:** sin fila en `billing_refunds`, porque `charge.refunded` en acacia no trae la lista de devoluciones.
+  - **Corregido** en `0fe70124` (el webhook lee el cargo con las devoluciones expandidas) y `349444ec` (la conciliación completa el detalle que falte).
+  - **Pendiente:** se completará con «Conciliar ahora» en el panel de pruebas; el verificador lo marca como aviso hasta entonces.
+- **Conciliación (verificador):**
+  - 0 críticos;
+  - 7 facturas pagadas;
+  - ingresos 174.93, comisiones 8.14, devuelto 24.99, neto 166.79 CAD;
+  - diferencia con Stripe 0.00.
+- **Panel:** no desplegado. La sesión no tiene permisos de despliegue y el proxy de la sesión bloquea `*.pages.dev` y `admin-pruebas`. Instrucciones en el informe del 29-11 (Workers Builds desde el Dashboard).
 
 ## Accesos temporales de TEST
 
