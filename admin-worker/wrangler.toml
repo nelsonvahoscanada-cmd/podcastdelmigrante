@@ -78,6 +78,9 @@ REPORT_TIMEZONE = "America/Edmonton"
 name = "podcastdelmigrante-admin-pruebas"
 workers_dev = false
 preview_urls = false
+# keep_vars = true (nivel superior) se aplica también a este entorno: Wrangler
+# no admite keep_vars dentro de un entorno. Conserva ACCESS_TEAM_DOMAIN,
+# ACCESS_AUD y PAGOS_SITE_ORIGIN del Dashboard; los secretos nunca se borran.
 routes = [
   { pattern = "admin-pruebas.podcastdelmigrante.com", custom_domain = true }
 ]

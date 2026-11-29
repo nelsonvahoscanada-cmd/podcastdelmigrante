@@ -165,7 +165,7 @@ export async function resumen(db, f = {}, now = new Date()) {
   const dev = await db
     .prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(r.amount),0) AS total, COALESCE(SUM(CASE WHEN i.total > 0 THEN r.amount * 1.0 * i.subtotal / i.total ELSE r.amount END),0) AS sin_impuestos
                 FROM billing_refunds r LEFT JOIN billing_invoices i ON i.stripe_invoice_id = r.stripe_invoice_id LEFT JOIN business_memberships m ON m.id = r.membership_id
-               WHERE r.created_at BETWEEN ? AND ?${empresa}`)
+               WHERE r.created_at BETWEEN ? AND ? AND COALESCE(r.status, '') NOT IN ('failed', 'canceled')${empresa}`)
     .bind(desde, hasta, ...eb)
     .first();
   const subs = await suscripciones(db, { empresa: f.empresa }, now);
@@ -177,7 +177,10 @@ export async function resumen(db, f = {}, now = new Date()) {
     .filter((s) => ["al_dia", "en_gracia"].includes(s.financiero) && s.current_period_end && s.current_period_end <= limite)
     .sort((a, b) => (a.current_period_end < b.current_period_end ? -1 : 1))
     .map((s) => ({ membership_id: s.membership_id, business_name: s.business_name, fecha: s.current_period_end, importe: s.amount }));
-  const neto = Math.round(fact.ingresos - fact.comisiones - dev.sin_impuestos);
+  /* Neto ANTES de devoluciones (ingresos − comisiones) y DESPUÉS (además −
+     parte sin impuestos de las devoluciones; la comisión no se recupera). */
+  const netoAntes = Math.round(fact.ingresos - fact.comisiones);
+  const neto = Math.round(netoAntes - dev.sin_impuestos);
   return {
     periodo: { desde: desde.slice(0, 10), hasta: hasta.slice(0, 10) },
     ajustes: cfg,
@@ -192,6 +195,8 @@ export async function resumen(db, f = {}, now = new Date()) {
     comisiones: fact.comisiones,
     facturas_sin_comision: fact.sin_comision || 0,
     devoluciones: { cantidad: dev.n, total: dev.total },
+    neto_antes_devoluciones: netoAntes,
+    devoluciones_sin_impuestos: Math.round(dev.sin_impuestos),
     neto,
     facturas_pagadas: fact.n,
     conteos: {
@@ -284,7 +289,7 @@ export async function exportarCSV(db, tipo, f = {}) {
   }
   if (tipo === "resumen") {
     const r = await resumen(db, f);
-    const lines = [["Concepto", "CAD"], ["Período", `${r.periodo.desde} a ${r.periodo.hasta}`], ["Ingresos (sin impuestos)", money(r.ingresos)], ["Impuestos recaudados (no son ingreso)", money(r.impuestos)], ["Total cobrado", money(r.cobrado)], ["Comisiones de Stripe", money(r.comisiones)], ["Devoluciones", money(r.devoluciones.total)], ["Ingresos netos después de comisiones y devoluciones", money(r.neto)], ["Ingreso recurrente mensual actual (MRR)", money(r.mrr.centavos)], ["Cancelaciones programadas (importe mensual)", money(r.cancelacion_programada.centavos)], ["MRR futuro previsto", money(r.mrr_futuro.centavos)], ["Facturas pagadas", r.facturas_pagadas], ["Facturas sin comisión conciliada", r.facturas_sin_comision]];
+    const lines = [["Concepto", "CAD"], ["Período", `${r.periodo.desde} a ${r.periodo.hasta}`], ["Ingresos (sin impuestos)", money(r.ingresos)], ["Impuestos recaudados (no son ingreso)", money(r.impuestos)], ["Total cobrado", money(r.cobrado)], ["Comisiones de Stripe", money(r.comisiones)], ["Ingresos netos antes de devoluciones (después de comisiones)", money(r.neto_antes_devoluciones)], ["Devoluciones", money(r.devoluciones.total)], ["Devoluciones sin impuestos", money(r.devoluciones_sin_impuestos)], ["Ingresos netos después de comisiones y devoluciones", money(r.neto)], ["Ingreso recurrente mensual actual (MRR)", money(r.mrr.centavos)], ["Cancelaciones programadas (importe mensual)", money(r.cancelacion_programada.centavos)], ["MRR futuro previsto", money(r.mrr_futuro.centavos)], ["Facturas pagadas", r.facturas_pagadas], ["Facturas sin comisión conciliada", r.facturas_sin_comision]];
     return lines.map((l) => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
   }
   return null;

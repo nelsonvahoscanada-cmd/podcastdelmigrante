@@ -268,6 +268,8 @@ test("devolución: exige motivo y escribir el identificador; 100 % del primer pa
   const r = (await get("/api/facturacion/resumen")).body;
   assert.equal(r.devoluciones.total, 2624);
   assert.equal(r.neto, Math.round(2499 - r.comisiones - 2499), "la parte sin impuestos de la devolución se descuenta");
+  assert.equal(r.neto_antes_devoluciones, Math.round(2499 - r.comisiones), "neto antes de devoluciones");
+  assert.equal(r.devoluciones_sin_impuestos, 2499);
 });
 
 test("devolución retenida por Stripe hasta una aprobación humana: aviso claro, sin registro ni cancelación", async () => {
