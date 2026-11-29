@@ -140,6 +140,21 @@ Cada paso termina con su comprobación. Si una comprobación falla, se detiene y
 13. PR que habilita el modo real (`LIVE_MODE_ALLOWED`), revisado y autorizado.
 14. Panel de producción: un PR propio que conecte la Facturación (`PAGOS_DB` y la clave del panel) en `admin.podcastdelmigrante.com`, con la misma comprobación de Access.
 
+**C bis. Parámetros y seguridad administrativa (antes de abrir)**
+
+- Parámetros del panel (cada cambio queda auditado):
+  - plazo de entrega: 10 días hábiles;
+  - gracia: 7 días;
+  - vigencia del enlace: 7 días;
+  - devolución: dentro de 30 días.
+  - La gracia debe ser siempre menor que el plazo de los reintentos de Stripe (2 semanas).
+- Panel de producción:
+  - aplicación de Access propia en `admin.podcastdelmigrante.com`, con política *Allow* solo para los correos de la dirección;
+  - `BILLING_ADMIN_EMAILS` limitado a quien puede devolver o cancelar;
+  - sin `workers.dev` ni direcciones de vista previa;
+  - el Worker valida la identidad de Access en cada petición y responde 403 si no la recibe.
+- Cron diario de conciliación (09:17 UTC) en el Worker de producción. Comprobarlo al día siguiente en la auditoría: fila `conciliacion`.
+
 **D. Apertura controlada**
 
 15. `PAGOS_ABIERTOS=1` en Production y nuevo despliegue.
@@ -157,3 +172,14 @@ Revocar los accesos temporales:
 - Claude quita `api.stripe.com` y los secretos de red de la sesión.
 
 La clave `panel-facturacion-test` puede seguir viva mientras exista el panel de pruebas.
+
+## 8. Reversión ante incidentes (producción)
+
+| Incidente | Acción inmediata (minutos) | Después |
+|---|---|---|
+| Cobro anómalo o duplicado | Quitar `PAGOS_ABIERTOS` en Production y volver a desplegar: `/pagos/*` responde 503 y no se crean más cobros | Revisar en el panel (alerta crítica), devolver desde el panel y conciliar |
+| Webhook fallando | En Stripe, Webhooks → *Disable* el destino; Stripe guarda los eventos 3 días | Corregir, reactivar y reenviar los eventos; la conciliación recupera lo perdido |
+| Clave comprometida | Stripe → API keys → *Roll key*; actualizar el secreto en Cloudflare | Revisar los registros de Stripe por `Request-Id` |
+| Error de código | Revertir el PR en GitHub (nuevo PR de reversión); Pages vuelve a desplegar | Las tablas `billing_*` se conservan; ningún perfil depende de ellas |
+| Migración | 0006 y 0007 solo añaden tablas e índices. Reversión de la 0007 según su comentario; Time Travel de D1 para volver a un punto anterior | Nunca borrar registros financieros |
+| Panel inaccesible | Revisar Access y `ADMIN_EMAILS`; el sitio y los cobros no dependen del panel | — |

@@ -126,6 +126,19 @@ Archivo para retomar el trabajo en una sesión nueva sin repetir la investigaci�
   - netos por factura antes y después de devoluciones en el panel y el CSV.
 - **Pruebas:** 638 del sitio y 77 del panel, todas correctas.
 
+## Verificación final (29-11-2026, 19:55 UTC)
+
+- **Sin duplicados:**
+  - 0 facturas pagadas con el mismo pago;
+  - 0 devoluciones repetidas;
+  - 0 facturas pagadas sin comisión, cargo o membresía;
+  - una sola confirmación de primer pago por membresía (DEMTST, DEMTS2, DEMTS3 y DEMTS4).
+- **Pagos rechazados del panel (8):**
+  - 2 de DEMTS3: intentos del 28 de noviembre antes de 3-D Secure;
+  - 6 de DEMTS4: las renovaciones rechazadas a propósito en los escenarios.
+- **Factura `in_1Ugrpx…` de DEMTS3:** sigue `open` en D1 porque la única conciliación (19:30) fue anterior al despliegue de `54c605ff` (19:41). La cerrará la próxima conciliación, manual o la diaria de las 09:17 UTC.
+- **CI de `0bc88bd3`:** pruebas, Pages, vistas previas y panel de pruebas en verde. La comprobación «Workers Builds: podcastdelmigrante» es una conexión sobrante, explicada en el PR.
+
 ## Accesos temporales de TEST
 
 Guardados en el entorno de la sesión como secretos de red; el proxy los inyecta.
