@@ -201,6 +201,8 @@ test("filtros: negocio, estado financiero, período facturado y fechas", async (
   await pagar("SOL-20261127-CCCCC2");
   run("UPDATE business_memberships SET business_name = 'Panadería Única' WHERE id = ?", a.membershipId);
   assert.equal((await get("/api/facturacion/suscripciones?empresa=" + encodeURIComponent("Panadería"))).body.suscripciones.length, 1);
+  /* Búsqueda larga con acentos: no supera el límite de 50 bytes de LIKE en D1 */
+  assert.equal((await get("/api/facturacion/suscripciones?empresa=" + encodeURIComponent("Panadería".repeat(8)))).body.suscripciones.length, 0);
   assert.equal((await get("/api/facturacion/suscripciones?estado=al_dia")).body.suscripciones.length, 2);
   assert.equal((await get("/api/facturacion/suscripciones?estado=en_gracia")).body.suscripciones.length, 0);
   assert.equal((await get("/api/facturacion/suscripciones?estado=inventado")).body.suscripciones.length, 2, "estado desconocido se ignora");

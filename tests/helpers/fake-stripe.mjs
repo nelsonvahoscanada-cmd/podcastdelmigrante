@@ -101,7 +101,7 @@ export function fakeStripe({ livemode = false } = {}) {
       if (body.get("customer") && body.get("customer_email")) return reject("You may only specify one of these parameters: customer, customer_email.");
       const meta = {};
       for (const [k, v] of body) { const m = /^metadata\[(\w+)\]$/.exec(k); if (m) meta[m[1]] = v; }
-      out = { id: "cs_test_" + id("sess").replace(/[^A-Za-z0-9]/g, ""), object: "checkout.session", livemode, status: "open", created: S.ahora(), metadata: meta, url: "https://checkout.stripe.com/c/pay/" + seq, expires_at: Number(body.get("expires_at")), mode: body.get("mode"),
+      out = { id: "cs_test_a1" + id("sess").replace(/[^A-Za-z0-9]/g, "").padEnd(56, "x"), /* largo real: 66 */ object: "checkout.session", livemode, status: "open", created: S.ahora(), metadata: meta, url: "https://checkout.stripe.com/c/pay/" + seq, expires_at: Number(body.get("expires_at")), mode: body.get("mode"),
         client_reference_id: body.get("client_reference_id"), customer: body.get("customer"), customer_email: body.get("customer_email"), params: Object.fromEntries(body) };
       S.sessions.set(out.id, out);
     } else if (method === "GET" && u.pathname === "/v1/balance") {

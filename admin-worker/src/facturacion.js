@@ -76,7 +76,12 @@ function rango(f, now = new Date()) {
   const hasta = f.hasta ? f.hasta + "T23:59:59.999Z" : now.toISOString();
   return { desde, hasta };
 }
-const like = (q) => "%" + q.replace(/[%_]/g, "") + "%";
+/* D1 rechaza patrones LIKE de más de 50 bytes: el texto se recorta a 48 bytes */
+const like = (q) => {
+  let t = q.replace(/[%_]/g, "");
+  while (new TextEncoder().encode(t).length > 48) t = Array.from(t).slice(0, -1).join("");
+  return "%" + t + "%";
+};
 
 /* ---------- Clasificación de membresías ---------- */
 /* Premium de pago, cortesías permanentes, fundadores e institucionales, por separado */

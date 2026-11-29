@@ -16,6 +16,22 @@ import { DatabaseSync } from "node:sqlite";
 export function fakeD1({ upTo, skip = [], base = "directorio", latencia = 0 } = {}) {
   const espera = () => (latencia ? new Promise((r) => setTimeout(r, typeof latencia === "function" ? latencia() : latencia)) : null);
   const db = new DatabaseSync(":memory:");
+  /* Como D1: un patrón LIKE de más de 50 bytes falla («LIKE or GLOB pattern
+     too complex»). SQLite local permite 50 000, así que se impone aquí. */
+  const likeD1 = (patron, valor, escape) => {
+    if (patron == null || valor == null) return null;
+    if (Buffer.byteLength(String(patron)) > 50) throw new Error("D1_ERROR: LIKE or GLOB pattern too complex: SQLITE_ERROR");
+    let re = "";
+    const p = String(patron);
+    for (let i = 0; i < p.length; i++) {
+      const c = p[i];
+      if (escape && c === escape) { re += p[++i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); continue; }
+      re += c === "%" ? "[\\s\\S]*" : c === "_" ? "[\\s\\S]" : c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    return new RegExp("^" + re + "$", "i").test(String(valor)) ? 1 : 0;
+  };
+  db.function("like", { deterministic: true }, (a, b) => likeD1(a, b));
+  db.function("like", { deterministic: true }, (a, b, e) => likeD1(a, b, e));
   const dir = new URL(`../../db/${base}/`, import.meta.url);
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
     if (upTo && f > upTo) break;

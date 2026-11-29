@@ -346,8 +346,9 @@ export async function crearCheckout(env, db, { token, termsVersion, siteOrigin, 
   const out = await db.batch([
     db.prepare("UPDATE billing_payment_links SET checkout_session_id = ?, checkout_url = ?, checkout_expires_at = ?, terms_version = ?, accepted_at = ? WHERE id = ? AND status = 'pendiente' AND checkout_session_id IS ?").bind(session.id, session.url, iso(session.expires_at || expiresAt), TERMS_VERSION, now.toISOString(), l.id, l.checkout_session_id || null),
     /* Una fila por sesión realmente guardada en el enlace */
-    db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) SELECT ?, 'cliente', 'checkout_creado', ?, ?, ? WHERE EXISTS (SELECT 1 FROM billing_payment_links WHERE id = ? AND checkout_session_id = ?) AND NOT EXISTS (SELECT 1 FROM billing_audit WHERE object_id = ? AND action = 'checkout_creado' AND detail LIKE ?)")
-      .bind(now.toISOString(), l.membership_id, l.id, `Condiciones ${TERMS_VERSION} aceptadas · ${session.id}`, l.id, session.id, l.id, "%" + session.id),
+    db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) SELECT ?, 'cliente', 'checkout_creado', ?, ?, ? WHERE EXISTS (SELECT 1 FROM billing_payment_links WHERE id = ? AND checkout_session_id = ?) AND NOT EXISTS (SELECT 1 FROM billing_audit WHERE object_id = ? AND action = 'checkout_creado' AND substr(detail, -length(?)) = ?)")
+      /* Sin LIKE: D1 rechaza patrones de más de 50 bytes y un id de sesión real mide 66 */
+      .bind(now.toISOString(), l.membership_id, l.id, `Condiciones ${TERMS_VERSION} aceptadas · ${session.id}`, l.id, session.id, l.id, session.id, session.id),
   ]).catch(async (e) => {
     await stripeRequest(env, "POST", `/v1/checkout/sessions/${session.id}/expire`, {}).catch(() => {});
     e.referencia = await registrarErrorStripe(db, { accion: "error_checkout", membershipId: l.membership_id, objectId: l.id, error: Object.assign(e, { requestId: session.id }) });
