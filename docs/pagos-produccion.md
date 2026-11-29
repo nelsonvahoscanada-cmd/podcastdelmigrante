@@ -123,6 +123,12 @@ Cada paso termina con su comprobación. Si una comprobación falla, se detiene y
    - 14 eventos y payload *Snapshot*;
    - su secreto `whsec_…` se guarda como secreto de Production.
 
+**Regla de datos (decisión de la Dirección, 29-11-2026):** la facturación de producción empieza **desde cero**.
+- No se traslada nada de TEST: ni empresas DEMO (DEMTST, DEMTS2, DEMTS3, DEMTS4), ni facturas, suscripciones, devoluciones o movimientos.
+- Las migraciones 0006 y 0007 solo crean tablas vacías, los parámetros y los cinco perfiles protegidos (BIZ-001 a BIZ-005).
+- Las empresas reales, sus miniwebs y sus beneficios comerciales se conservan sin cambios.
+- La base de TEST se conserva aparte como evidencia.
+
 **C. Código y datos (Claude prepara; la Dirección autoriza cada paso)**
 
 10. Cerrar el PR #142 sin fusionar. Fusionar el PR #143 con `PAGOS_ABIERTOS` sin definir: los pagos siguen cerrados (503).
