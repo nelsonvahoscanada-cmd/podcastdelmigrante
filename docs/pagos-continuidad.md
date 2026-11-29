@@ -1,4 +1,4 @@
-# Pagos Stripe: estado de continuidad (29-11-2026, 18:15 UTC; último código `349444ec`)
+# Pagos Stripe: estado de continuidad (29-11-2026, 20:00 UTC; último código `54c605ff`) — **FASE TEST CERRADA**
 
 Archivo para retomar el trabajo en una sesión nueva sin repetir la investigación. No contiene secretos.
 
@@ -107,6 +107,24 @@ Archivo para retomar el trabajo en una sesión nueva sin repetir la investigaci�
   - ingresos 174.93, comisiones 8.14, devuelto 24.99, neto 166.79 CAD;
   - diferencia con Stripe 0.00.
 - **Panel:** no desplegado. La sesión no tiene permisos de despliegue y el proxy de la sesión bloquea `*.pages.dev` y `admin-pruebas`. Instrucciones en el informe del 29-11 (Workers Builds desde el Dashboard).
+
+## Cierre definitivo de TEST (29-11-2026, 20:00 UTC)
+
+- **Panel de pruebas** `podcastdelmigrante-admin-pruebas`:
+  - desplegado con Workers Builds en la rama `claude/pagos-panel`;
+  - protegido con Access y con la verificación de identidad del Worker, sin `workers.dev` ni direcciones de vista previa;
+  - solo con la base D1 de pruebas.
+- **Conciliación manual del panel (19:30 UTC):** recuperó la devolución `re_3UguNt2YP6njtwDV0aXA6JR4`, que ahora tiene una sola fila (`succeeded`).
+- **Cifras:**
+  - del 1 al 29 de noviembre en el panel: ingresos 149.94, comisiones 6.92, neto antes de devoluciones 143.02, devoluciones 24.99, neto después 118.03 CAD, MRR 74.97 (DEMTST, DEMTS2 y DEMTS3);
+  - verificador sin filtro de fechas: 7 facturas y 174.93 CAD. La séptima es la renovación del reloj de pruebas, con fecha del 28 de diciembre de 2026;
+  - diferencia con Stripe 0.00.
+- **Alertas de cancelación:** las 2 son de DEMTS4 (impago a propósito con reloj de pruebas, motivo `payment_failed`): `sub_1UguLI…` y `sub_1UhCBj…`.
+- **Corrección `54c605ff`:**
+  - `invoice.voided` e `invoice.marked_uncollectible` en el webhook;
+  - la conciliación cierra las facturas abiertas que Stripe ya cerró (`in_1Ugrpx…` de DEMTS3: `open` → `void` en la próxima conciliación);
+  - netos por factura antes y después de devoluciones en el panel y el CSV.
+- **Pruebas:** 638 del sitio y 77 del panel, todas correctas.
 
 ## Accesos temporales de TEST
 

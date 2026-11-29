@@ -13,13 +13,13 @@
 | 5 | **Identidad pública en Stripe** (Settings → Business → Public details): nombre comercial, descriptor del extracto bancario, correo y teléfono de soporte, dirección | Dirección | Revisar |
 | 6 | **Correos de Stripe al cliente** (Settings → Customer emails): recibos y facturas de pagos exitosos, pagos fallidos y reembolsos; probarlos con una dirección propia | Dirección | Pendiente |
 | 7 | **Portal del cliente** en modo real, con la misma configuración del de prueba (paso 2 de la guía) | Dirección | Pendiente |
-| 8 | **Revenue recovery** en modo real: Smart Retries de 2 semanas y, al agotarse, cancelar la suscripción | Dirección | Pendiente |
+| 8 | **Revenue recovery** en modo real: 8 reintentos en 2 semanas y, al agotarse, cancelar la suscripción (verificado en TEST: a los 8 días sigue `past_due`; a los 16, cancelada) | Dirección | Pendiente |
 | 9 | **Claves restringidas de modo real** con los permisos mínimos (sección 3), guardadas como secretos solo en Production | Dirección | Pendiente |
-| 10 | **Webhook de modo real** a `https://podcastdelmigrante.com/pagos/webhook`, con los mismos 12 eventos y la versión `2025-01-27.acacia` | Dirección | Pendiente |
+| 10 | **Webhook de modo real** a `https://podcastdelmigrante.com/pagos/webhook`, con los mismos 14 eventos (los 12 de TEST más `invoice.voided` e `invoice.marked_uncollectible`) y la versión `2025-01-27.acacia` | Dirección | Pendiente |
 | 11 | **Base de producción**: aplicar `0006_facturacion.sql` y `0007_suscripcion_contratada.sql` en orden, con verificación previa y posterior | Dirección y Claude | Pendiente (requiere autorización) |
 | 12 | Código: habilitar el modo real cambiando `LIVE_MODE_ALLOWED` en un PR revisado y autorizado | Claude, con autorización | Pendiente |
 | 14 | **Aprobaciones de Stripe:** si la cuenta exige aprobación humana para las devoluciones (`approval_required`), quien aprueba debe hacerlo en el Dashboard; el panel lo indica | Dirección | Revisar en modo real |
-| 13 | Fases 3 a 5 verificadas en **TEST real**, no solo simuladas (ver el informe final) | Claude y dirección | Parcial |
+| 13 | Fases 3 a 6 verificadas en **TEST real** (29-11-2026): pago con 3-D Secure, renovación, rechazo, gracia, recuperación, cancelación, reintentos agotados, devolución, conciliación y panel | Claude y dirección | Hecho |
 
 ## 2. Orden de fusión y despliegue
 
@@ -88,3 +88,72 @@
 
   Sale con código 1 si encuentra algún hallazgo CRÍTICO.
 - `node scripts/pagos-test/escenario-renovacion.mjs --plan | --ejecutar`: la fase 4 automatizada con un Test Clock, solo en TEST.
+
+## 7. Procedimiento consolidado de activación (cuando la dirección lo autorice)
+
+Cada paso termina con su comprobación. Si una comprobación falla, se detiene y se vuelve a la sección 5.
+
+**A. Cuenta y fiscalidad (Dirección, sin código)**
+
+1. **Tarea obligatoria vencida de Stripe:** Dashboard → aviso superior / Settings → Business → *Account details*. Completar la verificación del director. Comprobar que Stripe no muestra avisos pendientes y que los pagos y transferencias están activos.
+2. **Información corporativa:** Settings → Business → *Public details*:
+   - nombre comercial «El Podcast del Migrante» (eRadio Global Corp.);
+   - descriptor del extracto, por ejemplo `PODCASTMIGRANTE`;
+   - correo y teléfono de soporte, dirección y sitio web.
+   - En Settings → Payouts, la cuenta bancaria canadiense en CAD.
+3. **Impuestos (con el contador):**
+   - decidir el registro de GST/HST y, si corresponde, de QST y PST;
+   - en Stripe Tax, registrar cada provincia donde exista obligación;
+   - el precio real con comportamiento fiscal **Exclusive**.
+   - Sin esta decisión, producción no se activa.
+
+**B. Configuración de Stripe en modo real (Dirección)**
+
+4. **Producto y precio:** 24.99 CAD mensual, impuestos aparte (*Exclusive*), clave de búsqueda `premium_mensual_cad`.
+5. **Portal del cliente y correos al cliente**, igual que en TEST: recibos, pagos fallidos y reembolsos.
+6. **Revenue recovery:** 8 reintentos en 2 semanas y, al agotarse, cancelar la suscripción.
+7. **Aprobaciones:** decidir si las devoluciones requieren aprobación humana. El panel indica cuándo Stripe retiene una.
+8. **Claves restringidas `rk_live_…`**, con los permisos de la sección 3:
+   - una clave para el sitio;
+   - otra para el panel.
+   - Se guardan solo como secretos de Production y nunca se pegan en el chat.
+9. **Webhook real:**
+   - destino `https://podcastdelmigrante.com/pagos/webhook`;
+   - versión `2025-01-27.acacia`;
+   - 14 eventos y payload *Snapshot*;
+   - su secreto `whsec_…` se guarda como secreto de Production.
+
+**C. Código y datos (Claude prepara; la Dirección autoriza cada paso)**
+
+10. Cerrar el PR #142 sin fusionar. Fusionar el PR #143 con `PAGOS_ABIERTOS` sin definir: los pagos siguen cerrados (503).
+11. Base de producción:
+    - copia de seguridad (Time Travel de D1);
+    - aplicar `0006_facturacion.sql` y después `0007_suscripcion_contratada.sql`;
+    - comprobar tablas, índices y triggers;
+    - comprobar que BIZ-001 a BIZ-005 y las cortesías no cambiaron.
+12. Variables de Production en Pages:
+    - `PAGOS_DB` → base de producción;
+    - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` y `STRIPE_PRICE_ID`;
+    - `STRIPE_PORTAL_LOGIN_URL`;
+    - `PAGOS_MODO=live` y `PAGOS_SITE_ORIGIN=https://podcastdelmigrante.com`;
+    - `STRIPE_AUTOMATIC_TAX=1` si se usa Stripe Tax.
+13. PR que habilita el modo real (`LIVE_MODE_ALLOWED`), revisado y autorizado.
+14. Panel de producción: un PR propio que conecte la Facturación (`PAGOS_DB` y la clave del panel) en `admin.podcastdelmigrante.com`, con la misma comprobación de Access.
+
+**D. Apertura controlada**
+
+15. `PAGOS_ABIERTOS=1` en Production y nuevo despliegue.
+16. Un pago real de 24.99 CAD más impuestos de la propia empresa:
+    - comprobar el recibo, el webhook, la comisión real y el panel;
+    - devolverlo desde el panel;
+    - ejecutar la conciliación y el verificador adaptado a producción (solo lectura).
+17. Abrir la venta a clientes.
+
+**E. Al terminar TEST**
+
+Revocar los accesos temporales:
+- borrar la clave `automatizacion-test` (Stripe → Developers → API keys);
+- borrar el token `d1-lectura-pruebas` (Cloudflare → My Profile → API Tokens);
+- Claude quita `api.stripe.com` y los secretos de red de la sesión.
+
+La clave `panel-facturacion-test` puede seguir viva mientras exista el panel de pruebas.
