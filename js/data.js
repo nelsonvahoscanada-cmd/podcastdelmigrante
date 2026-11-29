@@ -66,18 +66,28 @@ const NAV_MORE = [
 
 const HERO = {
   main: {
-    category: "Economía e inmigración",
-    title: "🇨🇦 ¿Recién llegado a Canadá? Podrías recibir ayudas económicas sin haber declarado impuestos",
-    dek: "La CRA permite a algunas personas que acaban de llegar solicitar el Canada Groceries and Essentials Benefit (CGEB) y el Canada Child Benefit (CCB) antes de su primera declaración de impuestos. No son automáticos para todos los inmigrantes: cada programa tiene requisitos propios.",
-    author: "El Podcast del Migrante",
-    date: "16 de noviembre, 2026",
-    image: "url('assets/recien-llegados-canada-beneficios-cra-cgeb-ccb.jpg')",
+    category: "Informe especial · Cierre de temporada",
+    title: "Brooks Mosaic Theatre: un cine que une culturas y devuelve la vida a una comunidad",
+    dek: "Un histórico cine de Alberta renace gracias al esfuerzo de sus voluntarios, convirtiéndose en un espacio donde los inmigrantes pueden disfrutar del séptimo arte en su propio idioma y sentirse parte de la comunidad canadiense.",
+    author: "Nelson Vahos",
+    date: "29 de noviembre, 2026",
+    image: "url('assets/brooks-mosaic-theatre-cine-une-culturas.jpg')",
     aspectRatio: "1672/941",
-    alt: "Portada editorial de El Podcast del Migrante: una familia latina sonríe con la bandera de Canadá frente al Parlamento en Ottawa; a la derecha, sobre fondo negro, el titular «¿Recién llegado a Canadá? Podrías recibir ayudas económicas sin haber declarado impuestos» y los nombres de los beneficios «Canada Groceries and Essentials Benefit (CGEB)» y «Canada Child Benefit (CCB)».",
+    alt: "Portada del informe especial de El Podcast del Migrante: Diana Amaya, Lisa, representante del Mosaic Theatre, y Nelson Vahos, con micrófonos frente a la taquilla del teatro en Brooks; el titular «Un cine que une culturas» y el distintivo «Cierre de temporada — Noviembre 2026».",
     demo: false,
-    slug: "recien-llegados-canada-beneficios-cra-cgeb-ccb",
+    slug: "brooks-mosaic-theatre-cine-une-culturas",
   },
   secondary: [
+    {
+      category: "Economía e inmigración",
+      title: "🇨🇦 ¿Recién llegado a Canadá? Podrías recibir ayudas económicas sin haber declarado impuestos",
+      date: "16 de noviembre",
+      image: "url('assets/recien-llegados-canada-beneficios-cra-cgeb-ccb.jpg')",
+      aspectRatio: "1672/941",
+      alt: "Portada editorial de El Podcast del Migrante: una familia latina sonríe con la bandera de Canadá frente al Parlamento en Ottawa; a la derecha, sobre fondo negro, el titular «¿Recién llegado a Canadá? Podrías recibir ayudas económicas sin haber declarado impuestos» y los nombres de los beneficios «Canada Groceries and Essentials Benefit (CGEB)» y «Canada Child Benefit (CCB)».",
+      demo: false,
+      slug: "recien-llegados-canada-beneficios-cra-cgeb-ccb",
+    },
     {
       category: "Inmigración",
       title: "Canadá acelera 33.000 residencias permanentes: 15.100 trabajadores ya fueron beneficiados. ¿Quiénes califican?",
@@ -117,16 +127,6 @@ const HERO = {
       alt: "Imagen promocional de la masterclass gratuita «Ley Intrínseca de Creación»: Eder Campos, PhD, doctor en Filología, junto al logotipo de El Podcast del Migrante y el horizonte de Calgary, con la fecha (miércoles 11 de noviembre de 2026), la hora (7:30 p. m., hora de Calgary) y la modalidad (vía Zoom).",
       demo: false,
       slug: "masterclass-gratuita-ley-intrinseca-creacion-eder-campos",
-    },
-    {
-      category: "Migración",
-      title: "Canadá cambia el proceso para solicitar refugio: estas son las nuevas reglas desde el 3 de noviembre de 2026",
-      date: "4 de noviembre",
-      image: "url('assets/canada-cambios-proceso-refugio-3-noviembre-2026.jpg')",
-      aspectRatio: "16/9",
-      alt: "Ilustración editorial de El Podcast del Migrante: una familia latina mira hacia el horizonte junto a la bandera de Canadá y el Parlamento en Ottawa, con un documento «Refugee Claim — New Rules» y el titular «Canadá cambia las reglas para solicitar refugio: nuevo proceso digital desde el 3 de noviembre de 2026».",
-      demo: false,
-      slug: "canada-cambios-proceso-refugio-3-noviembre-2026",
     },
   ],
 };

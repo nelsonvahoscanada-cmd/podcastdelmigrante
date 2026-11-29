@@ -38,6 +38,8 @@
     "z2Ih590xSP4": ["/assets/yt/z2Ih590xSP4.jpg", 1280, 720],
     "3tOZfCwZWN8": ["/assets/yt/3tOZfCwZWN8.jpg", 1280, 720],
     "ENyFwvkj8W0": ["/assets/yt/ENyFwvkj8W0.jpg", 1280, 720],
+    /* Entrevista en el Mosaic Theatre de Brooks (29-11-2026): miniatura original del canal. */
+    "HiPFGj2VUeo": ["/assets/yt/HiPFGj2VUeo.jpg", 1280, 720],
     "jw0cYzjV35U": ["/assets/yt/jw0cYzjV35U.jpg", 1280, 720],
     "M7JFiyvPDT8": ["/assets/yt/M7JFiyvPDT8.jpg", 1280, 720],
     "0rFRBV7wYqM": ["/assets/yt/0rFRBV7wYqM.jpg", 1280, 720],

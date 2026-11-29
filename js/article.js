@@ -342,7 +342,7 @@
          «Reproducir» (antes se cargaba al llegar a la sección). */
       return `
         <section class="article-video">
-          <h2 class="article-video__heading">Esta historia también puedes verla en video</h2>
+          <h2 class="article-video__heading">${article.video.heading || "Esta historia también puedes verla en video"}</h2>
           ${VideoCover.html({ id: article.video.youtubeId, title: article.video.title })}
           <p class="article-video__note">Al reproducirlo, el video se carga desde YouTube.</p>
         </section>

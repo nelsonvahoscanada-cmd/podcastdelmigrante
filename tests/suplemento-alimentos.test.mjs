@@ -31,7 +31,7 @@ const OFICIALES = [
 
 test("publicada el 9-11-2026 (tercera más reciente, tras las del 16-11 y 11-11-2026), en Finanzas, sin duplicados", () => {
   assert.ok(art && !art.draft && !art.demo);
-  assert.equal(ctx.A[2].slug, SLUG);
+  assert.equal(ctx.A[3].slug, SLUG);
   assert.equal(art.id, "ART-2026-042");
   assert.equal(art.contentType, "Noticia");
   assert.equal(art.category, "Finanzas");
@@ -42,17 +42,17 @@ test("publicada el 9-11-2026 (tercera más reciente, tras las del 16-11 y 11-11-
 });
 
 test("portada: segunda tarjeta destacada (principal: beneficios de la CRA, 16-11-2026; primera: 33.000 residencias); las anteriores siguen publicadas", () => {
-  assert.equal(ctx.H.main.slug, "recien-llegados-canada-beneficios-cra-cgeb-ccb");
-  assert.equal(ctx.H.secondary[1].slug, SLUG);
-  assert.equal(ctx.H.secondary[1].title, art.title);
-  assert.equal(ctx.H.secondary[1].image, `url('${IMG}')`);
-  assert.equal(ctx.H.secondary[1].date, "9 de noviembre");
+  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  assert.equal(ctx.H.secondary[2].slug, SLUG);
+  assert.equal(ctx.H.secondary[2].title, art.title);
+  assert.equal(ctx.H.secondary[2].image, `url('${IMG}')`);
+  assert.equal(ctx.H.secondary[2].date, "9 de noviembre");
   assert.deepEqual(Array.from(ctx.H.secondary, (s) => s.slug), [
+    "recien-llegados-canada-beneficios-cra-cgeb-ccb",
     "canada-33000-residencias-permanentes-trabajadores-2026",
     SLUG,
     "alberta-rent-assistance-benefit-ayuda-alquiler",
     "masterclass-gratuita-ley-intrinseca-creacion-eder-campos",
-    "canada-cambios-proceso-refugio-3-noviembre-2026",
   ]);
   for (const s of ctx.H.secondary) assert.ok(ctx.A.some((a) => a.slug === s.slug && !a.draft), s.slug);
   assert.ok(ctx.A.some((a) => a.slug === "canada-groceries-essentials-benefit-cgeb-2026" && !a.draft), "el CGEB sigue publicado");
