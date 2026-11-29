@@ -6,6 +6,10 @@
 <title>Gran Feria Empresarial Latina — Próximamente | El Podcast del Migrante</title>
 <meta name="description" content="Gran Feria Empresarial Latina: conectando negocios, creando oportunidades. Ocho horas, ocho empresarios y ocho historias en TikTok LIVE. Organiza El Podcast del Migrante, una iniciativa de El Desafío 100 Empresas. Próximamente.">
 <link rel="canonical" href="https://podcastdelmigrante.com/feria-empresarial">
+<!-- PRELANZAMIENTO: no indexar hasta que la dirección autorice el lanzamiento
+     oficial (y la URL tampoco está en sitemap.xml). Procedimiento para
+     habilitarla: docs/feria-empresarial-lanzamiento.md -->
+<meta name="robots" content="noindex, follow">
 <meta name="theme-color" content="#050505">
 
 <!-- Open Graph -->
@@ -19,7 +23,7 @@
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Gran Feria Empresarial Latina — Conectando negocios, creando oportunidades. Próximamente.">
+<meta property="og:image:alt" content="El Podcast del Migrante presenta: Gran Feria Empresarial Latina. Conectando negocios, creando oportunidades. Una iniciativa de El Desafío 100 Empresas.">
 <meta property="og:locale" content="es_CA">
 
 <!-- Twitter -->
@@ -27,12 +31,12 @@
 <meta name="twitter:title" content="Gran Feria Empresarial Latina — Próximamente">
 <meta name="twitter:description" content="Conectando negocios, creando oportunidades. Ocho horas, ocho empresarios, ocho historias en TikTok LIVE. Organiza El Podcast del Migrante.">
 <meta name="twitter:image" content="https://podcastdelmigrante.com/assets/feria-empresarial/social-feria-empresarial.jpg">
-<meta name="twitter:image:alt" content="Gran Feria Empresarial Latina — Conectando negocios, creando oportunidades. Próximamente.">
+<meta name="twitter:image:alt" content="El Podcast del Migrante presenta: Gran Feria Empresarial Latina. Conectando negocios, creando oportunidades. Una iniciativa de El Desafío 100 Empresas.">
 
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="apple-touch-icon" href="assets/favicon.png">
 <link rel="preload" href="assets/fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/fraunces-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/feria-empresarial/logo-gran-feria-1152.avif" as="image" type="image/avif" imagesrcset="assets/feria-empresarial/logo-gran-feria-768.avif 768w, assets/feria-empresarial/logo-gran-feria-1152.avif 1152w, assets/feria-empresarial/logo-gran-feria-1536.avif 1536w" imagesizes="(min-width: 1180px) 1100px, calc(100vw - 32px)" fetchpriority="high">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/styles.css?v=20261009">
 <link rel="stylesheet" href="css/feria.css?v=20261129">
@@ -126,34 +130,30 @@
 <main id="main" class="fe" data-feria-estado="proximamente">
 
   <!-- ===== Portada =====
-       Identidad: el logotipo oficial aprobado se colocará en .fe-logo cuando
-       la dirección entregue el archivo (assets/feria-empresarial/). Mientras
-       tanto, el nombre oficial se compone con texto (no es un logotipo). -->
+       Logotipo oficial aprobado (assets/originals/feria-empresarial/, versiones
+       web generadas con scripts/build-feria-social-image.py). Ya contiene el
+       nombre, el eslogan, «El Podcast del Migrante presenta» y «Una iniciativa
+       de El Desafío 100 Empresas»: esos textos no se repiten en la portada;
+       el texto alternativo los transmite a lectores de pantalla y buscadores. -->
   <section class="fe-hero" aria-labelledby="fe-titulo">
     <div class="fe-hero__glow" aria-hidden="true"></div>
     <div class="wrap fe-hero__inner">
       <p class="fe-status"><span class="fe-status__dot" aria-hidden="true"></span>Próximamente · Fecha por anunciar</p>
 
-      <div class="fe-logo">
-        <h1 id="fe-titulo" class="fe-logo__title">
-          <span class="fe-logo__top">Gran Feria</span>
-          <span class="fe-logo__main">Empresarial Latina</span>
-        </h1>
-        <span class="fe-logo__rule" aria-hidden="true"></span>
-      </div>
+      <h1 id="fe-titulo" class="fe-logo">
+        <picture>
+          <source type="image/avif" srcset="assets/feria-empresarial/logo-gran-feria-768.avif 768w, assets/feria-empresarial/logo-gran-feria-1152.avif 1152w, assets/feria-empresarial/logo-gran-feria-1536.avif 1536w" sizes="(min-width: 1180px) 1100px, calc(100vw - 32px)">
+          <source type="image/webp" srcset="assets/feria-empresarial/logo-gran-feria-768.webp 768w, assets/feria-empresarial/logo-gran-feria-1152.webp 1152w, assets/feria-empresarial/logo-gran-feria-1536.webp 1536w" sizes="(min-width: 1180px) 1100px, calc(100vw - 32px)">
+          <img class="fe-logo__img" src="assets/feria-empresarial/logo-gran-feria-1152.jpg" width="1536" height="1024" fetchpriority="high" decoding="async" alt="El Podcast del Migrante presenta: Gran Feria Empresarial Latina. Conectando negocios, creando oportunidades. Una iniciativa de El Desafío 100 Empresas.">
+        </picture>
+      </h1>
 
-      <p class="fe-hero__slogan">Conectando negocios, creando oportunidades.</p>
       <p class="fe-hero__lead">Un evento empresarial digital para emprendedores latinos de Canadá: ocho horas de transmisión en TikTok LIVE con ocho empresarios y sus historias.</p>
 
       <div class="fe-hero__actions">
         <a class="fe-btn fe-btn--primary" href="#participa">Cómo participar</a>
         <a class="fe-btn fe-btn--ghost" href="#patrocinio">Paquetes de patrocinio</a>
       </div>
-
-      <dl class="fe-credits">
-        <div><dt>Organiza</dt><dd>El Podcast del Migrante</dd></div>
-        <div><dt>Una iniciativa de</dt><dd><a href="desafio-100-empresas/">El Desafío 100 Empresas</a></dd></div>
-      </dl>
     </div>
   </section>
 
@@ -165,7 +165,7 @@
         <h2 id="fe-intro-titulo" class="fe-h2">Una vitrina en vivo para los negocios latinos de Canadá</h2>
       </div>
       <div class="fe-prose">
-        <p>La Gran Feria Empresarial Latina es un evento empresarial digital organizado por El Podcast del Migrante, como parte de El Desafío 100 Empresas. Durante una jornada de transmisión en vivo, empresarios latinos presentan su negocio, cuentan su historia y se conectan con la comunidad.</p>
+        <p>La Gran Feria Empresarial Latina es un evento empresarial digital organizado por El Podcast del Migrante, como parte de <a href="desafio-100-empresas/">El Desafío 100 Empresas</a>. Durante una jornada de transmisión en vivo, empresarios latinos presentan su negocio, cuentan su historia y se conectan con la comunidad.</p>
         <p>La primera edición está dirigida a emprendedores latinos de Canadá. La plataforma está pensada para crecer con nuevas ediciones, ciudades y modalidades.</p>
       </div>
     </div>
@@ -349,13 +349,6 @@
     </div>
   </section>
 
-  <!-- ===== Cierre ===== -->
-  <section class="fe-final" aria-label="Gran Feria Empresarial Latina">
-    <div class="wrap">
-      <p class="fe-final__slogan">Conectando negocios, creando oportunidades.</p>
-      <p class="fe-final__credits">Organiza El Podcast del Migrante · Una iniciativa de <a href="desafio-100-empresas/">El Desafío 100 Empresas</a></p>
-    </div>
-  </section>
 </main>
 
 <!-- ================= FOOTER (idéntico al HOME) ================= -->

@@ -20,6 +20,22 @@ const css = read("css/feria.css");
 const texto = (s) => s.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const mainTexto = texto(main);
 
+/* Prelanzamiento: noindex y fuera del sitemap hasta que la dirección autorice
+   el lanzamiento. Para lanzar: docs/feria-empresarial-lanzamiento.md (cambiar a true). */
+const LANZADA = false;
+const ALT_LOGO = "El Podcast del Migrante presenta: Gran Feria Empresarial Latina. Conectando negocios, creando oportunidades. Una iniciativa de El Desafío 100 Empresas.";
+
+/* Dimensiones de un JPEG (marcador SOF) */
+function jpegSize(b) {
+  assert.equal(b.readUInt16BE(0), 0xffd8, "JPEG");
+  for (let i = 2; i < b.length; ) {
+    const marker = b.readUInt16BE(i);
+    if (marker >= 0xffc0 && marker <= 0xffc2) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
 const PAQUETES = {
   diamante: {
     nombre: "Diamante", precio: "$750", cupos: "1 cupo por edición",
@@ -41,15 +57,40 @@ function paquete(id) {
   return m[1];
 }
 
-test("identidad oficial: nombre, eslogan, organizador e iniciativa", () => {
+test("identidad oficial: logotipo aprobado en la portada, sin repetir sus textos", () => {
   assert.match(html, /<title>Gran Feria Empresarial Latina — Próximamente \| El Podcast del Migrante<\/title>/);
-  assert.match(main, /<h1 id="fe-titulo" class="fe-logo__title">\s*<span class="fe-logo__top">Gran Feria<\/span>\s*<span class="fe-logo__main">Empresarial Latina<\/span>\s*<\/h1>/);
   assert.equal((html.match(/<h1\b/g) || []).length, 1, "un solo h1");
-  assert.ok(mainTexto.includes("Conectando negocios, creando oportunidades."));
-  assert.ok(mainTexto.includes("Organiza El Podcast del Migrante"));
-  assert.ok(mainTexto.includes("Una iniciativa de El Desafío 100 Empresas"));
+  const h1 = main.match(/<h1 id="fe-titulo" class="fe-logo">([\s\S]*?)<\/h1>/);
+  assert.ok(h1, "el h1 es el logotipo");
+  assert.match(h1[1], new RegExp(`<img class="fe-logo__img" src="assets/feria-empresarial/logo-gran-feria-1152\\.jpg" width="1536" height="1024" fetchpriority="high" decoding="async" alt="${ALT_LOGO.replace(/\./g, "\\.")}">`));
+  assert.match(h1[1], /<source type="image\/avif" srcset="[^"]*logo-gran-feria-768\.avif 768w[^"]*1152\.avif 1152w[^"]*1536\.avif 1536w"/);
+  assert.match(h1[1], /<source type="image\/webp" srcset="[^"]*logo-gran-feria-768\.webp 768w[^"]*1152\.webp 1152w[^"]*1536\.webp 1536w"/);
+  assert.equal(texto(h1[1]), "", "el nombre se lee del logotipo (alt), no se duplica como texto");
+  /* Los textos del logotipo no se repiten como texto visible */
+  assert.doesNotMatch(mainTexto, /Conectando negocios, creando oportunidades/, "el eslogan ya está en el logotipo");
+  assert.doesNotMatch(mainTexto, /Una iniciativa de El Desafío 100 Empresas|\bpresenta\b/i, "el crédito ya está en el logotipo");
+  assert.equal((main.match(/<img\b/g) || []).length, 1, "única imagen: el logotipo oficial");
   assert.match(main, /data-feria-estado="proximamente"/);
   assert.ok(mainTexto.includes("Próximamente · Fecha por anunciar"));
+  assert.ok(mainTexto.includes("organizado por El Podcast del Migrante, como parte de El Desafío 100 Empresas"));
+});
+
+test("logotipo: archivo original conservado (no publicado) y versiones web optimizadas", () => {
+  const original = new URL("assets/originals/feria-empresarial/logo-oficial-gran-feria-empresarial-latina.png", ROOT);
+  assert.ok(existsSync(original), "original en assets/originals (build-public no lo publica)");
+  const png = readFileSync(original);
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1536, 1024], "proporción original 3:2");
+  for (const w of [768, 1152, 1536]) {
+    for (const ext of ["avif", "webp"]) {
+      const f = new URL(`assets/feria-empresarial/logo-gran-feria-${w}.${ext}`, ROOT);
+      assert.ok(existsSync(f), `${w}.${ext}`);
+      assert.ok(readFileSync(f).length < 200 * 1024, `${w}.${ext} < 200 KB`);
+    }
+  }
+  const jpg = readFileSync(new URL("assets/feria-empresarial/logo-gran-feria-1152.jpg", ROOT));
+  assert.deepEqual(jpegSize(jpg), [1152, 768]);
+  assert.ok(jpg.length < 200 * 1024);
+  assert.match(html, /<link rel="preload" href="assets\/feria-empresarial\/logo-gran-feria-1152\.avif" as="image" type="image\/avif"/);
 });
 
 test("contenido: presentación, 8·8·8, participación, TikTok LIVE, programación, patrocinio, alianzas y archivo", () => {
@@ -99,7 +140,7 @@ test("sin datos inventados: fechas, cuenta regresiva, participantes, patrocinado
   assert.doesNotMatch(mainTexto, /\b20\d\d\b/, "ningún año ni fecha en la página");
   assert.doesNotMatch(mainTexto, /\b\d{1,2} de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/i);
   assert.doesNotMatch(html, /cuenta regresiva|countdown|setInterval/i, "sin cuenta regresiva");
-  assert.doesNotMatch(main, /<img\b/i, "sin logotipos de patrocinadores ni fotos de participantes");
+  assert.equal((main.match(/<img\b/gi) || []).length, 1, "sin logotipos de patrocinadores ni fotos de participantes (solo el logotipo oficial)");
   assert.doesNotMatch(main, /tiktok\.com/i, "el enlace oficial de TikTok LIVE se publicará cuando exista");
   assert.ok(mainTexto.includes("Los patrocinadores se anunciarán aquí una vez confirmados."));
   /* Los únicos scripts son los del sitio (cabecera, menú y pie) y los datos estructurados */
@@ -107,29 +148,30 @@ test("sin datos inventados: fechas, cuenta regresiva, participantes, patrocinado
   assert.deepEqual(scripts, ['type="application/ld+json"', 'src="js/data.js"', 'src="js/nav.js"', ""]);
 });
 
-test("SEO: canónica, Open Graph, imagen social 1200×630, datos estructurados y sitemap", () => {
+test("SEO: canónica, Open Graph con el logotipo oficial, datos estructurados e indexación según la fase", () => {
   const url = "https://podcastdelmigrante.com/feria-empresarial";
   assert.match(html, new RegExp(`<link rel="canonical" href="${url}">`));
   assert.match(html, new RegExp(`<meta property="og:url" content="${url}">`));
   assert.match(html, /<meta name="description" content="[^"]{120,320}">/);
-  assert.doesNotMatch(html, /noindex/, "la página definitiva se puede indexar (las vistas previas de Pages llevan X-Robots-Tag: noindex)");
-  const img = new URL("assets/feria-empresarial/social-feria-empresarial.jpg", ROOT);
-  assert.ok(existsSync(img));
-  const b = readFileSync(img);
-  assert.equal(b.readUInt16BE(0), 0xffd8, "JPEG");
-  let i = 2, dims = null;
-  while (i < b.length) {
-    const marker = b.readUInt16BE(i);
-    if (marker >= 0xffc0 && marker <= 0xffc2) { dims = [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; break; }
-    i += 2 + b.readUInt16BE(i + 2);
-  }
-  assert.deepEqual(dims, [1200, 630]);
-  assert.ok(b.length < 200 * 1024, "imagen optimizada (< 200 KB)");
+  assert.match(html, /<meta property="og:image" content="https:\/\/podcastdelmigrante\.com\/assets\/feria-empresarial\/social-feria-empresarial\.jpg">/);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.equal((html.match(new RegExp(`content="${ALT_LOGO.replace(/\./g, "\\.")}"`, "g")) || []).length, 2, "og:image:alt y twitter:image:alt");
+  const b = readFileSync(new URL("assets/feria-empresarial/social-feria-empresarial.jpg", ROOT));
+  assert.deepEqual(jpegSize(b), [1200, 630]);
+  assert.ok(b.length < 200 * 1024, "imagen social optimizada (< 200 KB)");
   const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(ld["@type"], "WebPage");
   assert.equal(ld.url, url);
   assert.doesNotMatch(JSON.stringify(ld), /"Event"|startDate|"offers"/, "sin Event ni ofertas hasta confirmar fecha y contratación");
-  assert.match(read("sitemap.xml"), /<loc>https:\/\/podcastdelmigrante\.com\/feria-empresarial<\/loc>/);
+  const sitemap = read("sitemap.xml");
+  if (LANZADA) {
+    assert.doesNotMatch(html, /noindex/);
+    assert.match(sitemap, /<loc>https:\/\/podcastdelmigrante\.com\/feria-empresarial<\/loc>/);
+  } else {
+    assert.equal((html.match(/<meta name="robots"[^>]*>/g) || []).join(), '<meta name="robots" content="noindex, follow">', "prelanzamiento: noindex");
+    assert.doesNotMatch(sitemap, /feria-empresarial/, "prelanzamiento: fuera del sitemap");
+  }
+  assert.ok(existsSync(new URL("docs/feria-empresarial-lanzamiento.md", ROOT)), "procedimiento de lanzamiento documentado");
 });
 
 test("enlaces: anclas existentes y páginas internas que existen", () => {

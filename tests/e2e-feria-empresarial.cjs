@@ -12,6 +12,11 @@
     - navegación por teclado: el salto al contenido y los botones de la
       portada reciben el foco con contorno visible, y las anclas llevan a su
       sección;
+    - el logotipo oficial carga completo (AVIF), con su proporción 3:2, dentro
+      de la pantalla y con resolución suficiente;
+    - prelanzamiento: noindex, fuera del sitemap y metadatos sociales con la
+      imagen 1200×630;
+    - rendimiento: LCP < 2,5 s y menos de 1,2 MB transferidos (local);
     - todos los enlaces internos de la página responden 200;
     - ningún formulario ni control de envío en el contenido.
 
@@ -70,6 +75,20 @@ const PERFILES = {
       assert.deepEqual(rotos, []);
     });
 
+    await caso(`${perfil}: logotipo oficial cargado completo, en formato moderno y del tamaño adecuado`, async () => {
+      const l = await page.$eval("main .fe-logo__img", (img) => {
+        const b = img.getBoundingClientRect();
+        return { ok: img.complete && img.naturalWidth > 0, src: img.currentSrc, nw: img.naturalWidth, nh: img.naturalHeight, w: b.width, h: b.height, left: b.left, right: b.right, vw: window.innerWidth, dpr: devicePixelRatio };
+      });
+      assert.ok(l.ok, "imagen cargada");
+      assert.match(l.src, /logo-gran-feria-(768|1152|1536)\.avif$/, `formato AVIF (${l.src})`);
+      assert.ok(Math.abs(l.w / l.h - 1.5) < 0.01, "proporción 3:2 respetada");
+      assert.ok(l.left >= 0 && l.right <= l.vw + 0.5, "dentro de la pantalla");
+      assert.ok(l.w >= Math.min(l.vw - 48, 640), `ocupa el ancho disponible (${Math.round(l.w)} px de ${l.vw})`);
+      const archivo = Number(l.src.match(/-(\d+)\.avif$/)[1]);
+      assert.ok(archivo >= Math.min(1536, l.w * Math.min(l.dpr, 2) * 0.95), `resolución suficiente (archivo de ${archivo} px para ${Math.round(l.w)} px × ${l.dpr})`);
+    });
+
     await caso(`${perfil}: sin desbordamiento horizontal`, async () => {
       const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
       assert.ok(sw <= cw, `scrollWidth ${sw} > ${cw}`);
@@ -115,6 +134,32 @@ const PERFILES = {
         await page.waitForFunction(() => location.hash === "#participa");
       });
 
+      await caso(`${perfil}: prelanzamiento sin indexar y metadatos para redes sociales`, async () => {
+        await page.goto(URL_FERIA);
+        assert.equal(await page.getAttribute('meta[name="robots"]', "content"), "noindex, follow");
+        const og = await page.$$eval('meta[property^="og:"], meta[name^="twitter:"]', (ms) => Object.fromEntries(ms.map((m) => [m.getAttribute("property") || m.getAttribute("name"), m.content])));
+        assert.equal(og["og:image:width"], "1200");
+        assert.equal(og["og:image:height"], "630");
+        assert.equal(og["twitter:card"], "summary_large_image");
+        const r = await fetch(`${BASE}${new URL(og["og:image"]).pathname}`);
+        assert.equal(r.status, 200, "la imagen social existe en el sitio");
+        assert.equal(r.headers.get("content-type"), "image/jpeg");
+        const sm = await (await fetch(`${BASE}/sitemap.xml`)).text();
+        assert.ok(!sm.includes("feria-empresarial"), "fuera del sitemap");
+      });
+
+      await caso(`${perfil}: rendimiento (LCP y peso de la página)`, async () => {
+        const cdp = await ctx.newCDPSession(page);
+        await cdp.send("Network.enable");
+        let bytes = 0;
+        cdp.on("Network.loadingFinished", (e) => (bytes += e.encodedDataLength));
+        await page.goto(URL_FERIA, { waitUntil: "networkidle" });
+        const lcp = await page.evaluate(() => new Promise((res) => new PerformanceObserver((l) => { const e = l.getEntries(); res({ t: e[e.length - 1].startTime, el: e[e.length - 1].element && e[e.length - 1].element.className }); }).observe({ type: "largest-contentful-paint", buffered: true })));
+        assert.ok(lcp.t < 2500, `LCP ${Math.round(lcp.t)} ms`);
+        assert.ok(bytes < 1.2 * 1024 * 1024, `peso total ${Math.round(bytes / 1024)} KB`);
+        console.log(`      LCP ${Math.round(lcp.t)} ms (${lcp.el || "-"}) · ${Math.round(bytes / 1024)} KB transferidos`);
+      });
+
       await caso(`${perfil}: enlaces internos de la página responden 200`, async () => {
         await page.goto(URL_FERIA);
         const hrefs = await page.$$eval("main a[href]", (as) => [...new Set(as.map((a) => a.href))]);
@@ -136,9 +181,10 @@ const PERFILES = {
     const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(URL_FERIA);
-    const t = await page.locator("main").innerText();
-    for (const s of ["Conectando negocios, creando oportunidades.", "$750", "$350", "$150", "Cotización personalizada", "la convocatoria todavía no está abierta", "Fecha y horario por anunciar."]) assert.ok(t.includes(s), s);
+    const t = (await page.locator("main").textContent()).replace(/\s+/g, " ");
+    for (const s of ["Próximamente · Fecha por anunciar", "$750", "$350", "$150", "Cotización personalizada", "la convocatoria todavía no está abierta", "Fecha y horario por anunciar."]) assert.ok(t.includes(s), s);
     assert.ok(await page.locator("main .fe-pack").first().isVisible());
+    assert.ok(await page.$eval("main .fe-logo__img", (i) => i.complete && i.naturalWidth > 0), "logotipo visible sin JavaScript");
     await ctx.close();
   });
 

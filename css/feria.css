@@ -7,7 +7,7 @@
     blanco #ffffff 20:1 · texto suave #c9c9c4 12:1 · dorado #d9b45a 10:1 ·
     verde #2bd96b 11:1. El verde y el dorado nunca se usan como texto
     sobre blanco.
-  Sin imágenes de fondo: los brillos y la textura son degradados CSS.
+  Única imagen: el logotipo oficial de la portada. Los brillos son degradados CSS.
 */
 .fe {
   --fe-negro: #050505;
@@ -26,6 +26,7 @@
   overflow-x: clip;
 }
 .fe a { color: var(--fe-oro-claro); text-underline-offset: 3px; }
+.fe p a { text-decoration: underline; text-decoration-thickness: 1px; }
 .fe a:hover { color: var(--fe-verde); }
 .fe :focus-visible { outline: 3px solid var(--fe-verde); outline-offset: 3px; border-radius: 2px; }
 
@@ -35,24 +36,17 @@
 .fe-hero {
   position: relative;
   isolation: isolate;
-  min-height: min(88vh, 820px);
-  display: flex;
-  align-items: center;
-  padding: clamp(64px, 10vw, 128px) 0 clamp(56px, 8vw, 104px);
+  padding: clamp(28px, 5vw, 56px) 0 clamp(48px, 7vw, 88px);
   border-bottom: 1px solid var(--fe-linea);
   background:
-    linear-gradient(180deg, rgba(5, 5, 5, 0) 60%, var(--fe-negro) 100%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 120px),
-    var(--fe-negro);
+    linear-gradient(180deg, #010201 0%, #010201 70%, var(--fe-negro) 100%);
 }
 .fe-hero__glow {
   position: absolute;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(60% 55% at 78% 22%, rgba(43, 217, 107, 0.22), transparent 70%),
-    radial-gradient(50% 60% at 12% 85%, rgba(217, 180, 90, 0.20), transparent 70%),
-    radial-gradient(35% 35% at 50% 50%, rgba(255, 255, 255, 0.04), transparent 70%);
+    radial-gradient(60% 30% at 50% 100%, rgba(43, 217, 107, 0.12), transparent 70%);
 }
 /* Franjas de cine (arriba y abajo) */
 .fe-hero::before,
@@ -73,7 +67,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 clamp(28px, 4vw, 44px);
+  margin: 0 0 clamp(12px, 2vw, 20px);
   padding: 8px 16px;
   border: 1px solid var(--fe-linea);
   border-radius: 999px;
@@ -87,46 +81,24 @@
 @media (max-width: 480px) { .fe-status { letter-spacing: 0.1em; font-size: 0.72rem; } }
 .fe-status__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fe-verde); box-shadow: 0 0 0 4px rgba(43, 217, 107, 0.18); }
 
-.fe-logo { display: flex; flex-direction: column; align-items: center; }
-.fe-logo__title { margin: 0; font-family: var(--font-display); font-weight: 700; line-height: 0.95; }
-.fe-logo__top {
+/* Logotipo oficial: se muestra tal cual, centrado y sin recortar. Su fondo es
+   negro (#010201), igual que el de la portada, así que el borde no se nota; un
+   fundido del 3 % en los bordes oculta el límite del archivo. */
+/* Ancho limitado también por la altura de la ventana (proporción 3:2), para
+   que en computadores el logotipo, el texto y los botones entren en la primera
+   pantalla. Nunca menos de 640 px si cabe. */
+.fe-logo { margin: 0 auto; max-width: clamp(640px, calc((100svh - 330px) * 1.5), 1100px); line-height: 0; }
+.fe-logo picture { display: block; }
+.fe-logo__img {
   display: block;
-  margin-bottom: 0.18em;
-  color: var(--fe-oro);
-  font-family: var(--font-ui);
-  font-size: clamp(1rem, 2.6vw, 1.6rem);
-  font-weight: 800;
-  letter-spacing: 0.42em;
-  text-transform: uppercase;
-  padding-left: 0.42em; /* compensa el espaciado final para centrar */
+  width: 100%;
+  height: auto;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent), linear-gradient(180deg, transparent, #000 3%, #000 97%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent), linear-gradient(180deg, transparent, #000 3%, #000 97%, transparent);
+  mask-composite: intersect;
 }
-.fe-logo__main {
-  display: block;
-  font-size: clamp(2.6rem, 9vw, 6.8rem);
-  letter-spacing: -0.02em;
-  background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, var(--fe-oro-claro) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-@media (forced-colors: active) { .fe-logo__main { color: CanvasText; background: none; } }
-.fe-logo__rule {
-  display: block;
-  width: min(280px, 50%);
-  height: 3px;
-  margin: clamp(18px, 3vw, 28px) auto 0;
-  background: linear-gradient(90deg, transparent, var(--fe-verde), transparent);
-}
-
-.fe-hero__slogan {
-  margin: clamp(20px, 3vw, 30px) 0 0;
-  color: var(--fe-verde);
-  font-family: var(--font-display);
-  font-size: clamp(1.25rem, 3vw, 1.9rem);
-  font-style: italic;
-  font-weight: 500;
-}
-.fe-hero__lead { max-width: 640px; margin: 18px auto 0; color: var(--fe-suave); font-size: clamp(1rem, 1.6vw, 1.12rem); line-height: 1.6; }
+.fe-hero__lead { max-width: 640px; margin: clamp(12px, 2vw, 20px) auto 0; color: var(--fe-suave); font-size: clamp(1rem, 1.6vw, 1.12rem); line-height: 1.6; }
 
 .fe-hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: clamp(28px, 4vw, 40px); }
 .fe-btn {
@@ -146,18 +118,6 @@
 .fe .fe-btn--ghost { border: 1px solid var(--fe-oro); color: var(--fe-oro-claro); }
 .fe .fe-btn--ghost:hover { background: rgba(217, 180, 90, 0.12); color: var(--fe-blanco); }
 .fe-btn:hover { transform: translateY(-1px); }
-
-.fe-credits {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 14px 40px;
-  margin: clamp(36px, 5vw, 56px) 0 0;
-}
-.fe-credits div { text-align: center; }
-.fe-credits dt { color: var(--fe-suave); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; }
-.fe-credits dd { margin: 4px 0 0; font-family: var(--font-display); font-size: 1.12rem; color: var(--fe-blanco); }
-.fe-credits dd a { color: var(--fe-blanco); }
 
 /* ---------- Secciones ---------- */
 .fe-section { padding: clamp(56px, 8vw, 104px) 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
@@ -279,16 +239,10 @@
 .fe-sponsors { margin-top: 40px; padding: 26px 28px; border-radius: 6px; border: 1px solid var(--fe-linea); text-align: center; }
 .fe-sponsors p { margin: 0; color: var(--fe-suave); }
 
-/* Cierre */
-.fe-final { padding: clamp(56px, 8vw, 96px) 0; text-align: center; background: radial-gradient(60% 120% at 50% 100%, rgba(43, 217, 107, 0.14), transparent 70%), var(--fe-negro); }
-.fe-final__slogan { margin: 0; font-family: var(--font-display); font-size: clamp(1.6rem, 4vw, 2.6rem); font-style: italic; color: var(--fe-oro-claro); }
-.fe-final__credits { margin: 16px 0 0; color: var(--fe-suave); }
-
 @media (prefers-reduced-motion: reduce) {
   .fe-btn { transition: none; }
   .fe-btn:hover { transform: none; }
 }
 @media print {
-  .fe, .fe-section, .fe-hero, .fe-final { background: #fff !important; color: #000 !important; }
-  .fe-logo__main { color: #000; background: none; }
+  .fe, .fe-section, .fe-hero { background: #fff !important; color: #000 !important; }
 }
