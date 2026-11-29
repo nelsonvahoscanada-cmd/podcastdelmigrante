@@ -132,6 +132,24 @@ async function ejecutar() {
   const e5 = P.estadoFinanciero(s4, cfg, new Date(new Date(s4.first_failed_at).getTime() + (cfg.grace_days + 1) * 86400000));
   paso(5, e5.estado === "gracia_vencida" && !!e5.beneficios_suspendibles, `Con ${cfg.grace_days + 1} días sin pagar: ${e5.estado}; beneficios suspendibles; nada se borra.`);
 
+  /* 5b (--agotar). Política de la cuenta al agotar los reintentos: a los 8 días
+     sigue en past_due (la gracia de 7 días se respeta) y a los 16 días Stripe
+     aplica la acción final configurada. D1 la refleja y la membresía se conserva. */
+  if (process.argv.includes("--agotar")) {
+    const t1 = new Date(s4.first_failed_at).getTime() / 1000;
+    await avanzar(Math.floor(t1 + (cfg.grace_days + 1) * 86400), "avance-gracia");
+    const sg = await st("GET", `/v1/subscriptions/${sub.id}`);
+    paso("5b", sg.status === "past_due", `A los ${cfg.grace_days + 1} días: Stripe ${sg.status} (debe seguir past_due).`);
+    await avanzar(Math.floor(t1 + 16 * 86400), "avance-agotado");
+    const sa = await st("GET", `/v1/subscriptions/${sub.id}`);
+    const fa = await st("GET", "/v1/invoices", { subscription: sub.id, limit: 3 });
+    await esperar("D1 refleja el estado final", async () => ((await subD1()) || {}).status === sa.status, 300);
+    const m = (await d1("SELECT status FROM business_memberships WHERE id = ?", [MEM]))[0];
+    paso("5c", ["canceled", "unpaid", "past_due"].includes(sa.status) && m && m.status !== "retirada",
+      `A los 16 días: Stripe ${sa.status}${sa.cancellation_details && sa.cancellation_details.reason ? " (" + sa.cancellation_details.reason + ")" : ""}; factura ${fa.data && fa.data[0] && fa.data[0].status}, intentos ${fa.data && fa.data[0] && fa.data[0].attempt_count}; D1 igual; membresía ${m && m.status} conservada.`);
+    process.exit(0);
+  }
+
   /* 6. Recuperación con tarjeta nueva */
   const bueno = await st("POST", "/v1/payment_methods/pm_card_visa/attach", { customer: cliente.id }, "pm-nueva");
   await st("POST", `/v1/subscriptions/${sub.id}`, { default_payment_method: bueno.id }, "pm-nueva-defecto");
