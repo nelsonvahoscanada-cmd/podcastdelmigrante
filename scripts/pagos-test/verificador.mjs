@@ -106,6 +106,10 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
   hallazgos.push({ nivel: t.difCobrado || t.difComision ? "CRITICO" : "OK", area: "conciliacion",
     detalle: `${facD1.length} factura(s) pagada(s) · ingresos ${cad(t.ingresos)} · impuestos ${cad(t.impuestos)} · cobrado ${cad(t.cobrado)} · comisiones ${cad(t.comisiones)} · devuelto ${cad(t.devuelto)} · neto ${cad(t.ingresos - t.comisiones)} · diferencia con Stripe ${cad(t.difCobrado + t.difComision)}` });
 
+  /* 5b. Detalle de devoluciones: el importe devuelto de cada factura debe tener sus filas */
+  const sinDetalle = await d1("SELECT i.stripe_invoice_id, i.amount_refunded, (SELECT COALESCE(SUM(r.amount), 0) FROM billing_refunds r WHERE r.stripe_invoice_id = i.stripe_invoice_id AND COALESCE(r.status, '') NOT IN ('failed', 'canceled')) AS detallado FROM billing_invoices i WHERE COALESCE(i.amount_refunded, 0) > 0");
+  for (const f of sinDetalle) if (f.detallado < f.amount_refunded) aviso("devoluciones", `Factura ${f.stripe_invoice_id}: devuelto ${f.amount_refunded} sin detalle completo (${f.detallado}); la conciliación lo completa.`);
+
   /* 6. Sesiones de Checkout: pagadas sin registro, huérfanas abiertas */
   const enlaces = await d1("SELECT id, membership_id, status, checkout_session_id FROM billing_payment_links");
   const enlacePorId = new Map(enlaces.map((l) => [l.id, l]));
