@@ -18,7 +18,7 @@
 | 10 | **Webhook de modo real** a `https://podcastdelmigrante.com/pagos/webhook`, con los mismos 14 eventos (los 12 de TEST más `invoice.voided` e `invoice.marked_uncollectible`) y la versión `2025-01-27.acacia` | Dirección | Pendiente |
 | 11 | **Base de producción**: aplicar `0006_facturacion.sql` y `0007_suscripcion_contratada.sql` en orden, con verificación previa y posterior | Dirección y Claude | Pendiente (requiere autorización) |
 | 12 | Código: habilitar el modo real cambiando `LIVE_MODE_ALLOWED` en un PR revisado y autorizado | Claude, con autorización | Pendiente |
-| 14 | **Aprobaciones de Stripe:** si la cuenta exige aprobación humana para las devoluciones (`approval_required`), quien aprueba debe hacerlo en el Dashboard; el panel lo indica | Dirección | Revisar en modo real |
+| 14 | **Devoluciones con autorización humana** (política comercial aprobada el 01-12-2026): en modo real, Stripe exige la aprobación de una persona antes de ejecutar cualquier devolución. Además, el panel solo permite devolver a `BILLING_ADMIN_EMAILS`, con motivo escrito y el identificador `MEM-…`. Si Stripe la retiene, el panel lo indica | Dirección en Stripe | Pendiente de configurar en modo real |
 | 13 | Fases 3 a 6 verificadas en **TEST real** (29-11-2026): pago con 3-D Secure, renovación, rechazo, gracia, recuperación, cancelación, reintentos agotados, devolución, conciliación y panel | Claude y dirección | Hecho |
 
 ## 2. Orden de fusión y despliegue
@@ -112,7 +112,7 @@ Cada paso termina con su comprobación. Si una comprobación falla, se detiene y
 4. **Producto y precio:** 24.99 CAD mensual, impuestos aparte (*Exclusive*), clave de búsqueda `premium_mensual_cad`.
 5. **Portal del cliente y correos al cliente**, igual que en TEST: recibos, pagos fallidos y reembolsos.
 6. **Revenue recovery:** 8 reintentos en 2 semanas y, al agotarse, cancelar la suscripción.
-7. **Aprobaciones:** decidir si las devoluciones requieren aprobación humana. El panel indica cuándo Stripe retiene una.
+7. **Aprobaciones (política aprobada):** las devoluciones reales requieren autorización humana. Activar en Stripe la aprobación de devoluciones para la clave del panel. El panel indica cuándo Stripe retiene una devolución y nunca devuelve dos veces el mismo pago.
 8. **Claves restringidas `rk_live_…`**, con los permisos de la sección 3:
    - una clave para el sitio;
    - otra para el panel.
@@ -132,7 +132,7 @@ Cada paso termina con su comprobación. Si una comprobación falla, se detiene y
 **C. Código y datos (Claude prepara; la Dirección autoriza cada paso)**
 
 10. Cerrar el PR #142 sin fusionar. Fusionar el PR #143 con `PAGOS_ABIERTOS` sin definir: los pagos siguen cerrados (503).
-11. Base de producción:
+11. Base de producción, según `docs/pagos-migracion-produccion.md` (comprobaciones antes y después, y vuelta atrás):
     - copia de seguridad (Time Travel de D1);
     - aplicar `0006_facturacion.sql` y después `0007_suscripcion_contratada.sql`;
     - comprobar tablas, índices y triggers;
