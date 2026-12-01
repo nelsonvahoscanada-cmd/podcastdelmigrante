@@ -68,6 +68,23 @@
 }
 a.article-column-badge:hover { background: #82b204; }
 
+/* Distintivos editoriales dentro del cuerpo (p. ej. «Informe especial»,
+   «Cierre de temporada»): texto real, legibles y sin imágenes. */
+.article-body .article-badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.article-badge {
+  display: inline-block;
+  font-family: var(--font-ui);
+  font-weight: 800;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: var(--radius-s);
+  line-height: 1.2;
+}
+.article-badge--especial { background: var(--verde); color: var(--negro); }
+.article-badge--temporada { background: var(--negro); color: var(--blanco); }
+
 /* ---------- Título / bajada ---------- */
 .article-title {
   font-family: var(--font-display);

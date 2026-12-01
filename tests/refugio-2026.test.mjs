@@ -26,21 +26,18 @@ const art = ctx.A.find((a) => a.slug === SLUG);
 const [periodistico, publicidad] = art.bodyHtml.split('<aside class="article-patrocinio"');
 const texto = (h) => h.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
-test("portada: quinta tarjeta (tras 33.000 residencias, el suplemento, el alquiler en Alberta y la masterclass; principal: beneficios de la CRA para recién llegados, 16-11-2026) con su ilustración; las demás en su orden", () => {
-  assert.equal(ctx.H.main.slug, "recien-llegados-canada-beneficios-cra-cgeb-ccb");
-  const t = ctx.H.secondary[4];
-  assert.equal(t.slug, SLUG);
-  assert.equal(t.title, art.title);
-  assert.equal(t.image, `url('${IMG}')`);
-  assert.equal(t.category, "Migración");
-  assert.equal(t.demo, false);
-  assert.match(t.alt, /^Ilustración editorial/);
+test("portada: sale del bloque destacado con el informe del Mosaic Theatre (29-11-2026), sigue publicada y conserva su URL y su ilustración", () => {
+  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  assert.ok(!ctx.H.secondary.some((s) => s.slug === SLUG), "ya no aparece entre las destacadas");
+  assert.ok(art && !art.draft && art.demo === false, "sigue publicada");
+  assert.ok(existsSync(join(ROOT, `articulo-${SLUG}.html`)), "y conserva su URL");
+  assert.equal(art.heroImage.background, `url('${IMG}')`);
   assert.deepEqual(Array.from(ctx.H.secondary, (s) => s.slug), [
+    "recien-llegados-canada-beneficios-cra-cgeb-ccb",
     "canada-33000-residencias-permanentes-trabajadores-2026",
     "canada-suplemento-alimentos-679-presupuesto-2026",
     "alberta-rent-assistance-benefit-ayuda-alquiler",
     "masterclass-gratuita-ley-intrinseca-creacion-eder-campos",
-    "canada-cambios-proceso-refugio-3-noviembre-2026",
   ]);
 });
 

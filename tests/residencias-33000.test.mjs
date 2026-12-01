@@ -33,7 +33,7 @@ const IRCC = {
 
 test("publicada el 11-11-2026 (segunda más reciente, tras la del 16-11-2026), en Inmigración, sin duplicados", () => {
   assert.ok(art && !art.draft && !art.demo);
-  assert.equal(ctx.A[1].slug, SLUG);
+  assert.equal(ctx.A[2].slug, SLUG);
   assert.equal(art.id, "ART-2026-043");
   assert.equal(art.title, TITULO);
   assert.equal(art.category, "Inmigración");
@@ -44,15 +44,15 @@ test("publicada el 11-11-2026 (segunda más reciente, tras la del 16-11-2026), e
 });
 
 test("portada: con la noticia de la CRA (16-11-2026) pasa de principal a primera tarjeta; nada se borra", () => {
-  assert.equal(ctx.H.main.slug, "recien-llegados-canada-beneficios-cra-cgeb-ccb");
-  const t = ctx.H.secondary[0];
+  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  const t = ctx.H.secondary[1];
   assert.equal(t.slug, SLUG);
   assert.equal(t.title, TITULO);
   assert.equal(t.category, "Inmigración");
   assert.equal(t.date, "11 de noviembre");
   assert.equal(t.image, `url('${IMG}')`);
   assert.ok(t.alt.length > 40, "texto alternativo");
-  assert.equal(ctx.H.secondary[1].slug, "canada-suplemento-alimentos-679-presupuesto-2026");
+  assert.equal(ctx.H.secondary[2].slug, "canada-suplemento-alimentos-679-presupuesto-2026");
   assert.equal(ctx.H.secondary.length, 5);
   const slugs = [ctx.H.main.slug, ...ctx.H.secondary.map((s) => s.slug)];
   assert.equal(new Set(slugs).size, slugs.length, "sin duplicados");

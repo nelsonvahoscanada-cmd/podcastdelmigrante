@@ -31,9 +31,9 @@ const OFICIALES = {
   ccbMonto: `${CRA}child-family-benefits/canada-child-benefit/how-much.html`,
 };
 
-test("publicada el 16-11-2026 como la noticia más reciente, en Economía e inmigración, sin duplicados", () => {
+test("publicada el 16-11-2026 (segunda más reciente, tras el informe del Mosaic Theatre del 29-11-2026), en Economía e inmigración, sin duplicados", () => {
   assert.ok(art && !art.draft && !art.demo);
-  assert.equal(ctx.A[0].slug, SLUG);
+  assert.equal(ctx.A[1].slug, SLUG);
   assert.equal(art.id, "ART-2026-044");
   assert.equal(art.title, TITULO);
   assert.equal(art.category, "Economía e inmigración");
@@ -44,18 +44,20 @@ test("publicada el 16-11-2026 como la noticia más reciente, en Economía e inmi
   assert.equal(new Set(ctx.A.map((a) => a.id)).size, ctx.A.length, "id único");
 });
 
-test("portada: noticia principal; la anterior principal pasa a la primera tarjeta y nada se borra", () => {
-  assert.equal(ctx.H.main.slug, SLUG);
-  assert.equal(ctx.H.main.category, "Economía e inmigración");
-  assert.equal(ctx.H.main.date, "16 de noviembre, 2026");
-  assert.equal(ctx.H.main.image, `url('${IMG}')`);
-  assert.ok(ctx.H.main.alt.length > 40, "texto alternativo");
-  assert.equal(ctx.H.secondary[0].slug, "canada-33000-residencias-permanentes-trabajadores-2026");
+test("portada: con el informe del Mosaic Theatre (29-11-2026) pasa de principal a primera tarjeta; nada se borra", () => {
+  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  const t = ctx.H.secondary[0];
+  assert.equal(t.slug, SLUG);
+  assert.equal(t.category, "Economía e inmigración");
+  assert.equal(t.date, "16 de noviembre");
+  assert.equal(t.image, `url('${IMG}')`);
+  assert.ok(t.alt.length > 40, "texto alternativo");
+  assert.equal(ctx.H.secondary[1].slug, "canada-33000-residencias-permanentes-trabajadores-2026");
   assert.equal(ctx.H.secondary.length, 5);
   const slugs = [ctx.H.main.slug, ...ctx.H.secondary.map((s) => s.slug)];
   assert.equal(new Set(slugs).size, slugs.length, "sin duplicados");
   assert.ok(!slugs.includes("canada-cambios-express-entry-3-noviembre-2026"), "Express Entry sale del bloque");
-  for (const s of [...slugs, "canada-cambios-express-entry-3-noviembre-2026"]) assert.ok(ctx.A.some((a) => a.slug === s && !a.draft), `${s}: sigue publicada`);
+  for (const s of [...slugs, "canada-cambios-express-entry-3-noviembre-2026", "canada-cambios-proceso-refugio-3-noviembre-2026"]) assert.ok(ctx.A.some((a) => a.slug === s && !a.draft), `${s}: sigue publicada`);
 });
 
 test("conserva los dos beneficios: CGEB y CCB, con sus requisitos y montos tal como figuran en el artículo", () => {
