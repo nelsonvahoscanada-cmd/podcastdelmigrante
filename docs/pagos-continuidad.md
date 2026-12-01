@@ -1,4 +1,4 @@
-# Pagos Stripe: estado de continuidad (29-11-2026, 20:00 UTC; último código `54c605ff`) — **FASE TEST CERRADA**
+# Pagos Stripe: estado de continuidad (01-12-2026, 01:30 UTC) — TEST CERRADO; preparación de producción
 
 Archivo para retomar el trabajo en una sesión nueva sin repetir la investigación. No contiene secretos.
 
@@ -138,6 +138,20 @@ Archivo para retomar el trabajo en una sesión nueva sin repetir la investigaci�
   - 6 de DEMTS4: las renovaciones rechazadas a propósito en los escenarios.
 - **Factura `in_1Ugrpx…` de DEMTS3:** sigue `open` en D1 porque la única conciliación (19:30) fue anterior al despliegue de `54c605ff` (19:41). La cerrará la próxima conciliación, manual o la diaria de las 09:17 UTC.
 - **CI de `0bc88bd3`:** pruebas, Pages, vistas previas y panel de pruebas en verde. La comprobación «Workers Builds: podcastdelmigrante» es una conexión sobrante, explicada en el PR.
+
+## Cierre de TEST confirmado (30-11 y 01-12-2026)
+
+- **Conciliación automática del cron** (30-11-2026, 09:17:24 UTC): registrada en la auditoría con «facturas actualizadas 1». La factura `in_1Ugrpx…` de DEMTS3 pasó a `void`.
+- **Verificador (01-12-2026, 01:20 UTC):**
+  - 0 críticos;
+  - 7 facturas pagadas;
+  - neto antes de devoluciones 166.79 CAD y después 141.80 CAD;
+  - diferencia con Stripe 0.00;
+  - sin duplicados;
+  - BIZ-001 a BIZ-005 protegidos.
+- **Rama `claude/pagos-panel`:** se incorporó main tras el PR editorial #145 (`cf5107ba`), sin conflictos. Pruebas: 639 del sitio y 77 del panel, todas correctas.
+- **Producción:** main no contiene código de pagos ni tablas de facturación.
+- **Credenciales temporales:** la dirección puede revocarlas. Si después hiciera falta otra verificación en TEST, se crean nuevas con los mismos permisos mínimos.
 
 ## Accesos temporales de TEST
 
