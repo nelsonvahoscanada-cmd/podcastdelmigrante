@@ -18,7 +18,14 @@ const path = require("node:path");
 
 const BASE = process.env.BASE || "http://127.0.0.1:8890";
 const SHOTS = process.env.SHOTS || "";
-const FOTOS = ["assets/directorio/perfiles/santa-latino-evento-escenario.jpg", "assets/directorio/perfiles/santa-latino-evento-regalos.jpg"];
+const FOTOS = [
+  "assets/directorio/perfiles/santa-latino-evento-escenario.jpg",
+  "assets/directorio/perfiles/santa-latino-evento-regalos.jpg",
+  /* añadidas el 02-12-2026 */
+  "assets/directorio/perfiles/santa-latino-navidad-gato.jpg",
+  "assets/directorio/perfiles/santa-latino-navidad-duende.jpg",
+  "assets/directorio/perfiles/santa-latino-navidad-cascanueces.jpg",
+];
 const PERFILES = {
   "iPhone SE": devices["iPhone SE"],
   "iPhone 13": devices["iPhone 13"],
@@ -44,7 +51,7 @@ const PERFILES = {
     assert.equal(await page.getAttribute(".biz-hero__photo", "src"), "assets/directorio/perfiles/santa-latino-principal-navidad.jpg");
     assert.equal(await page.getAttribute('meta[property="og:image"]', "content"), "https://podcastdelmigrante.com/assets/directorio/perfiles/santa-latino-og-navidad.jpg");
 
-    /* Galería: las dos fotografías nuevas, sin la anterior */
+    /* Galería: las cinco fotografías en su orden, sin la del árbol retirada */
     const gal = page.locator(".biz-gallery");
     await gal.scrollIntoViewIfNeeded();
     const imgs = gal.locator("img");
@@ -58,7 +65,13 @@ const PERFILES = {
     assert.ok(Math.abs(a.y - b.y) < 1, `${nombre}: en la misma fila`);
     assert.ok(b.x > a.x + a.w, `${nombre}: una al lado de la otra`);
     assert.ok(b.x - (a.x + a.w) >= 16, `${nombre}: separación ${b.x - (a.x + a.w)} px`);
-    assert.ok(Math.abs(a.w - b.w) < 1 && Math.abs(a.h - b.h) < 1, `${nombre}: mismo tamaño (${a.w}×${a.h} y ${b.w}×${b.h})`);
+    /* Todas del mismo tamaño; en filas de dos; la quinta, sola y centrada */
+    for (const f of m) assert.ok(Math.abs(f.w - a.w) < 1 && Math.abs(f.h - a.h) < 1, `${nombre}: mismo tamaño (${f.w}×${f.h} y ${a.w}×${a.h})`);
+    assert.ok(Math.abs(m[2].y - m[3].y) < 1 && m[2].y > a.y + a.h, `${nombre}: tercera y cuarta en la segunda fila`);
+    assert.ok(Math.abs(m[2].x - a.x) < 1 && Math.abs(m[3].x - b.x) < 1, `${nombre}: mismas columnas`);
+    const ultima = m[4], centroGaleria = (a.x + b.x + b.w) / 2;
+    assert.ok(ultima.y > m[2].y + m[2].h, `${nombre}: quinta en la tercera fila`);
+    assert.ok(Math.abs(ultima.x + ultima.w / 2 - centroGaleria) < 1.5, `${nombre}: quinta centrada`);
     for (const f of m) {
       assert.ok(Math.abs(f.w / f.h - 4 / 5) < 0.02, `${nombre}: 4:5 (${f.w}×${f.h})`);
       assert.equal(f.fit, "cover", `${nombre}: recorte sin deformar`);
@@ -71,8 +84,8 @@ const PERFILES = {
 
     assert.deepEqual(errores, [], `${nombre}: ${errores.join(" | ")}`);
     await ctx.close();
-    console.log(`ok ${nombre}: dos fotografías de ${Math.round(a.w)}×${Math.round(a.h)} px, separación ${Math.round(b.x - a.x - a.w)} px`);
+    console.log(`ok ${nombre}: cinco fotografías de ${Math.round(a.w)}×${Math.round(a.h)} px, separación ${Math.round(b.x - a.x - a.w)} px`);
   }
   await browser.close();
-  console.log("OK galería de Santa Latino: dos fotografías lado a lado");
+  console.log("OK galería de Santa Latino: cinco fotografías (dos columnas, la quinta centrada)");
 })().catch((e) => { console.error(e); process.exit(1); });
