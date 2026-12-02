@@ -501,6 +501,11 @@ const BUSINESSES = [
          otra (css/temas/navidad.css). Reemplazan la fotografía junto al árbol. */
       { src: "assets/directorio/perfiles/santa-latino-evento-escenario.jpg", alt: "Santa Latino en el escenario de una celebración navideña, junto a niños con suéteres navideños" },
       { src: "assets/directorio/perfiles/santa-latino-evento-regalos.jpg", alt: "Santa Latino entrega regalos a niños en el escenario de una celebración navideña comunitaria" },
+      /* Tres fotografías navideñas añadidas el 02-12-2026 (entregadas por la
+         dirección), a continuación de las dos del evento. */
+      { src: "assets/directorio/perfiles/santa-latino-navidad-gato.jpg", alt: "Santa Latino sonríe con un gato blanco de pelo largo en brazos, frente a un árbol de Navidad y una chimenea encendida" },
+      { src: "assets/directorio/perfiles/santa-latino-navidad-duende.jpg", alt: "Santa Latino junto a una ayudante vestida de duende, frente a un árbol de Navidad decorado y una chimenea con calcetines navideños" },
+      { src: "assets/directorio/perfiles/santa-latino-navidad-cascanueces.jpg", alt: "Santa Latino observa un cascanueces azul que sostiene en sus manos con guantes rojos, delante de un árbol de Navidad iluminado" },
     ],
     hours: [],
 

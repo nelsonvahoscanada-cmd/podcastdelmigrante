@@ -80,7 +80,7 @@ test("servicios indicados, sin precios, horarios, paquetes ni testimonios invent
   assert.deepEqual(S.testimonials, []);
 });
 
-test("fotografías originales optimizadas, sin EXIF, y las dos del evento en la galería", () => {
+test("fotografías originales optimizadas, sin EXIF; galería: las dos del evento y las tres navideñas", () => {
   const imgs = { profileImage: [739, 924], cardImage: [320, 320], ogImage: [1200, 630] };
   for (const [k, [w, h]] of Object.entries(imgs)) {
     const info = jpegInfo(S[k]);
@@ -88,14 +88,23 @@ test("fotografías originales optimizadas, sin EXIF, y las dos del evento en la 
     assert.equal(info.exif, false, `${k} sin EXIF`);
     assert.ok(info.bytes < 150_000, `${k} pesa ${info.bytes} B`);
   }
-  /* La fotografía junto al árbol se reemplazó por dos del evento navideño */
-  assert.deepEqual(S.gallery.map((g) => g.src), ["assets/directorio/perfiles/santa-latino-evento-escenario.jpg", "assets/directorio/perfiles/santa-latino-evento-regalos.jpg"]);
+  /* La fotografía junto al árbol se reemplazó por dos del evento navideño;
+     el 02-12-2026 se añadieron tres fotografías navideñas a continuación,
+     sin retirar ninguna */
+  assert.deepEqual(S.gallery.map((g) => g.src), [
+    "assets/directorio/perfiles/santa-latino-evento-escenario.jpg",
+    "assets/directorio/perfiles/santa-latino-evento-regalos.jpg",
+    "assets/directorio/perfiles/santa-latino-navidad-gato.jpg",
+    "assets/directorio/perfiles/santa-latino-navidad-duende.jpg",
+    "assets/directorio/perfiles/santa-latino-navidad-cascanueces.jpg",
+  ]);
   assert.ok(!existsSync(new URL("assets/directorio/perfiles/santa-latino-navidad-grupo.jpg", ROOT)), "foto anterior retirada");
-  for (const [item, [w, h]] of S.gallery.map((g, i) => [g, [[800, 1014], [800, 867]][i]])) {
+  const medidas = [[800, 1014, 130_000], [800, 867, 130_000], [760, 1013, 220_000], [1093, 820, 220_000], [760, 1013, 220_000]];
+  for (const [item, [w, h, max]] of S.gallery.map((g, i) => [g, medidas[i]])) {
     const g = jpegInfo(item.src);
     assert.deepEqual([g.width, g.height], [w, h], `${item.src}: proporción original`);
     assert.equal(g.exif, false);
-    assert.ok(g.bytes < 130_000, `${item.src} pesa ${g.bytes} B`);
+    assert.ok(g.bytes < max, `${item.src} pesa ${g.bytes} B`);
     assert.ok(item.alt.length > 20, "texto alternativo descriptivo");
   }
 });
