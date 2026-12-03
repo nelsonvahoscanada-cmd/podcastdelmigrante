@@ -11,6 +11,21 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://podcastdelmigrante.com/cine-latino-navidad-sin-fronteras</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://podcastdelmigrante.com/en/cine-latino-christmas-without-borders</loc>
+    <lastmod>2026-12-03</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://podcastdelmigrante.com/en/business-directory</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://podcastdelmigrante.com/en/news</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>

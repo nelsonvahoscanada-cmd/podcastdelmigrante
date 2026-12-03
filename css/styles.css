@@ -1982,3 +1982,63 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
   .fundador__desc { margin-top: 10px; }
   .fundador__accion { margin-top: 14px; }
 }
+
+/* ---------- Cine Latino — Navidad Sin Fronteras (ES/EN) ---------- */
+.cine-poster {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 260px;
+  margin: 18px 0 24px;
+  padding: 34px 18px;
+  text-align: center;
+  color: var(--blanco);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(111, 154, 3, 0.45), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 22px),
+    var(--negro);
+  border: 3px solid var(--verde);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 6px rgba(0,0,0,0.6);
+}
+.cine-poster__kicker { margin: 0; font-family: var(--font-ui); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #b7e04a; }
+.cine-poster__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(2.4rem, 8vw, 4.2rem); line-height: 1; }
+.cine-poster__sub { margin: 0; font-family: var(--font-ui); font-weight: 800; font-size: clamp(1.1rem, 4vw, 1.6rem); letter-spacing: 0.06em; text-transform: uppercase; color: #b7e04a; }
+.cine-poster__lema { margin: 6px 0 0; font-style: italic; font-size: 1.02rem; }
+.cine-poster__badge { margin: 10px 0 0; padding: 7px 16px; border-radius: 999px; background: var(--verde); color: var(--negro); font-family: var(--font-ui); font-weight: 800; font-size: 0.85rem; }
+.cine-poster__pendiente { position: absolute; left: 10px; right: 10px; bottom: 10px; margin: 0; padding: 4px 8px; background: #fff3cd; color: #5c4400; font-family: var(--font-ui); font-size: 0.75rem; font-weight: 700; border-radius: 4px; }
+.cine-poster--hero { margin: 0; min-height: 0; aspect-ratio: 16 / 9; border-radius: var(--radius-s); }
+.cine-subtitulo { display: block; font-size: 0.55em; font-weight: 600; color: var(--gris-texto); }
+.cine-idioma { padding: 10px 14px; background: var(--verde-suave); border-left: 4px solid var(--verde); }
+.cine-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 20px; }
+.cine-datos > div { padding: 12px 14px; border: 1px solid var(--gris-200); border-top: 3px solid var(--verde); border-radius: var(--radius-s); background: var(--blanco); }
+.cine-datos dt { font-family: var(--font-ui); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gris-texto); }
+.cine-datos dd { margin: 4px 0 0; font-weight: 700; }
+.cine-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 6px 0 26px; }
+.cine-cta__btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 999px; background: var(--verde); color: var(--negro) !important; font-family: var(--font-ui); font-weight: 800; text-decoration: none !important; }
+.cine-cta__btn:hover { background: #82b204; }
+.cine-cta__link { font-weight: 700; }
+.cine-aviso { padding: 10px 14px; border: 1px dashed var(--verde-oscuro); border-radius: var(--radius-s); }
+
+/* Portada inglesa: secciones disponibles solo en español */
+.en-explore { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.en-explore a { display: grid; gap: 4px; height: 100%; padding: 14px 16px; border: 1px solid var(--gris-200); border-left: 4px solid var(--verde); border-radius: var(--radius-s); color: var(--negro); text-decoration: none; background: var(--blanco); }
+.en-explore a:hover { border-color: var(--verde); }
+.en-explore span { font-size: 0.92rem; color: var(--gris-texto); }
+
+/* Directorio en inglés: categoría traducida y nota de idioma */
+.biz-card__category { margin: 0 0 2px; font-family: var(--font-ui); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--verde-oscuro); }
+.biz-dir-note-lang { font-size: 0.92rem; color: var(--gris-texto); max-width: 70ch; }
+
+/* Aviso antes de ir a una página sin traducción (nav.js) */
+.lang-aviso { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(0,0,0,0.55); }
+@media (min-width: 640px) { .lang-aviso { align-items: center; } }
+.lang-aviso__caja { width: 100%; max-width: 440px; padding: 20px; background: var(--blanco); border-top: 5px solid var(--verde); border-radius: 12px; font-family: var(--font-ui); box-shadow: 0 18px 40px rgba(0,0,0,0.3); }
+.lang-aviso__titulo { margin: 0 0 6px; font-weight: 800; font-size: 1.05rem; }
+.lang-aviso__texto { margin: 0 0 16px; font-size: 0.95rem; }
+.lang-aviso__acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.lang-aviso__ir { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--negro); color: var(--blanco); font-weight: 800; text-decoration: none; }
+.lang-aviso__quedar { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--negro); background: var(--blanco); color: var(--negro); font-weight: 700; cursor: pointer; }

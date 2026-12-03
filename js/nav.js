@@ -92,7 +92,12 @@
         node.href = target[lang];
         node.hreflang = lang;
         node.title = titles[lang];
-        node.addEventListener("click", () => savePref(lang));
+        const sinEquivalente = !alternatePath(lang);
+        node.addEventListener("click", (ev) => {
+          savePref(lang);
+          /* Sin versión equivalente: avisar ANTES de llevarlo a otra sección */
+          if (sinEquivalente) { ev.preventDefault(); avisoSinTraduccion(lang, target[lang], node); }
+        });
       }
       node.lang = lang;
       node.setAttribute("aria-label", lang === "es" ? "Español" : "English");
@@ -100,6 +105,33 @@
     });
     actions.insertBefore(box, actions.firstChild);
   }
+  /* Diálogo bilingüe: la página actual no existe en el otro idioma. El
+     visitante decide si va a la portada de ese idioma o se queda. */
+  function avisoSinTraduccion(lang, href, origen) {
+    const previo = document.querySelector(".lang-aviso");
+    if (previo) previo.remove();
+    const t = lang === "en"
+      ? { titulo: "This page is not available in English yet", texto: "Esta página todavía no está disponible en inglés. You can go to the English section or stay on this page in Spanish.", ir: "Go to the English section", quedar: "Seguir en español" }
+      : { titulo: "Esta página todavía no está disponible en español", texto: "This page is not available in Spanish yet. Puedes ir a la portada en español o quedarte en esta página.", ir: "Ir a la portada en español", quedar: "Stay in English" };
+    const capa = el("div", "lang-aviso");
+    capa.innerHTML = `<div class="lang-aviso__caja" role="dialog" aria-modal="true" aria-labelledby="langAvisoTitulo"><p class="lang-aviso__titulo" id="langAvisoTitulo"></p><p class="lang-aviso__texto"></p><div class="lang-aviso__acciones"><a class="lang-aviso__ir"></a><button type="button" class="lang-aviso__quedar"></button></div></div>`;
+    capa.querySelector(".lang-aviso__titulo").textContent = t.titulo;
+    capa.querySelector(".lang-aviso__texto").textContent = t.texto;
+    const ir = capa.querySelector(".lang-aviso__ir");
+    ir.textContent = t.ir;
+    ir.href = href;
+    ir.hreflang = lang;
+    const quedar = capa.querySelector(".lang-aviso__quedar");
+    quedar.textContent = t.quedar;
+    const cerrar = () => { savePref(pageLang()); capa.remove(); document.removeEventListener("keydown", tecla); if (origen) origen.focus(); };
+    const tecla = (e) => { if (e.key === "Escape") cerrar(); };
+    quedar.addEventListener("click", cerrar);
+    capa.addEventListener("click", (e) => { if (e.target === capa) cerrar(); });
+    document.addEventListener("keydown", tecla);
+    document.body.appendChild(capa);
+    ir.focus();
+  }
+
   /* Franja de sugerencia (sin redirigir): solo si existe la página
      equivalente en el otro idioma y la preferencia guardada, o el idioma
      del navegador (sin preferencia), apuntan a él. */

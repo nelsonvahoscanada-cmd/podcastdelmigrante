@@ -2,7 +2,7 @@
 
 Documento interno. La carpeta `docs/` no se publica: responde 404.
 
-**Estado:** fase 1 implementada en el PR de internacionalización, pendiente de revisión humana. No se fusiona ni se publica sin autorización.
+**Estado:** fases 1 y 2 implementadas en el PR #147, pendientes de revisión humana. No se fusiona ni se publica sin autorización.
 
 ## 1. Auditoría del portal (03-12-2026, `main` en `25cc5714`)
 
@@ -71,6 +71,51 @@ Documento interno. La carpeta `docs/` no se publica: responde 404.
 - Sitemap con `/en/`, `/en/news` y el artículo inglés. La carpeta `en/` está en `build-public.mjs`, que antes no la habría publicado.
 - Pruebas: `tests/i18n.test.mjs` (SEO) y `tests/e2e-i18n.cjs` (navegador).
 
+## 3 bis. Implementado en la fase 2 (03-12-2026)
+
+- **Cine Latino — Navidad Sin Fronteras**, en dos páginas:
+  - `/cine-latino-navidad-sin-fronteras` (ES) y `/en/cine-latino-christmas-without-borders` (EN), con `hreflang` recíprocos;
+  - datos estructurados `Event`: 24-12-2026, de 18:00 a 20:00 (hora de Alberta), capacidad 190, gratuito, `inLanguage` es;
+  - datos verificados en la página oficial https://go.nelsonvahos.com/navidad-sin-fronteras/ el 03-12-2026;
+  - **sin sistema propio de boletas:** la solicitud usa el mecanismo existente, WhatsApp Business +1 (403) 427-6901 (con un mensaje que indica que se viene de podcastdelmigrante.com) y la página oficial del evento;
+  - la versión inglesa dice expresamente que **la película se presenta en español**.
+  - **Imagen oficial:** pendiente. Se usa un cartel tipográfico con la identidad del sitio, y el aviso «imagen oficial pendiente» solo se muestra en vistas previas (`*.pages.dev`) y en local, nunca en el dominio oficial.
+- **Portada inglesa con la estructura de la española:**
+  - bloque principal (el evento) y tarjetas secundarias;
+  - historias en inglés;
+  - vitrina del directorio;
+  - «Explore in Spanish»;
+  - presentación institucional, publicidad y alianzas.
+- **Directorio en inglés** (`/en/business-directory`):
+  - generado por `build-profile-pages.mjs` con las mismas tarjetas;
+  - interfaz, filtros y **categorías** en inglés;
+  - los textos comerciales siguen en su original español (`lang="es"`) hasta su aprobación;
+  - el directorio español sale idéntico (comprobado byte a byte).
+- **Borradores de los textos comerciales:** cargo, lema y descripción breve de cada perfil, en `docs/i18n-borradores-miniwebs-en.md`, pendientes de la aprobación de cada empresa.
+- **Aviso antes de salir:** si la página no tiene versión en el otro idioma, el selector abre un diálogo bilingüe («not available in English yet»). Ofrece ir a la sección inglesa o quedarse; no se envía a nadie a otra sección sin avisar.
+- **Menú inglés:** Business Directory y Cine Latino.
+- **Navegación móvil:** el selector siempre está en la cabecera, y el cambio de idioma lleva a la página equivalente (probado con el menú móvil).
+
+## 3 ter. Mecanismo escalable: noticias y Canadá en Datos
+
+**Noticias:**
+- Se usa el flujo de la sección 4: cada traducción es un objeto propio, se revisa y entonces se publica.
+- **Prioridad:** primero las destacadas en portada y las de valor práctico para el público angloparlante (CRA, vivienda, empleo, salud). Después, el resto, por fecha.
+- No se generan páginas inglesas de noticias sin traducir.
+
+**Canadá en Datos:** 4558 páginas, casi todas de comunidades.
+- **No se duplican las 4558 páginas.** Los datos (cifras, nombres oficiales de lugares, fechas y fuentes) no dependen del idioma; solo cambian las etiquetas y las frases de la plantilla.
+- **Propuesta:**
+  1. Extraer los textos de `scripts/build-canada-datos.mjs` y de `js/canada-*.js` a un diccionario ES/EN.
+  2. Generar en inglés **solo** la portada de la sección y las 13 fichas provinciales y territoriales (`/en/canada-in-data/<provincia>`), con `hreflang` hacia sus pares españoles.
+  3. Las fichas de comunidades siguen en español. Desde las fichas inglesas se enlazan con «(in Spanish)» y el aviso del selector.
+  4. Cuando una comunidad tenga una plantilla inglesa revisada, el mismo diccionario la genera, sin trabajo manual por página.
+- Antes de ampliar, comprobar el límite de 20 000 archivos de Cloudflare Pages (hoy hay unos 9 550 publicados).
+
+**Miniwebs (siguiente paso):**
+- Diccionario de la interfaz común en `js/business-profile.js` (secciones, botones y avisos).
+- Las páginas `/en/profile-<slug>` se generan **solo** para los perfiles cuya empresa haya aprobado sus textos, para no publicar páginas mixtas o incompletas indexables.
+
 ## 4. Flujo editorial bilingüe (cómo publicar una noticia en ES y EN)
 
 1. **Se publica primero el original en español**, como hoy (objeto en `js/articles.js`).
@@ -103,7 +148,11 @@ Documento interno. La carpeta `docs/` no se publica: responde 404.
 | 5 | Portada inglesa dinámica (bloques de `main.js` en inglés), Desafío 100 Empresas | — |
 | 6 | Canadá en Datos en inglés (plantillas del generador; 4558 páginas más) | Evaluar el límite de archivos de Cloudflare Pages (20 000) y el tamaño antes de duplicar |
 
-## 6. Cine Latino — Navidad Sin Fronteras: bloqueado por falta de contenido
+## 6. Cine Latino — Navidad Sin Fronteras (resuelto en la fase 2)
+
+Contenido oficial recibido el 03-12-2026 y verificado en la página del evento: ver la sección 3 bis. Sigue pendiente la **imagen oficial**.
+
+### Texto anterior (fase 1): bloqueado por falta de contenido
 
 No existe ninguna página, texto ni sistema de boletas del evento en el repositorio ni en el sitio. **No se inventa nada** (fecha, horario, lugar, capacidad, condiciones de ingreso, organizadores).
 

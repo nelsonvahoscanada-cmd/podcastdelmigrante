@@ -69,11 +69,48 @@ const selector = async (page) => page.locator(".site-header .lang-switch").evalu
     await page.waitForLoadState("networkidle");
     assert.equal(ruta(page), ES_ART);
     assert.equal(await page.evaluate(() => localStorage.getItem("pdm_lang")), "es");
-    /* Página sin versión inglesa: EN lleva a /en/ y lo explica */
+    /* Página sin versión inglesa: antes de salir, un aviso bilingüe; «Seguir en español» se queda */
     await page.goto(BASE + "/privacidad", { waitUntil: "networkidle" });
     const priv = await selector(page);
     assert.equal(priv[1].href, "/en/");
-    assert.match(await page.locator(".lang-switch a[hreflang=en]").getAttribute("title"), /only in Spanish/);
+    await page.click(".lang-switch a[hreflang=en]");
+    await page.waitForSelector(".lang-aviso [role=dialog]");
+    assert.equal(ruta(page), "/privacidad", "no sale sin avisar");
+    assert.match(await page.locator(".lang-aviso__titulo").innerText(), /not available in English yet/);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "aviso-sin-traduccion.png") });
+    await page.click(".lang-aviso__quedar");
+    assert.equal(await page.locator(".lang-aviso").count(), 0);
+    assert.equal(ruta(page), "/privacidad");
+    assert.equal(await page.evaluate(() => localStorage.getItem("pdm_lang")), "es", "quedarse guarda español");
+    /* …e «Ir a la sección en inglés» lleva a /en/ */
+    await page.click(".lang-switch a[hreflang=en]");
+    await page.click(".lang-aviso__ir");
+    await page.waitForLoadState("networkidle");
+    assert.equal(ruta(page), "/en/");
+
+    /* Cine Latino: ES ↔ EN, datos y solicitud por el mecanismo oficial */
+    await page.goto(BASE + "/cine-latino-navidad-sin-fronteras", { waitUntil: "networkidle" });
+    assert.match(await page.locator(".cine-datos").innerText(), /24 de diciembre de 2026[\s\S]*190 personas/);
+    assert.match(await page.locator(".cine-cta__btn").getAttribute("href"), /^https:\/\/wa\.me\/14034276901\?text=/);
+    /* Aviso de imagen pendiente: visible solo en vistas previas y en local, nunca en el dominio oficial */
+    const esVistaPrevia = /\.pages\.dev$|^(127\.0\.0\.1|localhost)$/.test(new URL(BASE).hostname);
+    assert.equal(await page.locator("[data-solo-vista-previa]").isVisible(), esVistaPrevia);
+    await page.click(".lang-switch a[hreflang=en]");
+    await page.waitForLoadState("networkidle");
+    assert.equal(ruta(page), "/en/cine-latino-christmas-without-borders");
+    assert.match(await page.locator(".cine-idioma").innerText(), /shown in Spanish/);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "cine-latino-en-computador.png"), fullPage: true });
+
+    /* Directorio en inglés: tarjetas, categorías, filtros y enlace a la versión española */
+    await page.goto(BASE + "/en/business-directory", { waitUntil: "networkidle" });
+    assert.ok((await page.locator(".biz-card").count()) >= 4);
+    assert.equal(await page.locator("#fCategory option").first().innerText(), "All categories");
+    await page.selectOption("#fCategory", "automoviles");
+    assert.equal(await page.locator(".biz-card").count(), 1);
+    assert.match(await page.locator(".biz-card__category").first().innerText(), /Automotive/i);
+    await page.click(".lang-switch a[hreflang=es]");
+    await page.waitForLoadState("networkidle");
+    assert.equal(ruta(page), "/quien-puede-ayudarte");
     assert.deepEqual(errores, []);
     await ctx.close();
   }
@@ -102,7 +139,7 @@ const selector = async (page) => page.locator(".site-header .lang-switch").evalu
   for (const [nombre, perfil] of Object.entries(perfiles)) {
     const ctx = await contexto(browser, perfil);
     const page = await ctx.newPage();
-    for (const url of ["/", "/en/", "/en/news", EN_ART, "/quien-puede-ayudarte", "/canada-en-datos/"]) {
+    for (const url of ["/", "/en/", "/en/news", EN_ART, "/quien-puede-ayudarte", "/en/business-directory", "/cine-latino-navidad-sin-fronteras", "/en/cine-latino-christmas-without-borders", "/canada-en-datos/"]) {
       await page.goto(BASE + url, { waitUntil: "networkidle" });
       const caja = await page.locator(".site-header .lang-switch").boundingBox();
       assert.ok(caja && caja.width > 40 && caja.height >= 30, `${nombre} ${url}: selector visible`);
@@ -112,7 +149,22 @@ const selector = async (page) => page.locator(".site-header .lang-switch").evalu
       const tocable = await page.locator(".lang-switch__opt").first().boundingBox();
       assert.ok(tocable.height >= 30, `${nombre}: tamaño táctil`);
     }
+    /* Móvil: el selector sigue en la cabecera con el menú abierto, sin perder la página */
+    if (perfil.isMobile) {
+      await page.goto(BASE + EN_ART, { waitUntil: "networkidle" });
+      await page.click("#navToggle");
+      const enlaces = await page.locator("#mobileNavList a").allInnerTexts();
+      assert.ok(enlaces.includes("Business Directory") && enlaces.some((t) => /Cine Latino/.test(t)), `${nombre}: menú móvil en inglés`);
+      await page.click("#mobileNavClose");
+      await page.click(".lang-switch a[hreflang=es]");
+      await page.waitForLoadState("networkidle");
+      assert.equal(ruta(page), ES_ART, `${nombre}: cambia a la página equivalente`);
+    }
     if (SHOTS) {
+      await page.goto(BASE + "/en/cine-latino-christmas-without-borders", { waitUntil: "networkidle" });
+      await page.screenshot({ path: path.join(SHOTS, `cine-en-${nombre.replace(/\s+/g, "-")}.png`) });
+      await page.goto(BASE + "/en/business-directory", { waitUntil: "networkidle" });
+      await page.screenshot({ path: path.join(SHOTS, `directorio-en-${nombre.replace(/\s+/g, "-")}.png`) });
       await page.goto(BASE + "/en/", { waitUntil: "networkidle" });
       await page.screenshot({ path: path.join(SHOTS, `en-portada-${nombre.replace(/\s+/g, "-")}.png`) });
       await page.goto(BASE + "/", { waitUntil: "networkidle" });

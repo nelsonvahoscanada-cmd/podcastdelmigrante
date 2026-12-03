@@ -28,7 +28,7 @@ const paginas = [...readdirSync(ROOT).filter((f) => f.endsWith(".html")), ...rea
 const conAlternas = paginas.filter((f) => /hreflang="en"/.test(read(f).split("</head>")[0]));
 
 test("hay pares ES/EN: portada, noticias y los dos artículos traducidos", () => {
-  for (const f of ["index.html", "noticias.html", "en/index.html", "en/news.html", "articulo-brooks-mosaic-theatre-cine-une-culturas.html", "articulo-brooks-mosaic-theatre-cinema-brings-cultures-together.html", "articulo-salud-rural-urbana-alberta-atencion-medica.html", "articulo-rural-vs-urban-healthcare-high-level-review.html"]) {
+  for (const f of ["quien-puede-ayudarte.html", "en/business-directory.html", "cine-latino-navidad-sin-fronteras.html", "en/cine-latino-christmas-without-borders.html", "index.html", "noticias.html", "en/index.html", "en/news.html", "articulo-brooks-mosaic-theatre-cine-une-culturas.html", "articulo-brooks-mosaic-theatre-cinema-brings-cultures-together.html", "articulo-salud-rural-urbana-alberta-atencion-medica.html", "articulo-rural-vs-urban-healthcare-high-level-review.html"]) {
     assert.ok(conAlternas.includes(f), `${f} declara sus versiones`);
   }
 });
@@ -63,7 +63,7 @@ test("páginas en inglés: metadatos sociales en inglés, sin depender de JavaSc
     const html = read(f);
     assert.match(html, /<meta property="og:locale" content="en_CA">/, f);
     assert.match(html, /<title>[^<]*(News|news)[^<]*<\/title>/, f);
-    assert.match(html, /<h1 class="article-title">[^<]+<\/h1>/, `${f}: título en el HTML`);
+    assert.match(html, /<h1 class="(article-title|hero-main__title)">.+<\/h1>/, `${f}: título en el HTML`);
     assert.match(html, /<ul class="en-list">[\s\S]*brooks-mosaic-theatre-cinema-brings-cultures-together/, `${f}: lista escrita en el HTML`);
     assert.match(html, /<script src="\/js\/nav\.js"><\/script>/, `${f}: selector de idioma`);
     assert.doesNotMatch(html, /Saltar al contenido|Abrir menú|Todos los derechos reservados/, `${f}: interfaz en inglés`);
@@ -84,4 +84,39 @@ test("el selector nunca redirige automáticamente", () => {
   const nav = read("js/nav.js");
   assert.doesNotMatch(nav, /location\.(replace|assign)\(|location\.href\s*=/, "sin redirecciones por idioma");
   assert.match(nav, /pdm_lang/);
+});
+
+test("Cine Latino: datos oficiales iguales en ES y EN, mecanismo de solicitud existente, sin sistema propio de boletas", () => {
+  const es = read("cine-latino-navidad-sin-fronteras.html");
+  const en = read("en/cine-latino-christmas-without-borders.html");
+  for (const [h, datos] of [
+    [es, [/Jueves 24 de diciembre de 2026/, /6:00 p\. m\. a 8:00 p\. m\./, /Mosaic Theatre, Brooks, Alberta, Canadá/, /190 personas/, /100 % gratuita/, /Película en español/, /eRadio Global Corp\. y El Podcast del Migrante/]],
+    [en, [/Thursday, December 24, 2026/, /6:00 p\.m\. to 8:00 p\.m\./, /Mosaic Theatre, Brooks, Alberta, Canada/, /190 people/, /100% free/, /the movie will be shown in Spanish/, /eRadio Global Corp\. and El Podcast del Migrante/]],
+  ]) for (const re of datos) assert.match(h, re);
+  for (const h of [es, en]) {
+    assert.match(h, /href="https:\/\/wa\.me\/14034276901\?text=/, "WhatsApp Business oficial");
+    assert.match(h, /href="https:\/\/go\.nelsonvahos\.com\/navidad-sin-fronteras\/"/, "página oficial del evento");
+    assert.doesNotMatch(h.slice(h.indexOf('<main id="main">'), h.indexOf("</main>")), /<form\b/, "sin formulario propio de boletas");
+    const ld = JSON.parse(h.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+    assert.equal(ld["@type"], "Event");
+    assert.equal(ld.startDate, "2026-12-24T18:00:00-07:00");
+    assert.equal(ld.endDate, "2026-12-24T20:00:00-07:00");
+    assert.equal(ld.maximumAttendeeCapacity, 190);
+    assert.equal(ld.isAccessibleForFree, true);
+    assert.equal(ld.inLanguage, "es", "la película es en español");
+    /* El aviso de imagen pendiente solo se muestra en vistas previas */
+    assert.match(h, /data-solo-vista-previa hidden/);
+  }
+});
+
+test("directorio en inglés: interfaz y categorías traducidas; textos comerciales originales marcados lang=es", () => {
+  const h = read("en/business-directory.html");
+  assert.match(h, /<p class="biz-card__category">Automotive<\/p>/);
+  assert.match(h, /<p class="biz-card__title" lang="es">Asesor de ventas automotrices<\/p>/);
+  assert.match(h, /href="\/perfil-tomas-velazquez" hreflang="es">View profile \(in Spanish\) →<\/a>/);
+  assert.doesNotMatch(h, /Ver perfil →/);
+  /* El directorio español no cambia */
+  const es = read("quien-puede-ayudarte.html");
+  assert.match(es, /href="perfil-tomas-velazquez">Ver perfil →<\/a>/);
+  assert.doesNotMatch(es, /biz-card__category|lang="es">/);
 });
