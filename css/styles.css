@@ -381,6 +381,49 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .edition-pill { display: inline-flex; }
 }
 
+/* --- Selector de idioma ES | EN (nav.js): visible en todos los tamaños --- */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--verde);
+  border-radius: 999px;
+  background: var(--blanco);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.lang-switch__opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: var(--negro);
+  text-decoration: none;
+}
+a.lang-switch__opt:hover { background: var(--verde-suave); }
+a.lang-switch__opt:focus-visible { outline: 2px solid var(--verde-oscuro); outline-offset: 2px; }
+.lang-switch__opt.is-active { background: var(--negro); color: var(--blanco); }
+.lang-switch__sep { display: none; }
+@media (max-width: 380px) {
+  .lang-switch__opt { min-width: 30px; padding: 0 6px; }
+}
+
+/* Franja de sugerencia de idioma (sin redirección automática) */
+.lang-suggest { background: var(--negro); color: var(--blanco); border-bottom: 3px solid var(--verde); font-family: var(--font-ui); }
+.lang-suggest__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 10px; }
+.lang-suggest__msg { margin: 0; font-size: 0.92rem; }
+.lang-suggest__go { color: var(--negro); background: var(--verde); font-weight: 800; font-size: 0.85rem; padding: 6px 14px; border-radius: 999px; text-decoration: none; }
+.lang-suggest__go:hover { background: #82b204; }
+.lang-suggest__close { margin-left: auto; background: transparent; border: 1px solid rgba(255,255,255,0.4); color: var(--blanco); width: 32px; height: 32px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; }
+.lang-suggest__close:focus-visible, .lang-suggest__go:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+
 .nav-toggle {
   width: 38px;
   height: 38px;
@@ -1939,3 +1982,51 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
   .fundador__desc { margin-top: 10px; }
   .fundador__accion { margin-top: 14px; }
 }
+
+/* ---------- Cine Latino — Navidad Sin Fronteras (ES/EN) ---------- */
+.cine-subtitulo { display: block; font-size: 0.55em; font-weight: 600; color: var(--gris-texto); }
+.cine-idioma { padding: 10px 14px; background: var(--verde-suave); border-left: 4px solid var(--verde); }
+.cine-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 20px; }
+.cine-datos > div { padding: 12px 14px; border: 1px solid var(--gris-200); border-top: 3px solid var(--verde); border-radius: var(--radius-s); background: var(--blanco); }
+.cine-datos dt { font-family: var(--font-ui); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gris-texto); }
+.cine-datos dd { margin: 4px 0 0; font-weight: 700; }
+.cine-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin: 6px 0 26px; }
+.cine-cta__btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 999px; background: var(--verde); color: var(--negro) !important; font-family: var(--font-ui); font-weight: 800; text-decoration: none !important; }
+.cine-cta__btn:hover { background: #82b204; }
+.cine-cta__link { font-weight: 700; }
+.cine-aviso { padding: 10px 14px; border: 1px dashed var(--verde-oscuro); border-radius: var(--radius-s); }
+
+/* Portada inglesa: secciones disponibles solo en español */
+.en-explore { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.en-explore a { display: grid; gap: 4px; height: 100%; padding: 14px 16px; border: 1px solid var(--gris-200); border-left: 4px solid var(--verde); border-radius: var(--radius-s); color: var(--negro); text-decoration: none; background: var(--blanco); }
+.en-explore a:hover { border-color: var(--verde); }
+.en-explore span { font-size: 0.92rem; color: var(--gris-texto); }
+
+/* Directorio en inglés: categoría traducida y nota de idioma */
+.biz-card__category { margin: 0 0 2px; font-family: var(--font-ui); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--verde-oscuro); }
+.biz-dir-note-lang { font-size: 0.92rem; color: var(--gris-texto); max-width: 70ch; }
+
+/* Aviso antes de ir a una página sin traducción (nav.js) */
+.lang-aviso { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(0,0,0,0.55); }
+@media (min-width: 640px) { .lang-aviso { align-items: center; } }
+.lang-aviso__caja { width: 100%; max-width: 440px; padding: 20px; background: var(--blanco); border-top: 5px solid var(--verde); border-radius: 12px; font-family: var(--font-ui); box-shadow: 0 18px 40px rgba(0,0,0,0.3); }
+.lang-aviso__titulo { margin: 0 0 6px; font-weight: 800; font-size: 1.05rem; }
+.lang-aviso__texto { margin: 0 0 16px; font-size: 0.95rem; }
+.lang-aviso__acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.lang-aviso__ir { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--negro); color: var(--blanco); font-weight: 800; text-decoration: none; }
+.lang-aviso__quedar { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--negro); background: var(--blanco); color: var(--negro); font-weight: 700; cursor: pointer; }
+
+/* Archivo de noticias en pantallas muy estrechas (iPhone SE, 320 px): el
+   título puede encogerse y partirse, para que la fecha no empuje la fila
+   fuera de la pantalla (fallo previo, también en producción). */
+@media (max-width: 430px) {
+  .latest-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .latest-row--img { grid-template-columns: 40px auto minmax(0, 1fr) auto; }
+  .latest-row__title { min-width: 0; overflow-wrap: break-word; }
+}
+
+/* Cartel oficial de Cine Latino (sin recortes) */
+.cine-cartel { margin: 18px auto 24px; max-width: 560px; }
+.cine-cartel img { display: block; width: 100%; height: auto; border: 3px solid var(--verde); border-radius: 14px; background: var(--negro); }
+.cine-cartel--hero { display: flex; align-items: center; justify-content: center; margin: 0; max-width: none; aspect-ratio: 16 / 9; background: var(--negro); border-radius: var(--radius-s); overflow: hidden; }
+.cine-cartel--hero img { width: auto; height: 100%; max-width: 100%; object-fit: contain; border: 0; border-radius: 0; }

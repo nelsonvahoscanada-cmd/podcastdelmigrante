@@ -272,7 +272,7 @@ const ARTICLES = [
     relatedSlugs: [],
     showNewsletter: true,
     sponsored: false,
-    translationSlug: null,
+    translationSlug: "brooks-mosaic-theatre-cinema-brings-cultures-together",
     lang: "es",
     seo: {
       fullTitle: "Brooks Mosaic Theatre: un cine que une culturas | El Podcast del Migrante",
@@ -1333,6 +1333,99 @@ const ARTICLES = [
       fullTitle: "Salud rural en Alberta: ¿es más difícil recibir atención médica?",
       description: "Escasez de médicos de familia, distancias y cierres temporales de emergencias: diferencias entre la salud rural y urbana en Alberta y recursos útiles.",
       canonicalPath: "/salud/salud-rural-urbana-alberta-atencion-medica/",
+    },
+  },
+  {
+    /* English version of ART-2026-045 (translation of the Spanish original,
+       29-11-2026). Translation status: ready for editorial review. Names,
+       links, the video and the facts are those of the original; nothing was
+       added. Shares the cover image and video of the Spanish version. */
+    id: "ART-2026-046",
+    slug: "brooks-mosaic-theatre-cinema-brings-cultures-together",
+    category: "Community",
+    contentType: "Noticia",
+    title: "Brooks Mosaic Theatre: a cinema that brings cultures together and breathes new life into a community",
+    dek: "A historic Alberta movie theatre is reborn thanks to its volunteers, becoming a place where immigrants can enjoy films in their own language and feel part of the Canadian community.",
+    excerpt: "Brooks' Mosaic Theatre, rescued by the town and run by volunteers, screens films in Spanish and other languages through \u201cWorld Wednesday\u201d. Special season-finale report.",
+    author: { mode: "colaborador", name: "Nelson Vahos" },
+    edition: "November 2026",
+    publishedAt: "2026-11-29T13:00:00-07:00",
+    updatedAt: null,
+    readingTimeOverride: null,
+    location: { country: "Canada", province: "Alberta", city: "Brooks" },
+    demo: false,
+    prerender: true,
+    heroImage: {
+      background: "url('assets/brooks-mosaic-theatre-cine-une-culturas.jpg')",
+      aspectRatio: "1672/941",
+      alt: "Cover of El Podcast del Migrante's special report: Diana Amaya, Lisa, a representative of the Mosaic Theatre, and Nelson Vahos holding microphones at the theatre's box office in Brooks, with the Spanish headline \u201cUn cine que une culturas\u201d (A cinema that brings cultures together) and the badge \u201cCierre de temporada \u2014 Noviembre 2026\u201d.",
+      credit: "Editorial cover by El Podcast del Migrante: a graphic composition, not a documentary photograph. The original images of the interview are in the video.",
+      socialFocus: "50% 100%",
+    },
+    bodyHtml: `
+      <p class="article-badges"><span class="article-badge article-badge--especial">Special report</span> <span class="article-badge article-badge--temporada">Season finale \u2014 November 2026</span></p>
+      <p class="article-translation-note"><em>Translated from the original Spanish report. <a href="articulo-brooks-mosaic-theatre-cine-une-culturas" hreflang="es" lang="es">Leer el original en español</a>.</em></p>
+      <p><strong>By Nelson Vahos | El Podcast del Migrante</strong><br>Brooks, Alberta, Canada.<br>Translation and support: Diana Amaya.</p>
+      <p>In a city where many nationalities, languages, traditions and cultures come together, the movie theatre is becoming much more than a place for entertainment. It is a space for integration, connection and community building.</p>
+      <p>El Podcast del Migrante visited the Mosaic Theatre in Brooks, where we spoke with Lisa, a representative of this community initiative, with Diana Amaya providing translation.</p>
+      <h2>A new chapter for a historic space</h2>
+      <p>After closing its doors, the old Brooks movie theatre was given a second chance by the municipal administration, which bought the building to restore this important cultural space.</p>
+      <p>Its operation was entrusted to a non-profit organization led by members of the community itself.</p>
+      <p>This marked the beginning of a new chapter for the Mosaic Theatre, a project that seeks to preserve the city\u2019s history and respond to the needs of an increasingly diverse population.</p>
+      <h2>Films in Spanish and other languages</h2>
+      <p>One of the most interesting initiatives is <strong>World Wednesday</strong> (Miércoles del Mundo), a program that aims to bring cinema closer to the different cultural communities of Brooks.</p>
+      <p>During our visit, we learned about the initiative to screen films in Spanish, giving the Latino community the opportunity to enjoy movies in their own language.</p>
+      <p>The program has also included Filipino and Indigenous productions, as well as films from other countries.</p>
+      <p>The organization welcomes suggestions to include films from different cultures, including Korean and Bollywood productions and films from other communities represented in Brooks.</p>
+      <p>Some of these special screenings offer free admission.</p>
+      <h2>A theatre run by volunteers</h2>
+      <p>One of the most admirable aspects of this initiative is that it is run by volunteers.</p>
+      <p>From those who project the films to those who make the popcorn, serve the public and keep the facilities clean, everyone gives their time to keep this space alive.</p>
+      <p>It shows what a community can achieve when it works together towards a common purpose.</p>
+      <h2>Much more than a movie theatre</h2>
+      <p>The name Mosaic Theatre reflects the diversity of Brooks: small pieces that, when brought together, form a great work.</p>
+      <p>In addition to film screenings, the theatre aims to offer space for:</p>
+      <ul>
+        <li>Theatre productions.</li>
+        <li>Comedy shows.</li>
+        <li>Talks and presentations.</li>
+        <li>School activities.</li>
+        <li>Fundraising events.</li>
+        <li>Private events.</li>
+        <li>Cultural and community gatherings.</li>
+      </ul>
+      <p>People and organizations interested in using the facilities can contact the theatre team directly.</p>
+      <h2>Integration is also built through culture</h2>
+      <p>For those of us who have come to Canada from different parts of the world, finding spaces where our customs, our language and our identity are recognized has a special meaning.</p>
+      <p>The Mosaic Theatre shows that integration does not mean abandoning our roots, but finding opportunities to share them with others.</p>
+      <p>At El Podcast del Migrante, we want to recognize the work of those who made the restoration of this space possible, and of all the volunteers who help build a more inclusive community.</p>
+      <p>With this special report, we close our November season, reaffirming our commitment to telling the stories that inspire, connect and create opportunities for migrants.</p>
+      <h2>Discover the Mosaic Theatre</h2>
+      <p>Brooks, Alberta, Canada.</p>
+      <p><strong>Website:</strong> <a href="https://mosaictheatre.ca/" target="_blank" rel="noopener">mosaictheatre.ca</a></p>
+      <p>Check their schedule and find out about upcoming cultural activities.</p>
+      <p><em>A journalistic production by Nelson Vahos for El Podcast del Migrante, with the support of Diana Amaya.</em></p>
+      <p><strong>El Podcast del Migrante</strong><br>Connecting Latinos, building the future.<br>A production of eRadio Global Corp.</p>
+    `,
+    video: {
+      youtubeId: "HiPFGj2VUeo",
+      title: "¡El cine de Brooks tiene una nueva historia! Así funciona Mosaic Theatre y cómo puedes alquilarlo",
+      heading: "\ud83c\udfa5 Watch our full interview (in Spanish)",
+    },
+    sources: [
+      { label: "Mosaic Theatre (Brooks, Alberta) \u2014 official website", href: "https://mosaictheatre.ca/" },
+    ],
+    correctionNote: null,
+    disclaimerCategory: null,
+    relatedSlugs: [],
+    showNewsletter: false,
+    sponsored: false,
+    translationSlug: "brooks-mosaic-theatre-cine-une-culturas",
+    lang: "en",
+    seo: {
+      fullTitle: "Brooks Mosaic Theatre: a cinema that brings cultures together | El Podcast del Migrante",
+      description: "Special report: Brooks' Mosaic Theatre in Alberta is reborn thanks to volunteers and screens films in Spanish and other languages through World Wednesday.",
+      canonicalPath: "/en/community/brooks-mosaic-theatre-cinema-brings-cultures-together/",
     },
   },
   {

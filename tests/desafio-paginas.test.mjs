@@ -163,7 +163,8 @@ test("pie de página: «Desafío 100 Empresas» lleva a /desafio-100-empresas/ e
     const pie = html.slice(html.indexOf('<footer class="site-footer"'));
     if (!html.includes('<footer class="site-footer"')) continue;
     conPie++;
-    const enlaces = [...pie.matchAll(/<a href="([^"]*)">Desafío 100 Empresas<\/a>/g)].map((m) => m[1]);
+    /* Páginas en inglés (/en/): mismo enlace, con el nombre de la sección en inglés */
+    const enlaces = [...pie.matchAll(/<a href="([^"]*)">Desafío 100 Empresas<\/a>|<a href="([^"]*)" hreflang="es">100 Business Challenge \(ES\)<\/a>/g)].map((m) => m[1] || m[2]);
     assert.equal(enlaces.length, 1, `${f}: un enlace al Desafío en el pie`);
     /* Las páginas de subcarpetas usan rutas absolutas; las de la raíz, relativas */
     assert.ok(enlaces[0] === "/desafio-100-empresas/" || (enlaces[0] === "desafio-100-empresas/" && !f.includes("/")), `${f}: ${enlaces[0]}`);

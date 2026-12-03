@@ -79,19 +79,20 @@
   };
   const PLACEHOLDER = "/assets/yt/sin-miniatura.svg";
   const NOTE = "Al reproducir, te conectas con YouTube, que puede usar cookies de seguimiento.";
+  const NOTE_EN = "When you play it, you connect to YouTube, which may use tracking cookies.";
 
   function thumb(id) {
     return LOCAL_THUMBS[id] ? LOCAL_THUMBS[id][0] : PLACEHOLDER;
   }
 
-  function noteHtml() {
-    return `<span class="video-privacy-note">${NOTE}</span>`;
+  function noteHtml(lang) {
+    return `<span class="video-privacy-note"${lang === "en" ? ' lang="en"' : ""}>${lang === "en" ? NOTE_EN : NOTE}</span>`;
   }
 
   function html(opts) {
     const id = opts.id;
     const title = opts.title || "Video";
-    const playLabel = opts.playLabel || "Reproducir video";
+    const playLabel = opts.playLabel || (opts.lang === "en" ? "Play video" : "Reproducir video");
     const size = LOCAL_THUMBS[id] ? LOCAL_THUMBS[id].slice(1) : [1280, 720];
     return `
       <div class="article-video__frame article-video__frame--cover" data-video-id="${esc(id)}" data-video-title="${esc(title)}">
@@ -101,7 +102,7 @@
             <svg viewBox="0 0 24 24" width="30" height="30"><polygon points="8,5 19,12 8,19" fill="currentColor"/></svg>
           </span>
           <span class="article-video__play-label">${esc(playLabel)}<span class="sr-only">: ${esc(title)}</span></span>
-          ${noteHtml()}
+          ${noteHtml(opts.lang)}
         </button>
       </div>`;
   }
