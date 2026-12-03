@@ -49,6 +49,22 @@ const NAV_PRIMARY = [
   { label: "Desafío 100 Empresas", href: "desafio-100-empresas/", destacado: true },
 ];
 
+/* Menú en inglés (páginas con <html lang="en">, ver nav.js). Solo enlaza a
+   /en/ cuando existe la versión inglesa; el resto lleva a la sección en
+   español y lo indica con «(ES)». Ver docs/i18n-arquitectura.md. */
+const NAV_PRIMARY_EN = [
+  { label: "Home", href: "/en/" },
+  { label: "News", href: "/en/news" },
+  { label: "Canada in Data (ES)", href: "/canada-en-datos/" },
+  { label: "Immigration guides (ES)", href: "/guia?categoria=migracion" },
+  { label: "Business Directory (ES)", href: "/quien-puede-ayudarte" },
+  { label: "100 Business Challenge (ES)", href: "/desafio-100-empresas/", destacado: true },
+];
+const NAV_MORE_EN = [
+  { label: "Read in Spanish", href: "/" },
+  { label: "Advertising (ES)", href: "/publicidad" },
+  { label: "Contact", href: "mailto:podcastdelmigrante@gmail.com" },
+];
 const NAV_MORE = [
   { label: "Educación", href: "/#", pending: true },
   { label: "Emprendimiento", href: "/#", pending: true },

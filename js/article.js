@@ -119,10 +119,18 @@
     return Math.max(1, Math.ceil(words / 200));
   }
 
-  function formatDate(iso) {
+  /* Textos de la interfaz según el idioma del artículo (`lang`). El
+     contenido (título, cuerpo, fuentes) siempre es el del propio artículo. */
+  const UI = {
+    es: { locale: "es-CA", edicion: "Edición ", actualizado: "Actualizado el ", lectura: " min de lectura", videoHeading: "Esta historia también puedes verla en video", videoNote: "Al reproducirlo, el video se carga desde YouTube.", tiktokNote: "Al reproducirlo, el video se carga desde TikTok.", tiktokLink: "Ver video en TikTok", fuentes: "Fuentes consultadas", importante: "Información importante", correccion: "Corrección:", compartir: "Compartir", porWhatsApp: "Compartir por WhatsApp", enFacebook: "Compartir en Facebook", enX: "Compartir en X", copiar: "Copiar enlace", relacionadas: "Noticias relacionadas" },
+    en: { locale: "en-CA", edicion: "", actualizado: "Updated ", lectura: " min read", videoHeading: "You can also watch this story", videoNote: "When you play it, the video loads from YouTube.", tiktokNote: "When you play it, the video loads from TikTok.", tiktokLink: "Watch on TikTok", fuentes: "Sources", importante: "Important information", correccion: "Correction:", compartir: "Share", porWhatsApp: "Share on WhatsApp", enFacebook: "Share on Facebook", enX: "Share on X", copiar: "Copy link", relacionadas: "Related stories" },
+  };
+  const ui = (article) => UI[article && article.lang === "en" ? "en" : "es"];
+
+  function formatDate(iso, article) {
     if (!iso) return "";
     const d = new Date(iso);
-    return new Intl.DateTimeFormat("es-CA", { day: "numeric", month: "long", year: "numeric" }).format(d);
+    return new Intl.DateTimeFormat(ui(article).locale, { day: "numeric", month: "long", year: "numeric" }).format(d);
   }
 
   function renderLocation(loc) {
@@ -243,11 +251,12 @@
 
   function metaLineHtml(article) {
     const parts = [];
-    if (article.edition) parts.push("Edición " + article.edition);
-    parts.push(formatDate(article.publishedAt) + viewsSlotHtml(article));
-    if (article.updatedAt) parts.push("Actualizado el " + formatDate(article.updatedAt));
+    const t = ui(article);
+    if (article.edition) parts.push(t.edicion + article.edition);
+    parts.push(formatDate(article.publishedAt, article) + viewsSlotHtml(article));
+    if (article.updatedAt) parts.push(t.actualizado + formatDate(article.updatedAt, article));
     const minutes = article.readingTimeOverride || estimateReadingTime(article.bodyHtml);
-    parts.push(minutes + " min de lectura");
+    parts.push(minutes + t.lectura);
     return parts.join(" · ");
   }
 
@@ -289,7 +298,7 @@
     const portada = v.cover ? ` style="background-image:url('${v.cover}')"` : "";
     return `
       <section class="article-video article-video--tiktok" aria-labelledby="videoTiktokTitulo">
-        <h2 class="article-video__heading" id="videoTiktokTitulo">${v.heading || "Esta historia también puedes verla en video"}</h2>
+        <h2 class="article-video__heading" id="videoTiktokTitulo">${v.heading || ui(article).videoHeading}</h2>
         <div class="article-tiktok" data-tiktok-id="${v.tiktokId}" data-tiktok-title="${v.title.replace(/"/g, "&quot;")}">
           <button type="button" class="article-tiktok__play"${portada}>
             <span class="article-video__play-icon" aria-hidden="true">
@@ -299,7 +308,7 @@
             <span class="sr-only">: ${v.title}</span>
           </button>
         </div>
-        <p class="article-video__note">Al reproducirlo, el video se carga desde TikTok. <a class="article-tiktok__link" href="${url}" target="_blank" rel="noopener">Ver video en TikTok</a></p>
+        <p class="article-video__note">${ui(article).tiktokNote} <a class="article-tiktok__link" href="${url}" target="_blank" rel="noopener">${ui(article).tiktokLink}</a></p>
       </section>
     `;
   }
@@ -342,9 +351,9 @@
          «Reproducir» (antes se cargaba al llegar a la sección). */
       return `
         <section class="article-video">
-          <h2 class="article-video__heading">${article.video.heading || "Esta historia también puedes verla en video"}</h2>
-          ${VideoCover.html({ id: article.video.youtubeId, title: article.video.title })}
-          <p class="article-video__note">Al reproducirlo, el video se carga desde YouTube.</p>
+          <h2 class="article-video__heading">${article.video.heading || ui(article).videoHeading}</h2>
+          ${VideoCover.html({ id: article.video.youtubeId, title: article.video.title, lang: article.lang })}
+          <p class="article-video__note">${ui(article).videoNote}</p>
         </section>
       `;
     }
@@ -385,7 +394,7 @@
       .join("");
     return `
       <section class="article-sources">
-        <h2 class="article-sources__heading">Fuentes consultadas</h2>
+        <h2 class="article-sources__heading">${ui(article).fuentes}</h2>
         <ul class="article-sources__list">${items}</ul>
       </section>
     `;
@@ -393,7 +402,7 @@
 
   function correctionHtml(article) {
     if (!article.correctionNote) return "";
-    return `<div class="article-correction"><strong>Corrección:</strong> ${article.correctionNote}</div>`;
+    return `<div class="article-correction"><strong>${ui(article).correccion}</strong> ${article.correctionNote}</div>`;
   }
 
   function disclaimerHtml(article) {
@@ -402,7 +411,7 @@
     if (!text) return "";
     return `
       <div class="article-disclaimer">
-        <h2 class="article-disclaimer__heading">Información importante</h2>
+        <h2 class="article-disclaimer__heading">${ui(article).importante}</h2>
         <p class="article-disclaimer__text">${text}</p>
       </div>
     `;
@@ -414,23 +423,23 @@
     const encodedTitle = encodeURIComponent(article.title);
     return `
       <div class="article-share">
-        <span class="article-share__label">Compartir</span>
+        <span class="article-share__label">${ui(article).compartir}</span>
         <div class="article-share__buttons">
-          <a class="article-share__btn" href="https://api.whatsapp.com/send?text=${encodedTitle}%20${encodedUrl}" target="_blank" rel="noopener" aria-label="Compartir por WhatsApp">
+          <a class="article-share__btn" href="https://api.whatsapp.com/send?text=${encodedTitle}%20${encodedUrl}" target="_blank" rel="noopener" aria-label="${ui(article).porWhatsApp}">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.1.2-.3.3-.4.1-.2 0-.4 0-.5C10 9 9.5 7.8 9.3 7.3c-.2-.5-.4-.4-.5-.4h-.5c-.2 0-.5.1-.7.3-.3.3-1 1-1 2.4s1 2.8 1.1 3c.1.2 2 3 4.8 4.3.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.3.2-1.4-.1-.1-.3-.2-.5-.3z"/><path d="M12 2C6.5 2 2 6.5 2 12c0 1.9.5 3.7 1.5 5.3L2 22l4.8-1.5C8.4 21.5 10.2 22 12 22c5.5 0 10-4.5 10-10S17.5 2 12 2zm0 18c-1.6 0-3.2-.4-4.5-1.2l-.3-.2-3.1.9.9-3-.2-.3C4 14.9 3.6 13.5 3.6 12 3.6 7.4 7.4 3.6 12 3.6S20.4 7.4 20.4 12 16.6 20 12 20z"/></svg>
             WhatsApp
           </a>
-          <a class="article-share__btn" href="https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}" target="_blank" rel="noopener" aria-label="Compartir en Facebook">
+          <a class="article-share__btn" href="https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}" target="_blank" rel="noopener" aria-label="${ui(article).enFacebook}">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M13.5 21v-7.5H16l.5-3.5h-3V7.8c0-1 .3-1.7 1.7-1.7H16.6V3.1C16.3 3 15.3 3 14.2 3c-2.4 0-4 1.5-4 4.2v2.8H7.7v3.5h2.5V21h3.3z"/></svg>
             Facebook
           </a>
-          <a class="article-share__btn" href="https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}" target="_blank" rel="noopener" aria-label="Compartir en X">
+          <a class="article-share__btn" href="https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}" target="_blank" rel="noopener" aria-label="${ui(article).enX}">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M18.9 2H22l-7.6 8.7L23 22h-6.9l-5.4-6.6L4.4 22H1.3l8.1-9.3L1 2h7.1l4.9 6.1L18.9 2zm-1.2 18h1.9L7.4 4H5.4l12.3 16z"/></svg>
             X
           </a>
           <button type="button" class="article-share__btn article-share__btn--copy" id="copyLinkBtn" data-url="${url}">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            <span id="copyLinkLabel">Copiar enlace</span>
+            <span id="copyLinkLabel">${ui(article).copiar}</span>
           </button>
         </div>
       </div>
@@ -470,7 +479,7 @@
       .join("");
     return `
       <section class="article-related">
-        <h2 class="section-title">Noticias relacionadas</h2>
+        <h2 class="section-title">${ui(article).relacionadas}</h2>
         <div class="related-grid">${cards}</div>
       </section>
     `;
@@ -685,9 +694,10 @@
       copyBtn.addEventListener("click", () => {
         const url = copyBtn.getAttribute("data-url");
         const label = document.getElementById("copyLinkLabel");
+        const en = document.documentElement.lang === "en";
         const done = () => {
-          label.textContent = "¡Enlace copiado!";
-          setTimeout(() => (label.textContent = "Copiar enlace"), 2000);
+          label.textContent = en ? "Link copied!" : "¡Enlace copiado!";
+          setTimeout(() => (label.textContent = en ? "Copy link" : "Copiar enlace"), 2000);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(url).then(done).catch(() => fallbackCopy(url, done));

@@ -381,6 +381,49 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .edition-pill { display: inline-flex; }
 }
 
+/* --- Selector de idioma ES | EN (nav.js): visible en todos los tamaños --- */
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--verde);
+  border-radius: 999px;
+  background: var(--blanco);
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.lang-switch__opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: var(--negro);
+  text-decoration: none;
+}
+a.lang-switch__opt:hover { background: var(--verde-suave); }
+a.lang-switch__opt:focus-visible { outline: 2px solid var(--verde-oscuro); outline-offset: 2px; }
+.lang-switch__opt.is-active { background: var(--negro); color: var(--blanco); }
+.lang-switch__sep { display: none; }
+@media (max-width: 380px) {
+  .lang-switch__opt { min-width: 30px; padding: 0 6px; }
+}
+
+/* Franja de sugerencia de idioma (sin redirección automática) */
+.lang-suggest { background: var(--negro); color: var(--blanco); border-bottom: 3px solid var(--verde); font-family: var(--font-ui); }
+.lang-suggest__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 10px; }
+.lang-suggest__msg { margin: 0; font-size: 0.92rem; }
+.lang-suggest__go { color: var(--negro); background: var(--verde); font-weight: 800; font-size: 0.85rem; padding: 6px 14px; border-radius: 999px; text-decoration: none; }
+.lang-suggest__go:hover { background: #82b204; }
+.lang-suggest__close { margin-left: auto; background: transparent; border: 1px solid rgba(255,255,255,0.4); color: var(--blanco); width: 32px; height: 32px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; }
+.lang-suggest__close:focus-visible, .lang-suggest__go:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+
 .nav-toggle {
   width: 38px;
   height: 38px;

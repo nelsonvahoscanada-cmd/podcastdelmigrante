@@ -37,27 +37,125 @@
     '<svg class="nav-trofeo" width="18" height="18" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a4 4 0 0 1-4 4M7 5H4v2a4 4 0 0 0 4 4"/></svg>';
   const etiqueta = (item) => (item.destacado ? TROFEO : "") + item.label;
 
+  /* ---------- Idioma (ES | EN) ----------------------------------------
+     Español es el idioma principal. Una página tiene versión en el otro
+     idioma solo si su <head> declara <link rel="alternate" hreflang="…">
+     (lo escriben los generadores y las páginas /en/). El selector lleva a
+     esa página equivalente; si no existe, a la portada del otro idioma.
+     Nunca hay redirección automática (no perjudica el SEO): con el
+     navegador en inglés, o con la preferencia guardada, solo se SUGIERE la
+     versión equivalente en una franja que se puede cerrar.
+     La preferencia se guarda en localStorage («pdm_lang»), sin cookies. */
+  const LANG_KEY = "pdm_lang";
+  const pageLang = () => ((document.documentElement.lang || "es").toLowerCase().startsWith("en") ? "en" : "es");
+  function readPref() {
+    try { const v = localStorage.getItem(LANG_KEY); return v === "es" || v === "en" ? v : null; } catch { return null; }
+  }
+  function savePref(lang) {
+    try { localStorage.setItem(LANG_KEY, lang); } catch {}
+  }
+  /* Ruta de la versión en `lang` declarada en el <head>, en el MISMO dominio
+     (vista previa, www o local): las URL absolutas oficiales se convierten
+     en rutas. */
+  function alternatePath(lang) {
+    const link = document.querySelector(`link[rel="alternate"][hreflang="${lang}"]`);
+    if (!link) return null;
+    try {
+      const u = new URL(link.getAttribute("href"), location.href);
+      return u.pathname + u.search + u.hash;
+    } catch { return null; }
+  }
+  function browserPrefersEnglish() {
+    const first = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+    return /^en\b/i.test(first);
+  }
+  function buildLangSwitch() {
+    const actions = document.querySelector(".site-header .header-actions");
+    if (!actions || actions.querySelector(".lang-switch")) return;
+    const cur = pageLang();
+    const target = { es: cur === "es" ? null : alternatePath("es") || "/", en: cur === "en" ? null : alternatePath("en") || "/en/" };
+    const titles = {
+      es: cur === "es" ? "" : alternatePath("es") ? "Leer esta página en español" : "Ir a la portada en español",
+      en: cur === "en" ? "" : alternatePath("en") ? "Read this page in English" : "This page is only in Spanish: go to the English section",
+    };
+    const box = el("div", "lang-switch");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", cur === "en" ? "Language / Idioma" : "Idioma / Language");
+    ["es", "en"].forEach((lang, i) => {
+      if (i) box.appendChild(el("span", "lang-switch__sep", "|")).setAttribute("aria-hidden", "true");
+      let node;
+      if (lang === cur) {
+        node = el("span", "lang-switch__opt is-active", lang.toUpperCase());
+        node.setAttribute("aria-current", "true");
+      } else {
+        node = el("a", "lang-switch__opt", lang.toUpperCase());
+        node.href = target[lang];
+        node.hreflang = lang;
+        node.title = titles[lang];
+        node.addEventListener("click", () => savePref(lang));
+      }
+      node.lang = lang;
+      node.setAttribute("aria-label", lang === "es" ? "Español" : "English");
+      box.appendChild(node);
+    });
+    actions.insertBefore(box, actions.firstChild);
+  }
+  /* Franja de sugerencia (sin redirigir): solo si existe la página
+     equivalente en el otro idioma y la preferencia guardada, o el idioma
+     del navegador (sin preferencia), apuntan a él. */
+  function suggestLanguage() {
+    const cur = pageLang();
+    const other = cur === "es" ? "en" : "es";
+    const path = alternatePath(other);
+    if (!path || document.querySelector(".lang-suggest")) return;
+    const pref = readPref();
+    const wants = pref ? pref === other : other === "en" ? browserPrefersEnglish() : false;
+    if (!wants) return;
+    const txt = other === "en"
+      ? { msg: "This page is also available in English.", go: "Read in English", close: "Continue in Spanish" }
+      : { msg: "Esta página también está disponible en español.", go: "Leer en español", close: "Continue in English" };
+    const bar = el("div", "lang-suggest");
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", other === "en" ? "Language suggestion" : "Sugerencia de idioma");
+    bar.lang = other;
+    bar.innerHTML = `<div class="wrap lang-suggest__inner"><p class="lang-suggest__msg"></p><a class="lang-suggest__go"></a><button type="button" class="lang-suggest__close">×</button></div>`;
+    bar.querySelector(".lang-suggest__msg").textContent = txt.msg;
+    const go = bar.querySelector(".lang-suggest__go");
+    go.textContent = txt.go;
+    go.href = path;
+    go.hreflang = other;
+    go.addEventListener("click", () => savePref(other));
+    const close = bar.querySelector(".lang-suggest__close");
+    close.setAttribute("aria-label", txt.close);
+    close.addEventListener("click", () => { savePref(cur); bar.remove(); updateHeaderOffset(); });
+    const header = document.getElementById("siteHeader");
+    if (header && header.parentNode) header.parentNode.insertBefore(bar, header.nextSibling);
+  }
+
   function buildNav() {
     const visible = (item) => !item.pending; /* secciones sin página propia: ocultas */
+    const EN = pageLang() === "en" && typeof NAV_PRIMARY_EN !== "undefined";
+    const NAV_PRIMARY_L = EN ? NAV_PRIMARY_EN : NAV_PRIMARY;
+    const NAV_MORE_L = EN ? NAV_MORE_EN : NAV_MORE;
     /* La página 404 puede mostrarse en cualquier ruta (p. ej. /a/b/c): allí
        los enlaces del menú se resuelven desde la raíz del sitio. */
     const link = (href) => (window.PDM_SITE_ROOT_LINKS ? new URL(href, location.origin + "/").href : href);
     const primary = document.getElementById("navPrimary");
-    NAV_PRIMARY.filter(visible).forEach((item) => {
+    NAV_PRIMARY_L.filter(visible).forEach((item) => {
       const a = el("a", item.destacado ? "nav-link nav-link--destacado" : "nav-link", etiqueta(item));
       a.href = link(item.href);
       primary.appendChild(a);
     });
 
     const more = document.getElementById("navMoreMenu");
-    NAV_MORE.filter(visible).forEach((item) => {
+    NAV_MORE_L.filter(visible).forEach((item) => {
       const a = el("a", "nav-more-link", item.label);
       a.href = link(item.href);
       more.appendChild(a);
     });
 
     const mobileList = document.getElementById("mobileNavList");
-    [...NAV_PRIMARY, ...NAV_MORE].filter(visible).forEach((item) => {
+    [...NAV_PRIMARY_L, ...NAV_MORE_L].filter(visible).forEach((item) => {
       const a = el("a", item.destacado ? "mobile-nav-link mobile-nav-link--destacado" : "mobile-nav-link", etiqueta(item));
       a.href = link(item.href);
       a.addEventListener("click", closeMobileMenu);
@@ -154,6 +252,8 @@
      Cada página llama a esto y luego arma su propio contenido. */
   function initSiteChrome() {
     buildNav();
+    buildLangSwitch();
+    suggestLanguage();
     fillYear();
     bindHeaderScroll();
     bindHeaderEvents();

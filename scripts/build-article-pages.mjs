@@ -194,6 +194,24 @@ function setById(html, id, attr, value) {
   return html.replace(re, (_, x, y) => x + escAttr(value) + y);
 }
 
+/* Versiones lingüísticas (ES/EN): si el artículo tiene `translationSlug` y
+   esa traducción está publicada y la apunta de vuelta, ambas páginas llevan
+   <link rel="alternate" hreflang> recíprocos (es, en y x-default = la versión
+   en español, el idioma original). La canónica de cada una no cambia: es su
+   propia URL. Ver docs/i18n-arquitectura.md. */
+let PUBLICADOS = new Map();
+function alternatesFor(a) {
+  const t = a.translationSlug && PUBLICADOS.get(a.translationSlug);
+  if (!t || t.translationSlug !== a.slug || (t.lang || "es") === (a.lang || "es")) return [];
+  const es = (a.lang || "es") === "es" ? a : t;
+  const en = es === a ? t : a;
+  return [
+    `<link rel="alternate" hreflang="es" href="${escAttr(articleUrl(es.slug))}">`,
+    `<link rel="alternate" hreflang="en" href="${escAttr(articleUrl(en.slug))}">`,
+    `<link rel="alternate" hreflang="x-default" href="${escAttr(articleUrl(es.slug))}">`,
+  ];
+}
+
 function buildPage(template, a, problems) {
   const s = seoFor(a, problems);
   let html = template;
@@ -222,6 +240,8 @@ function buildPage(template, a, problems) {
     a.category && `<meta property="article:section" content="${escAttr(a.category)}">`,
   ].filter(Boolean);
   html = html.replace(/(<meta id="ogImage"[^>]*>)/, `$1\n${extra.join("\n")}`);
+  const alt = alternatesFor(a);
+  if (alt.length) html = html.replace(/(<link id="canonicalLink"[^>]*>)/, `$1\n${alt.join("\n")}`);
   html = prerender(html, a);
   return html.replace("<head>", "<head>\n" + GENERATED_MARK);
 }
@@ -236,6 +256,7 @@ const template = readFileSync(join(ROOT, "articulo.html"), "utf8");
 const problems = [];
 const expected = new Map();
 const conContador = [];
+PUBLICADOS = new Map(loadArticles().filter((x) => !x.draft).map((x) => [x.slug, x]));
 for (const a of loadArticles()) {
   if (a.draft) continue;   /* los borradores no se publican ni se comparten */
   if (!SLUG_RE.test(a.slug || "")) throw new Error(`Slug no válido para ${a.id}: "${a.slug}" (solo minúsculas, números y guiones)`);
@@ -283,6 +304,28 @@ if (!reCss.test(portada)) problems.push("index.html no carga css/styles.css");
 portada = portada.replace(reCss, `<link rel="stylesheet" href="css/styles.css?v=${huella("css/styles.css")}">`);
 expected.set("index.html", portada);
 
+/* Sección en inglés (/en/ y /en/news): la lista de historias en inglés se
+   escribe aquí, entre las marcas EN-ARTICULOS, a partir de los artículos
+   publicados con lang "en" (más recientes primero). Publicar una traducción
+   = agregar el objeto en inglés a js/articles.js y ejecutar este script. */
+const EN_PAGINAS = ["en/index.html", "en/news.html"];
+const enArticulos = [...PUBLICADOS.values()]
+  .filter((a) => a.lang === "en" && a.demo === false)
+  .sort((x, y) => Date.parse(y.publishedAt) - Date.parse(x.publishedAt));
+const fechaEn = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Edmonton", day: "numeric", month: "long", year: "numeric" }).format(new Date(iso));
+const listaEn = enArticulos.length
+  ? `<ul class="en-list">\n${enArticulos
+      .map((a) => `        <li class="en-list__item"><a class="en-list__title" href="/${articlePath(a.slug).replace(/\.html$/, "")}" hreflang="en">${escAttr(plain(a.title))}</a><span class="en-list__meta">${fechaEn(a.publishedAt)} · ${escAttr(a.category)}</span><span class="en-list__excerpt">${escAttr(plain(a.excerpt))}</span></li>`)
+      .join("\n")}\n      </ul>`
+  : `<p>No English stories yet.</p>`;
+for (const f of EN_PAGINAS) {
+  if (!existsSync(join(ROOT, f))) { problems.push(`falta ${f}`); continue; }
+  const html = readFileSync(join(ROOT, f), "utf8");
+  const re = /(<!-- EN-ARTICULOS:INICIO[^>]*-->)[\s\S]*?(\s*<!-- EN-ARTICULOS:FIN -->)/;
+  if (!re.test(html)) { problems.push(`${f}: faltan las marcas EN-ARTICULOS`); continue; }
+  expected.set(f, html.replace(re, (m, a, b) => `${a}\n      ${listaEn}${b}`));
+}
+
 const stale = readdirSync(ROOT).filter(
   (f) => /^articulo-.+\.html$/.test(f) && !expected.has(f) && readFileSync(join(ROOT, f), "utf8").includes(GENERATED_MARK)
 );
@@ -306,4 +349,4 @@ if (problems.length) {
     process.exit(1);
   }
 }
-console.log(`${expected.size - 3} artículo(s) y la portada ${CHECK ? "verificados" : "al día"}.`);
+console.log(`${expected.size - 3 - EN_PAGINAS.length} artículo(s), la portada y la sección en inglés ${CHECK ? "verificados" : "al día"}.`);
