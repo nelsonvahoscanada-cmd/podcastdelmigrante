@@ -52,7 +52,7 @@ Documento interno. La carpeta `docs/` no se publica: responde 404.
 5. **Selector ES | EN** en `js/nav.js`, así que aparece en todas las páginas sin regenerarlas:
    - lleva a la página equivalente declarada en el `<head>` (`link rel="alternate" hreflang`); si no existe, a la portada del otro idioma, y lo indica en el `title`;
    - **nunca redirige automáticamente**. Con la preferencia guardada, o con el navegador en inglés si no hay preferencia, solo muestra una franja de sugerencia que se puede cerrar;
-   - la preferencia se guarda en `localStorage` con la clave `pdm_lang` («es» o «en»), sin cookies. Está declarada en `/cookies`, con la fila **marcada para revisión legal**.
+   - la preferencia se guarda en `localStorage` con la clave `pdm_lang` («es» o «en»), sin cookies. Está declarada en `/cookies`, con la fila **marcada para revisión legal**. La verificación técnica y el texto en ES y EN están en `docs/i18n-pdm-lang-legal.md`.
 6. **Textos de interfaz:**
    - `js/article.js` tiene un diccionario `UI` (es/en) que se aplica según el `lang` del artículo;
    - `js/video-cover.js` recibe `lang`;
@@ -150,7 +150,7 @@ Documento interno. La carpeta `docs/` no se publica: responde 404.
 
 ## 6. Cine Latino — Navidad Sin Fronteras (resuelto en la fase 2)
 
-Contenido oficial recibido el 03-12-2026 y verificado en la página del evento: ver la sección 3 bis. Sigue pendiente la **imagen oficial**.
+Contenido oficial recibido el 03-12-2026 y verificado en la página del evento: ver la sección 3 bis. **Cartel oficial incorporado** el 03-12-2026: `assets/eventos/cine-latino-navidad-sin-fronteras.jpg` (1100 × 1204) y `assets/social/cine-latino-navidad-sin-fronteras.jpg` (1200 × 630). Se retiró el aviso provisional.
 
 ### Texto anterior (fase 1): bloqueado por falta de contenido
 

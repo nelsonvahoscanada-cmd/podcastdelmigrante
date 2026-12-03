@@ -104,8 +104,11 @@ test("Cine Latino: datos oficiales iguales en ES y EN, mecanismo de solicitud ex
     assert.equal(ld.maximumAttendeeCapacity, 190);
     assert.equal(ld.isAccessibleForFree, true);
     assert.equal(ld.inLanguage, "es", "la película es en español");
-    /* El aviso de imagen pendiente solo se muestra en vistas previas */
-    assert.match(h, /data-solo-vista-previa hidden/);
+    /* Cartel oficial (sin aviso provisional) y metadatos para compartir */
+    assert.match(h, /<figure class="cine-cartel">\s*<img src="\/assets\/eventos\/cine-latino-navidad-sin-fronteras\.jpg" width="1100" height="1204" alt="[^"]{80,}"/);
+    assert.doesNotMatch(h, /data-solo-vista-previa|cine-poster/);
+    assert.match(h, /<meta property="og:image" content="https:\/\/podcastdelmigrante\.com\/assets\/social\/cine-latino-navidad-sin-fronteras\.jpg">/);
+    assert.deepEqual(ld.image, ["https://podcastdelmigrante.com/assets/eventos/cine-latino-navidad-sin-fronteras.jpg", "https://podcastdelmigrante.com/assets/social/cine-latino-navidad-sin-fronteras.jpg"]);
   }
 });
 
@@ -119,4 +122,14 @@ test("directorio en inglés: interfaz y categorías traducidas; textos comercial
   const es = read("quien-puede-ayudarte.html");
   assert.match(es, /href="perfil-tomas-velazquez">Ver perfil →<\/a>/);
   assert.doesNotMatch(es, /biz-card__category|lang="es">/);
+});
+
+test("imágenes de Cine Latino: optimizadas y con las medidas declaradas", () => {
+  const tam = (f) => { const b = readFileSync(new URL(f, ROOT)); let i = 2; while (i < b.length) { const m = b[i + 1], l = b.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc2) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5), b.length]; i += 2 + l; } };
+  const [w, h, bytes] = tam("assets/eventos/cine-latino-navidad-sin-fronteras.jpg");
+  assert.deepEqual([w, h], [1100, 1204]);
+  assert.ok(bytes < 360_000, `cartel: ${bytes} B`);
+  const [sw, sh, sb] = tam("assets/social/cine-latino-navidad-sin-fronteras.jpg");
+  assert.deepEqual([sw, sh], [1200, 630]);
+  assert.ok(sb < 200_000, `social: ${sb} B`);
 });

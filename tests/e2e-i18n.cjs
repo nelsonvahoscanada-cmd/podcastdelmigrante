@@ -92,9 +92,8 @@ const selector = async (page) => page.locator(".site-header .lang-switch").evalu
     await page.goto(BASE + "/cine-latino-navidad-sin-fronteras", { waitUntil: "networkidle" });
     assert.match(await page.locator(".cine-datos").innerText(), /24 de diciembre de 2026[\s\S]*190 personas/);
     assert.match(await page.locator(".cine-cta__btn").getAttribute("href"), /^https:\/\/wa\.me\/14034276901\?text=/);
-    /* Aviso de imagen pendiente: visible solo en vistas previas y en local, nunca en el dominio oficial */
-    const esVistaPrevia = /\.pages\.dev$|^(127\.0\.0\.1|localhost)$/.test(new URL(BASE).hostname);
-    assert.equal(await page.locator("[data-solo-vista-previa]").isVisible(), esVistaPrevia);
+    /* Cartel oficial cargado y completo */
+    assert.ok(await page.locator(".cine-cartel img").evaluate((i) => i.complete && i.naturalWidth === 1100), "cartel oficial");
     await page.click(".lang-switch a[hreflang=en]");
     await page.waitForLoadState("networkidle");
     assert.equal(ruta(page), "/en/cine-latino-christmas-without-borders");

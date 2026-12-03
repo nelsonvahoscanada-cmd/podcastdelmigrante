@@ -1984,33 +1984,6 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
 }
 
 /* ---------- Cine Latino — Navidad Sin Fronteras (ES/EN) ---------- */
-.cine-poster {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 260px;
-  margin: 18px 0 24px;
-  padding: 34px 18px;
-  text-align: center;
-  color: var(--blanco);
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(111, 154, 3, 0.45), transparent 60%),
-    repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 22px),
-    var(--negro);
-  border: 3px solid var(--verde);
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 6px rgba(0,0,0,0.6);
-}
-.cine-poster__kicker { margin: 0; font-family: var(--font-ui); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #b7e04a; }
-.cine-poster__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(2.4rem, 8vw, 4.2rem); line-height: 1; }
-.cine-poster__sub { margin: 0; font-family: var(--font-ui); font-weight: 800; font-size: clamp(1.1rem, 4vw, 1.6rem); letter-spacing: 0.06em; text-transform: uppercase; color: #b7e04a; }
-.cine-poster__lema { margin: 6px 0 0; font-style: italic; font-size: 1.02rem; }
-.cine-poster__badge { margin: 10px 0 0; padding: 7px 16px; border-radius: 999px; background: var(--verde); color: var(--negro); font-family: var(--font-ui); font-weight: 800; font-size: 0.85rem; }
-.cine-poster__pendiente { position: absolute; left: 10px; right: 10px; bottom: 10px; margin: 0; padding: 4px 8px; background: #fff3cd; color: #5c4400; font-family: var(--font-ui); font-size: 0.75rem; font-weight: 700; border-radius: 4px; }
-.cine-poster--hero { margin: 0; min-height: 0; aspect-ratio: 16 / 9; border-radius: var(--radius-s); }
 .cine-subtitulo { display: block; font-size: 0.55em; font-weight: 600; color: var(--gris-texto); }
 .cine-idioma { padding: 10px 14px; background: var(--verde-suave); border-left: 4px solid var(--verde); }
 .cine-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 20px; }
@@ -2051,3 +2024,9 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
   .latest-row--img { grid-template-columns: 40px auto minmax(0, 1fr) auto; }
   .latest-row__title { min-width: 0; overflow-wrap: break-word; }
 }
+
+/* Cartel oficial de Cine Latino (sin recortes) */
+.cine-cartel { margin: 18px auto 24px; max-width: 560px; }
+.cine-cartel img { display: block; width: 100%; height: auto; border: 3px solid var(--verde); border-radius: 14px; background: var(--negro); }
+.cine-cartel--hero { display: flex; align-items: center; justify-content: center; margin: 0; max-width: none; aspect-ratio: 16 / 9; background: var(--negro); border-radius: var(--radius-s); overflow: hidden; }
+.cine-cartel--hero img { width: auto; height: 100%; max-width: 100%; object-fit: contain; border: 0; border-radius: 0; }
