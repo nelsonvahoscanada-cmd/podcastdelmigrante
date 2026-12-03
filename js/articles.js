@@ -1369,7 +1369,7 @@ const ARTICLES = [
       <p>In a city where many nationalities, languages, traditions and cultures come together, the movie theatre is becoming much more than a place for entertainment. It is a space for integration, connection and community building.</p>
       <p>El Podcast del Migrante visited the Mosaic Theatre in Brooks, where we spoke with Lisa, a representative of this community initiative, with Diana Amaya providing translation.</p>
       <h2>A new chapter for a historic space</h2>
-      <p>After sitting closed, the old Brooks movie theatre got a second chance thanks to the municipal administration, which bought the building to restore this important cultural space.</p>
+      <p>After closing its doors, the old Brooks movie theatre was given a second chance by the municipal administration, which bought the building to restore this important cultural space.</p>
       <p>Its operation was entrusted to a non-profit organization led by members of the community itself.</p>
       <p>This marked the beginning of a new chapter for the Mosaic Theatre, a project that seeks to preserve the city\u2019s history and respond to the needs of an increasingly diverse population.</p>
       <h2>Films in Spanish and other languages</h2>

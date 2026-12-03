@@ -111,6 +111,13 @@ const selector = async (page) => page.locator(".site-header .lang-switch").evalu
     await page.click(".lang-switch a[hreflang=es]");
     await page.waitForLoadState("networkidle");
     assert.equal(ruta(page), "/quien-puede-ayudarte");
+    /* Filtros del directorio en español: sin cambios */
+    assert.equal(await page.locator("#fCategory option").first().innerText(), "Todas las categorías");
+    await page.selectOption("#fCategory", "automoviles");
+    assert.equal(await page.locator(".biz-card").count(), 1);
+    assert.match(await page.locator(".biz-card__cta").first().innerText(), /ver perfil/i);
+    await page.selectOption("#fCategory", "");
+    assert.ok((await page.locator(".biz-card").count()) >= 4);
     assert.deepEqual(errores, []);
     await ctx.close();
   }
@@ -139,7 +146,7 @@ const selector = async (page) => page.locator(".site-header .lang-switch").evalu
   for (const [nombre, perfil] of Object.entries(perfiles)) {
     const ctx = await contexto(browser, perfil);
     const page = await ctx.newPage();
-    for (const url of ["/", "/en/", "/en/news", EN_ART, "/quien-puede-ayudarte", "/en/business-directory", "/cine-latino-navidad-sin-fronteras", "/en/cine-latino-christmas-without-borders", "/canada-en-datos/"]) {
+    for (const url of ["/", "/en/", "/en/news", "/noticias", ES_ART, EN_ART, "/quien-puede-ayudarte", "/en/business-directory", "/cine-latino-navidad-sin-fronteras", "/en/cine-latino-christmas-without-borders", "/planes-directorio", "/registra-tu-empresa", "/perfil-santa-latino", "/perfil-nelson-vahos", "/perfil-tomas-velazquez", "/desafio-100-empresas/", "/canada-en-datos/", "/canada-en-datos/alberta", "/privacidad"]) {
       await page.goto(BASE + url, { waitUntil: "networkidle" });
       const caja = await page.locator(".site-header .lang-switch").boundingBox();
       assert.ok(caja && caja.width > 40 && caja.height >= 30, `${nombre} ${url}: selector visible`);

@@ -2042,3 +2042,12 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
 .lang-aviso__acciones { display: flex; flex-wrap: wrap; gap: 10px; }
 .lang-aviso__ir { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--negro); color: var(--blanco); font-weight: 800; text-decoration: none; }
 .lang-aviso__quedar { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--negro); background: var(--blanco); color: var(--negro); font-weight: 700; cursor: pointer; }
+
+/* Archivo de noticias en pantallas muy estrechas (iPhone SE, 320 px): el
+   título puede encogerse y partirse, para que la fecha no empuje la fila
+   fuera de la pantalla (fallo previo, también en producción). */
+@media (max-width: 430px) {
+  .latest-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .latest-row--img { grid-template-columns: 40px auto minmax(0, 1fr) auto; }
+  .latest-row__title { min-width: 0; overflow-wrap: break-word; }
+}
