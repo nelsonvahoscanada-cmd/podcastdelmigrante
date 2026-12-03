@@ -166,3 +166,27 @@ Para publicarlo en ES y EN hace falta que la dirección entregue:
 - la imagen oficial.
 
 Con eso se crean la página en español y su versión `/en/` con `hreflang`. La versión inglesa dirá expresamente que **la película se presenta en español**.
+
+## 7. Primera etapa institucional bilingüe: publicada y traducciones pendientes
+
+Publicada con la fusión del PR #147, con autorización expresa de la dirección del 03-12-2026.
+
+**Disponible en inglés:**
+- portada (`/en/`);
+- noticias (`/en/news`), con 2 artículos en inglés;
+- directorio empresarial (`/en/business-directory`): interfaz y categorías en inglés, textos comerciales en su original español;
+- Cine Latino (`/en/cine-latino-christmas-without-borders`);
+- selector ES | EN, sugerencia de idioma y aviso antes de páginas sin traducir.
+
+**Pendiente de traducción** (los enlaces en inglés llevan el rótulo «(ES)» mientras tanto):
+
+| Contenido | Condición para publicarlo | Referencia |
+|---|---|---|
+| Textos comerciales de las miniwebs y perfiles (`/en/profile-<slug>`) | Aprobación escrita de cada empresa o profesional | `docs/i18n-borradores-miniwebs-en.md` |
+| Política de cookies en inglés | Texto de `pdm_lang` **ya aprobado**. Falta traducir y revisar el resto de la política | `docs/i18n-pdm-lang-legal.md` |
+| Demás páginas legales: aviso legal y política editorial, privacidad, términos, publicidad, derechos de autor, correcciones | Revisión jurídica | Fase 3 (sección 5) |
+| Membresías, formulario de registro e información para anunciantes («Advertising (ES)») | Textos aprobados; mismo backend, sin duplicar registros | Fase 2 de miniwebs (sección 5) |
+| Noticias y guías de inmigración («Immigration guides (ES)») | Traducción editorial artículo por artículo | Flujo de la sección 4 |
+| Canadá en Datos («Canada in Data (ES)») | Plantillas del generador; evaluar el límite de archivos de Cloudflare Pages | Fase 6 (sección 5) |
+| Desafío 100 Empresas («100 Business Challenge (ES)») y edición impresa («Print edition (ES)») | Textos aprobados | Fase 5 (sección 5) |
+| Bloques dinámicos de la portada en español (`main.js`) | Traducción de los bloques | Fase 5 (sección 5) |
