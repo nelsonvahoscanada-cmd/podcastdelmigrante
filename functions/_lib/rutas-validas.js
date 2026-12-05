@@ -10,6 +10,7 @@ export const RUTAS_VALIDAS = {
       "alberta-suspende-impuesto-gasolina-octubre-2026",
       "ayuda-pagar-arriendo-alberta",
       "brooks-mosaic-theatre-cine-une-culturas",
+      "brooks-mosaic-theatre-cinema-brings-cultures-together",
       "canada-33000-residencias-permanentes-trabajadores-2026",
       "canada-cambios-express-entry-3-noviembre-2026",
       "canada-cambios-proceso-refugio-3-noviembre-2026",

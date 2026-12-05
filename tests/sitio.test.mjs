@@ -240,6 +240,10 @@ test("sin herramientas de publicidad o seguimiento ni cookies propias en el siti
     // En las páginas solo cuenta el código (<script>), no el texto que lo explica
     const t = f.endsWith(".html") ? [...read(f).matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>|<script\b[^>]*src="([^"]*)"/g)].map((m) => m[0]).join("\n") : read(f);
     assert.doesNotMatch(t, /googletagmanager\.com|google-analytics\.com|gtag\(|fbq\(|connect\.facebook\.net|hotjar|clarity\.ms/, f);
-    assert.doesNotMatch(t, /document\.cookie|localStorage/, f);
+    assert.doesNotMatch(t, /document\.cookie/, f);
+    /* Única excepción declarada en /cookies: la preferencia de idioma
+       («pdm_lang», almacenamiento local) en js/nav.js */
+    if (f === "js/nav.js") assert.deepEqual([...new Set([...t.matchAll(/localStorage\.(\w+)\(([^),]*)/g)].map((m) => m[2]))], ["LANG_KEY"], f);
+    else assert.doesNotMatch(t, /localStorage/, f);
   }
 });

@@ -323,6 +323,30 @@ for (const b of published) {
    (institucional) tiene igualmente su URL en el sitemap. */
 const enDirectorio = allPublished.filter((b) => b.directory !== false);
 expected.set("quien-puede-ayudarte.html", buildDirectory(readFileSync(join(ROOT, "quien-puede-ayudarte.html"), "utf8"), enDirectorio));
+
+/* Versión inglesa del Directorio (/en/business-directory): mismas tarjetas,
+   interfaz y categorías en inglés; los textos comerciales siguen en su
+   original español hasta que cada empresa apruebe su traducción
+   (docs/i18n-arquitectura.md). */
+function directoryJsonLdEn(all) {
+  const page = directoryJsonLd(all);
+  page.url = SITE_ORIGIN + "/en/business-directory";
+  page.name = "Find who can help you in Canada";
+  page.description = "Find Latino businesses and professionals who can help you in your city in Canada.";
+  page.inLanguage = "en";
+  page.breadcrumb.itemListElement = [
+    { "@type": "ListItem", position: 1, name: "Home", item: SITE_ORIGIN + "/en/" },
+    { "@type": "ListItem", position: 2, name: "Business Directory", item: SITE_ORIGIN + "/en/business-directory" },
+  ];
+  return page;
+}
+if (existsSync(join(ROOT, "en/business-directory.html"))) {
+  /* (las copias parciales del sitio que usan algunas pruebas no traen en/) */
+  const f = "en/business-directory.html";
+  let html = readFileSync(join(ROOT, f), "utf8");
+  html = between(html, "<!-- directorio-jsonld -->", "<!-- /directorio-jsonld -->", `\n<script type="application/ld+json" id="bizDirJsonLd">${jsonForScript(directoryJsonLdEn(enDirectorio))}</script>\n`, f);
+  expected.set(f, between(html, "<!-- directorio-tarjetas -->", "<!-- /directorio-tarjetas -->", RT.PDMBizDirectory.allCardsHtml("en"), f));
+}
 expected.set("sitemap.xml", updateSitemap(readFileSync(join(ROOT, "sitemap.xml"), "utf8"), sitemapBlock(enDirectorio, published)));
 
 /* Lista pública de empresas Premium autorizadas para estadísticas

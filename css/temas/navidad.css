@@ -189,6 +189,13 @@ html[data-profile-theme="navidad"] .biz-gallery:has(img + img) img {
   object-fit: cover;
   object-position: center 35%;
 }
+/* Número impar de fotografías: la última, sola en su fila, se centra con
+   el mismo tamaño que las demás (no ocupa las dos columnas) */
+html[data-profile-theme="navidad"] .biz-gallery:has(img + img) img:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc((100% - clamp(18px, 4vw, 34px)) / 2);
+}
 @media (max-width: 560px) {
   html[data-profile-theme="navidad"] .biz-gallery:has(img + img) img {
     border-width: 2px;
