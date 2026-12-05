@@ -328,11 +328,28 @@ El mes 13 usa un cupón, no una prueba, así que nunca genera ese correo.
 | Balance (Balance transactions) | Read |
 | Disputes | Read |
 
-**Clave del panel** (`rk_live_…`, secreto del Worker `podcastdelmigrante-admin`):
-- todo lo anterior;
-- más **Subscriptions: Write**, **Refunds: Write** y **Coupons: Write**.
-  - Basta **Coupons: Read** si la Dirección crea el cupón a mano (§8.8).
+**Clave del panel** (`panel-facturacion-live`, `rk_live_…`, secreto del Worker `podcastdelmigrante-admin`):
+
+| Recurso | Permiso |
+|---|---|
+| Subscriptions | **Write** (cancelar o reactivar al final del período, cancelación inmediata al devolver, poner o retirar el cupón del mes 13; incluye la lectura) |
+| Charges and Refunds | **Write** (devolución del primer pago; incluye leer cargos y comisiones) |
+| Coupons | **Write** si el panel crea el cupón `pdm-fidelidad-mes-13` la primera vez; **Read** si la Dirección lo crea a mano (§8.8) |
+| Invoices | Read |
+| PaymentIntents | Read |
+| Balance | Read |
+| Disputes | Read |
+| Checkout Sessions | None (el panel no crea ni consulta sesiones) |
+| Customers | None (el panel no llama a la API de clientes) |
+
 - Activar la **aprobación humana de devoluciones** para esta clave, si Stripe la ofrece en la cuenta.
+
+**Ninguna de las dos claves necesita** Customer portal, Products, Prices, Payment Links, Promotion codes, Webhook Endpoints, Events, Files ni Tax:
+- el portal se abre con el enlace de acceso sin código del Dashboard (`STRIPE_PORTAL_LOGIN_URL`) y el código nunca crea sesiones del portal (`/v1/billing_portal/sessions`);
+- el precio se pasa por su identificador (`STRIPE_PRICE_ID`) al crear el Checkout; el código no lee productos ni precios en producción;
+- los webhooks no consultan `/v1/events`: releen cada objeto por su recurso.
+
+Revisión de código del 05-12-2026: lista completa de llamadas en `functions/_lib/pagos.js`, `functions/_lib/fidelidad.js` y `admin-worker/src/` (el panel no llama a Stripe fuera de esas funciones).
 
 ### 8.6 Comprobar el comportamiento fiscal del precio LIVE (sin crear otro)
 

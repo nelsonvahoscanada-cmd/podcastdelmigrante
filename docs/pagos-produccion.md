@@ -50,7 +50,9 @@
 
 La clave del sitio **no** escribe suscripciones ni cupones: el mes 13 lo pone el panel (`FIDELIDAD_STRIPE_DESDE_WEBHOOK` sin definir).
 
-**Clave del panel** (Worker): la del sitio, más **Subscriptions: Write** (cancelar o reactivar, cancelación inmediata al devolver, y poner o retirar el descuento del mes 13), **Refunds: Write** (devolución del primer pago) y **Coupons: Write** (crear una sola vez el cupón `pdm-fidelidad-mes-13` si no existe; si la Dirección lo crea a mano, basta **Coupons: Read**).
+**Clave del panel** (Worker): Subscriptions **Write**, Charges and Refunds **Write**, Coupons **Write** (o Read si el cupón `pdm-fidelidad-mes-13` se crea a mano), y Read en Invoices, PaymentIntents, Balance y Disputes. Checkout Sessions y Customers: None. Detalle y justificación: `docs/pagos-fase-final-2026-12.md` §8.5.
+
+Ninguna de las dos claves necesita Customer portal, Products ni Prices: el portal usa el enlace sin código del Dashboard y el código no crea sesiones del portal ni lee el catálogo.
 
 **Claves solo de TEST para la verificación automática:**
 
