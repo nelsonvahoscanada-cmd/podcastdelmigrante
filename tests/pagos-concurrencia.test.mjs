@@ -302,8 +302,8 @@ test("reembolso: el importe devuelto es acumulado y un estado final no retrocede
   assert.equal(row("SELECT status FROM billing_refunds WHERE stripe_refund_id = 're_A'").status, "succeeded");
 });
 
-test("condiciones v2: texto aprobado, días configurables (singular/plural), v1 conservada y Checkout exige v2", async () => {
-  assert.equal(P.TERMS_VERSION, "pagos-premium-2026-11-v2");
+test("condiciones v3 (con el mes 13): texto aprobado, días configurables (singular/plural), v1 conservada y Checkout exige la versión vigente", async () => {
+  assert.equal(P.TERMS_VERSION, "pagos-premium-2026-12-v3");
   const cfg = await P.settings(db());
   assert.equal(P.condiciones(cfg).entrega, "Preparamos tu miniweb y te enviamos una vista previa en un plazo máximo de 10 días hábiles, contados a partir de la confirmación del primer pago y de la recepción completa de todos los materiales necesarios para su elaboración. Tu miniweb se publicará únicamente después de recibir tu aprobación de la vista previa.");
   assert.match(P.condiciones({ ...cfg, delivery_business_days: 3 }).entrega, /plazo máximo de 3 días hábiles,/);

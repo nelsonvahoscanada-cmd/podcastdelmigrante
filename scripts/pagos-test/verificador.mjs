@@ -41,7 +41,8 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
     (SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger') AS triggers,
     (SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_billing_subs_one_contracted') AS nuevo,
     (SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_billing_subs_one_live') AS antiguo`);
-  if (est.tablas === 15 && est.triggers === 3 && est.nuevo === 1 && est.antiguo === 0) ok("estructura", "15 tablas, 3 triggers, índice 0007 aplicado.");
+  if (est.tablas === 17 && est.triggers === 4 && est.nuevo === 1 && est.antiguo === 0) ok("estructura", "17 tablas, 4 triggers, índice 0007 y migración 0008 (mes 13) aplicados.");
+  else if (est.tablas === 15 && est.triggers === 3 && est.nuevo === 1 && est.antiguo === 0) aviso("estructura", "15 tablas, 3 triggers, índice 0007 aplicado; falta la migración 0008 (mes 13 gratuito).");
   else critico("estructura", `Estructura inesperada: ${JSON.stringify(est)}`);
 
   /* 3. Protección: fundadores, institucionales, cortesías sin cobros */
@@ -83,7 +84,7 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
   const facD1 = await d1("SELECT stripe_invoice_id, membership_id, status, subtotal, tax, total, amount_paid, amount_refunded, stripe_fee, charge_id FROM billing_invoices WHERE status = 'paid'");
   const t = { ingresos: 0, impuestos: 0, cobrado: 0, comisiones: 0, devuelto: 0, difCobrado: 0, difComision: 0 };
   for (const f of facD1) {
-    t.ingresos += f.subtotal || 0; t.impuestos += f.tax || 0; t.cobrado += f.amount_paid || 0; t.comisiones += f.stripe_fee || 0; t.devuelto += f.amount_refunded || 0;
+    t.ingresos += (f.total || 0) - (f.tax || 0); /* después de descuentos: el mes 13 gratuito suma 0 */ t.impuestos += f.tax || 0; t.cobrado += f.amount_paid || 0; t.comisiones += f.stripe_fee || 0; t.devuelto += f.amount_refunded || 0;
     const inv = await stripe("GET", `/v1/invoices/${f.stripe_invoice_id}`, { expand: ["charge.balance_transaction"] }).catch((e) => ({ error: e }));
     if (inv.error) { aviso("facturas", `${f.stripe_invoice_id}: no se pudo leer en Stripe (${inv.error.status || "?"}).`); continue; }
     if (inv.status !== "paid" || inv.amount_paid !== f.amount_paid || (inv.tax ?? 0) !== (f.tax ?? 0)) {
@@ -92,7 +93,8 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
     }
     const bt = inv.charge && typeof inv.charge === "object" && inv.charge.balance_transaction;
     const fee = bt && typeof bt === "object" ? bt.fee : null;
-    if (f.stripe_fee == null) aviso("comisiones", `${f.stripe_invoice_id}: comisión pendiente en D1 (la conciliación la completa).`);
+    if (f.stripe_fee == null && !(f.amount_paid > 0)) { /* factura de $0: sin cobro ni comisión */ }
+    else if (f.stripe_fee == null) aviso("comisiones", `${f.stripe_invoice_id}: comisión pendiente en D1 (la conciliación la completa).`);
     else if (fee != null && fee !== f.stripe_fee) { t.difComision += Math.abs(fee - f.stripe_fee); critico("comisiones", `${f.stripe_invoice_id}: comisión D1 ${f.stripe_fee} ≠ Stripe ${fee}`); }
   }
   const pagadasStripe = (await lista("/v1/invoices", { status: "paid", limit: 100, created: { gte: desde } }, "facturas")) || [];
@@ -114,6 +116,25 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
   for (const f of await d1("SELECT stripe_invoice_id, status FROM billing_invoices WHERE status IN ('draft', 'open')")) {
     const inv = await stripe("GET", `/v1/invoices/${f.stripe_invoice_id}`, {}).catch(() => null);
     if (inv && inv.status !== f.status) aviso("facturas", `Factura ${f.stripe_invoice_id}: ${f.status} en D1, ${inv.status} en Stripe; la conciliación la actualiza.`);
+  }
+
+  /* 5d. Mes 13 gratuito: coherencia del beneficio (si la migración 0008 existe) */
+  const hayFidelidad = (await uno("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'billing_loyalty'")).n === 1;
+  if (hayFidelidad) {
+    const fid = await d1("SELECT l.stripe_subscription_id, l.membership_id, l.status, l.free_invoice_id, i.total AS total_gratuita, m.plan, m.business_id FROM billing_loyalty l LEFT JOIN billing_invoices i ON i.stripe_invoice_id = l.free_invoice_id LEFT JOIN business_memberships m ON m.id = l.membership_id");
+    let malos = 0;
+    for (const l of fid) {
+      if (l.plan !== "PREMIUM_PAID" || prot.some((p) => p.business_id === l.business_id)) { malos++; critico("fidelidad", `${l.membership_id}: beneficio en un perfil protegido o que no es de pago.`); }
+      if (l.status === "consumido" && l.total_gratuita !== 0) { malos++; critico("fidelidad", `${l.membership_id}: mes gratuito sin factura de $0 registrada (${l.free_invoice_id || "ninguna"}).`); }
+      if (l.status === "aplicado") {
+        const s = await stripe("GET", `/v1/subscriptions/${l.stripe_subscription_id}`, { expand: ["discounts"] }).catch(() => null);
+        const tiene = s && (s.discounts || []).some((d) => d && typeof d === "object" && d.coupon && d.coupon.percent_off === 100 && d.coupon.duration === "once");
+        if (s && !tiene && s.status === "active") aviso("fidelidad", `${l.membership_id}: beneficio aplicado en D1 sin descuento visible en Stripe; la conciliación lo revisa.`);
+      }
+    }
+    const ceroSinBeneficio = await d1("SELECT i.stripe_invoice_id FROM billing_invoices i WHERE i.status = 'paid' AND COALESCE(i.total, 0) = 0 AND NOT EXISTS (SELECT 1 FROM billing_loyalty l WHERE l.free_invoice_id = i.stripe_invoice_id)");
+    for (const f of ceroSinBeneficio) { malos++; critico("fidelidad", `Factura de $0 ${f.stripe_invoice_id} sin beneficio de fidelidad que la justifique.`); }
+    if (!malos) ok("fidelidad", `${fid.length} beneficio(s) del mes 13 coherentes; ninguna factura de $0 sin justificar.`);
   }
 
   /* 6. Sesiones de Checkout: pagadas sin registro, huérfanas abiertas */

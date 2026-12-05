@@ -43,6 +43,7 @@
     ["entrega", "Plazo de entrega de tu miniweb"],
     ["renovacion", "Renovación"],
     ["permanencia", "Permanencia"],
+    ["fidelidad", "Beneficio de fidelidad: mes 13 gratis"],
     ["cancelacion", "Cancelación"],
     ["devolucion", "Devolución"],
     ["impago", "Si un pago es rechazado"],

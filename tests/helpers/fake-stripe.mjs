@@ -12,11 +12,12 @@ let seq = 0;
 const ACACIA_EXPAND = {
   invoice: ["charge", "charge.balance_transaction", "payment_intent", "payment_intent.latest_charge", "subscription", "customer"],
   charge: ["balance_transaction", "payment_intent", "invoice", "customer", "refunds"],
+  subscription: ["discounts", "customer", "latest_invoice", "default_payment_method"],
 };
 const id = (p) => `${p}_${String(++seq).padStart(6, "0")}TESTOBJ`;
 
 export function fakeStripe({ livemode = false } = {}) {
-  const S = { sessions: new Map(), subscriptions: new Map(), invoices: new Map(), refunds: [], idem: new Map(), calls: [], emails: [], rejected: [] };
+  const S = { sessions: new Map(), subscriptions: new Map(), invoices: new Map(), refunds: [], coupons: new Map(), disputes: new Map(), idem: new Map(), calls: [], emails: [], rejected: [] };
 
   S.addSubscription = (over = {}) => {
     const now = Math.floor(Date.now() / 1000);
@@ -34,6 +35,48 @@ export function fakeStripe({ livemode = false } = {}) {
       status_transitions: { paid_at: now }, attempt_count: 1, next_payment_attempt: null, lines: { data: [{ period: { start: now, end: now + 30 * 86400 } }] } }, over);
     S.invoices.set(inv.id, inv);
     return inv;
+  };
+
+  /* Ciclo mensual como Stripe: genera la factura del siguiente período. Con un
+     cupón del 100 % «once» la factura sale por $0, se marca pagada sin cargo
+     y el descuento se retira de la suscripción. Sin cupón, cobra la tarjeta
+     (o falla si `falla`). */
+  S.renovar = (subId, { falla = false, tax = 0 } = {}) => {
+    const s = S.subscriptions.get(subId);
+    const start = s.current_period_end;
+    const end = start + 30 * 86400;
+    Object.assign(s, { current_period_start: start, current_period_end: end });
+    s.items.data[0].current_period_start = start;
+    s.items.data[0].current_period_end = end;
+    const d = (s.discounts || [])[0];
+    const gratis = !!(d && d.coupon && d.coupon.percent_off === 100);
+    const base = { subscription: subId, customer: s.customer, billing_reason: "subscription_cycle", created: start, lines: { data: [{ period: { start, end } }] }, total_tax_amounts: [] };
+    let inv;
+    if (gratis) {
+      inv = S.addInvoice({ ...base, subtotal: 2499, tax: 0, total: 0, amount_paid: 0, amount_due: 0, payment_intent: null, charge: null, total_discount_amounts: [{ amount: 2499, discount: d.id }], discounts: [d.id], status: "paid", status_transitions: { paid_at: start } });
+      d.coupon.times_redeemed = (d.coupon.times_redeemed || 0) + 1;
+      s.discounts = []; /* «once»: se usa una vez */
+    } else if (falla) {
+      inv = S.addInvoice({ ...base, subtotal: 2499, tax, total: 2499 + tax, amount_paid: 0, status: "open", charge: null, status_transitions: { paid_at: null }, next_payment_attempt: start + 3 * 86400 });
+      s.status = "past_due";
+    } else {
+      inv = S.addInvoice({ ...base, subtotal: 2499, tax, total: 2499 + tax, amount_paid: 2499 + tax, status_transitions: { paid_at: start } });
+    }
+    return inv;
+  };
+  /* Cobro recuperado de una factura abierta (reintento o tarjeta nueva) */
+  S.cobrar = (invId) => {
+    const inv = S.invoices.get(invId);
+    Object.assign(inv, { status: "paid", amount_paid: inv.total, charge: id("ch"), payment_intent: id("pi"), status_transitions: { paid_at: S.ahora() }, attempt_count: (inv.attempt_count || 1) + 1 });
+    const s = S.subscriptions.get(inv.subscription);
+    if (s && s.status === "past_due") s.status = "active";
+    return inv;
+  };
+  S.disputar = (invId, status = "needs_response") => {
+    const inv = S.invoices.get(invId);
+    const d = { id: id("dp"), object: "dispute", charge: inv.charge, amount: inv.amount_paid, currency: "cad", status, reason: "fraudulent", created: S.ahora(), livemode };
+    S.disputes.set(d.id, d);
+    return d;
   };
 
   /* Cargo de una factura; la transacción de saldo (comisión real) solo viene
@@ -74,7 +117,7 @@ export function fakeStripe({ livemode = false } = {}) {
     if (version !== STRIPE_API_VERSION) return reject("Stripe-Version distinta de " + STRIPE_API_VERSION + ": " + version);
     const expand = [];
     for (const [k, v] of u.searchParams) if (/^expand\[\d*\]$/.test(k)) expand.push(v);
-    const resource = /^\/v1\/invoices\//.test(u.pathname) ? "invoice" : /^\/v1\/charges\//.test(u.pathname) ? "charge" : null;
+    const resource = /^\/v1\/invoices\//.test(u.pathname) ? "invoice" : /^\/v1\/charges\//.test(u.pathname) ? "charge" : /^\/v1\/subscriptions\/[^/]+$/.test(u.pathname) ? "subscription" : null;
     for (const e of expand) if (!resource || !ACACIA_EXPAND[resource].includes(e)) return reject("This property cannot be expanded (" + e + ").");
     /* Fallo provocado (p. ej. error 500 de la API) en las próximas N llamadas a una ruta */
     if (S.fallar && S.fallar.metodo === method && u.pathname.startsWith(S.fallar.ruta) && S.fallar.veces > 0) {
@@ -110,7 +153,8 @@ export function fakeStripe({ livemode = false } = {}) {
       out = { object: "list", data: [...S.sessions.values()].reverse(), has_more: false };
     } else if (method === "GET" && u.pathname === "/v1/invoices") {
       const st = u.searchParams.get("status");
-      out = { object: "list", data: [...S.invoices.values()].filter((i) => !st || i.status === st).reverse(), has_more: false };
+      const subQ = u.searchParams.get("subscription");
+      out = { object: "list", data: [...S.invoices.values()].filter((i) => (!st || i.status === st) && (!subQ || i.subscription === subQ)).reverse(), has_more: false };
     } else if (method === "GET" && /^\/v1\/checkout\/sessions\/[^/]+$/.test(u.pathname)) {
       out = S.sessions.get(u.pathname.split("/").pop());
       if (!out) return notFound();
@@ -120,8 +164,10 @@ export function fakeStripe({ livemode = false } = {}) {
       if (out.status !== "open") return json({ error: { type: "invalid_request_error", message: "Only open sessions can be expired" } }, 400);
       out.status = "expired";
     } else if (method === "GET" && /^\/v1\/subscriptions\/[^/]+$/.test(u.pathname)) {
-      out = S.subscriptions.get(u.pathname.split("/").pop());
-      if (!out) return notFound();
+      const sub = S.subscriptions.get(u.pathname.split("/").pop());
+      if (!sub) return notFound();
+      /* Como acacia: discounts son identificadores salvo que se expandan */
+      out = sub.discounts && !expand.includes("discounts") ? { ...sub, discounts: sub.discounts.map((d) => (typeof d === "object" ? d.id : d)) } : sub;
     } else if (method === "DELETE" && /^\/v1\/subscriptions\/[^/]+$/.test(u.pathname)) {
       out = S.subscriptions.get(u.pathname.split("/").pop());
       if (!out) return notFound();
@@ -130,10 +176,32 @@ export function fakeStripe({ livemode = false } = {}) {
       out = S.subscriptions.get(u.pathname.split("/").pop());
       if (!out) return notFound();
       if (body.has("cancel_at_period_end")) out.cancel_at_period_end = body.get("cancel_at_period_end") === "true";
+      /* discounts[0][coupon]=… pone un descuento; discounts= (vacío) los quita, como en acacia */
+      if (body.has("discounts")) {
+        if (body.get("discounts") !== "") return reject("Invalid array");
+        out.discounts = [];
+      }
+      if (body.has("discounts[0][coupon]")) {
+        const c = S.coupons.get(body.get("discounts[0][coupon]"));
+        if (!c) return reject("No such coupon: '" + body.get("discounts[0][coupon]") + "'");
+        out.discounts = [{ id: id("di"), object: "discount", coupon: c }];
+      }
     } else if (method === "GET" && /^\/v1\/charges\/[^/]+$/.test(u.pathname)) {
       const inv = [...S.invoices.values()].find((i) => i.charge === u.pathname.split("/").pop());
       if (!inv) return notFound();
       out = chargeOf(inv, expand.includes("balance_transaction"), expand.includes("refunds")); /* como acacia: refunds solo si se expande */
+    } else if (method === "GET" && /^\/v1\/coupons\/[^/]+$/.test(u.pathname)) {
+      out = S.coupons.get(decodeURIComponent(u.pathname.split("/").pop()));
+      if (!out) return notFound();
+    } else if (method === "POST" && u.pathname === "/v1/coupons") {
+      if (S.coupons.has(body.get("id"))) return reject("Coupon already exists.");
+      out = { id: body.get("id") || id("coupon"), object: "coupon", livemode, percent_off: body.has("percent_off") ? Number(body.get("percent_off")) : null, amount_off: body.has("amount_off") ? Number(body.get("amount_off")) : null, duration: body.get("duration"), name: body.get("name"), valid: true, times_redeemed: 0 };
+      S.coupons.set(out.id, out);
+    } else if (method === "GET" && u.pathname === "/v1/disputes") {
+      out = { object: "list", data: [...S.disputes.values()].reverse(), has_more: false };
+    } else if (method === "GET" && /^\/v1\/disputes\/[^/]+$/.test(u.pathname)) {
+      out = S.disputes.get(u.pathname.split("/").pop());
+      if (!out) return notFound();
     } else if (method === "GET" && u.pathname === "/v1/subscriptions") {
       out = { object: "list", data: [...S.subscriptions.values()], has_more: false };
     } else if (method === "GET" && /^\/v1\/invoices\/[^/]+$/.test(u.pathname)) {

@@ -14,7 +14,10 @@
   responde 503 y no puede escribir en la base del directorio.
 
   Dinero (siempre en centavos CAD; se separan ingresos e impuestos):
-    ingresos       suma de subtotales de facturas pagadas (sin impuestos)
+    ingresos       lo facturado sin impuestos y DESPUÉS de descuentos (total −
+                   impuestos) de las facturas pagadas. La factura de $0 del mes
+                   13 gratuito suma 0: su descuento se muestra aparte.
+    descuentos     beneficio de fidelidad (subtotal − ingresos), informativo
     impuestos      impuestos recaudados (se remiten al gobierno: no son ingreso)
     total cobrado  lo que pagaron los clientes (ingresos + impuestos)
     comisiones     comisión REAL de Stripe (balance transaction)
@@ -32,6 +35,7 @@
 */
 import { keyMode, LIVE_MODE_ALLOWED } from "../../functions/_lib/stripe.js";
 import * as P from "../../functions/_lib/pagos.js";
+import * as F from "../../functions/_lib/fidelidad.js";
 
 const MEM_RE = /^MEM-\d{8}-[A-Z2-9]{6}$/;
 const SOL_RE = /^SOL-\d{8}-[A-Z0-9]{6}$/;
@@ -79,9 +83,11 @@ function rango(f, now = new Date()) {
 /* Netos de una factura pagada: antes de devoluciones (sin impuestos − comisión),
    devuelto sin impuestos (proporcional) y después de devoluciones. */
 export function netosFactura(i) {
+  if (i.status === "paid" && Number(i.total || 0) === 0 && Number(i.amount_paid || 0) === 0) return [0, 0, 0]; /* factura de $0: sin cobro ni comisión */
   if (i.status !== "paid" || i.stripe_fee == null) return [null, null, null];
-  const antes = (i.subtotal || 0) - i.stripe_fee;
-  const dev = i.total > 0 ? Math.round(((i.amount_refunded || 0) * (i.subtotal || 0)) / i.total) : i.amount_refunded || 0;
+  const base = (i.total || 0) - (i.tax || 0); /* sin impuestos, después de descuentos */
+  const antes = base - i.stripe_fee;
+  const dev = i.total > 0 ? Math.round(((i.amount_refunded || 0) * base) / i.total) : i.amount_refunded || 0;
   return [antes, dev, antes - dev];
 }
 /* D1 rechaza patrones LIKE de más de 50 bytes: el texto se recorta a 48 bytes */
@@ -108,6 +114,44 @@ export async function clasificacion(db) {
 
 /* ---------- Suscripciones (una fila por membresía de pago) ---------- */
 export async function suscripciones(db, f = {}, now = new Date()) {
+  const filas = await suscripcionesBase(db, f, now);
+  return conFidelidad(db, filas);
+}
+
+/* Mes 13: mensualidades elegibles pagadas de la contratación actual y estado
+   del beneficio, en cada fila. */
+async function conFidelidad(db, filas) {
+  if (!(await F.tablasListas(db))) return filas.map((r) => ({ ...r, mensualidades: null, requeridas: null, fidelidad: null }));
+  const req = await F.requeridas(db);
+  const out = [];
+  for (const r of filas) {
+    if (!r.stripe_subscription_id) {
+      out.push({ ...r, mensualidades: 0, requeridas: req, fidelidad: null });
+      continue;
+    }
+    const eleg = await F.mensualidadesElegibles(db, r.stripe_subscription_id);
+    const l = await db.prepare("SELECT status, free_invoice_id, applied_at, consumed_at FROM billing_loyalty WHERE stripe_subscription_id = ?").bind(r.stripe_subscription_id).first();
+    out.push({ ...r, mensualidades: eleg.length, requeridas: req, fidelidad: l ? l.status : null, factura_gratuita: l ? l.free_invoice_id : null });
+  }
+  return out;
+}
+
+/* Resumen del beneficio de fidelidad (mes 13). */
+export async function resumenFidelidad(db, filas = null) {
+  if (!(await F.tablasListas(db))) return null;
+  const req = await F.requeridas(db);
+  const subs = filas || (await suscripciones(db));
+  const vigentes = subs.filter((s) => ["al_dia", "en_gracia", "gracia_vencida", "cancela_al_final"].includes(s.financiero));
+  const proximos = vigentes
+    .filter((s) => s.fidelidad === "aplicado" || (!["consumido", "aplicado"].includes(s.fidelidad) && s.mensualidades >= req - 2))
+    .map((s) => ({ membership_id: s.membership_id, business_name: s.business_name, mensualidades: s.mensualidades, requeridas: req, fidelidad: s.fidelidad, proxima_factura: s.current_period_end }));
+  const cuenta = async (estado) => ((await db.prepare("SELECT COUNT(*) AS n FROM billing_loyalty WHERE status = ?").bind(estado).first()) || {}).n || 0;
+  const aplicados = await cuenta("aplicado");
+  const consumidos = await cuenta("consumido");
+  return { requeridas: req, concedidos: aplicados + consumidos + (await cuenta("pendiente")), aplicados, consumidos, anulados: await cuenta("anulado"), proximos };
+}
+
+async function suscripcionesBase(db, f = {}, now = new Date()) {
   const cfg = await P.settings(db);
   const { results } = await db
     .prepare(
@@ -166,12 +210,13 @@ export async function resumen(db, f = {}, now = new Date()) {
   const criticas = await db.prepare(`SELECT COUNT(*) AS n FROM billing_audit a LEFT JOIN business_memberships m ON m.id = a.membership_id WHERE a.action LIKE 'alerta_critica%'${empresa}`).bind(...eb).first();
   const alertasCancel = await db.prepare(`SELECT COUNT(*) AS n FROM billing_audit a LEFT JOIN business_memberships m ON m.id = a.membership_id WHERE a.action IN ('alerta_cancelacion_programada','alerta_cancelacion_inesperada')${empresa}`).bind(...eb).first();
   const fact = await db
-    .prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(i.subtotal),0) AS ingresos, COALESCE(SUM(i.tax),0) AS impuestos, COALESCE(SUM(i.amount_paid),0) AS cobrado, COALESCE(SUM(i.stripe_fee),0) AS comisiones, SUM(CASE WHEN i.stripe_fee IS NULL THEN 1 ELSE 0 END) AS sin_comision
+    .prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(COALESCE(i.total,0) - COALESCE(i.tax,0)),0) AS ingresos, COALESCE(SUM(COALESCE(i.subtotal,0) - (COALESCE(i.total,0) - COALESCE(i.tax,0))),0) AS descuentos, COALESCE(SUM(i.tax),0) AS impuestos, COALESCE(SUM(i.amount_paid),0) AS cobrado, COALESCE(SUM(i.stripe_fee),0) AS comisiones,
+                       SUM(CASE WHEN i.stripe_fee IS NULL AND COALESCE(i.amount_paid,0) > 0 THEN 1 ELSE 0 END) AS sin_comision, SUM(CASE WHEN COALESCE(i.total,0) = 0 THEN 1 ELSE 0 END) AS cero
                 FROM billing_invoices i JOIN business_memberships m ON m.id = i.membership_id WHERE ${PAGO} AND i.status = 'paid' AND i.paid_at BETWEEN ? AND ?${empresa}`)
     .bind(desde, hasta, ...eb)
     .first();
   const dev = await db
-    .prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(r.amount),0) AS total, COALESCE(SUM(CASE WHEN i.total > 0 THEN r.amount * 1.0 * i.subtotal / i.total ELSE r.amount END),0) AS sin_impuestos
+    .prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(r.amount),0) AS total, COALESCE(SUM(CASE WHEN i.total > 0 THEN r.amount * 1.0 * (i.total - COALESCE(i.tax,0)) / i.total ELSE r.amount END),0) AS sin_impuestos
                 FROM billing_refunds r LEFT JOIN billing_invoices i ON i.stripe_invoice_id = r.stripe_invoice_id LEFT JOIN business_memberships m ON m.id = r.membership_id
                WHERE r.created_at BETWEEN ? AND ? AND COALESCE(r.status, '') NOT IN ('failed', 'canceled')${empresa}`)
     .bind(desde, hasta, ...eb)
@@ -184,7 +229,7 @@ export async function resumen(db, f = {}, now = new Date()) {
   const proximas = subs
     .filter((s) => ["al_dia", "en_gracia"].includes(s.financiero) && s.current_period_end && s.current_period_end <= limite)
     .sort((a, b) => (a.current_period_end < b.current_period_end ? -1 : 1))
-    .map((s) => ({ membership_id: s.membership_id, business_name: s.business_name, fecha: s.current_period_end, importe: s.amount }));
+    .map((s) => ({ membership_id: s.membership_id, business_name: s.business_name, fecha: s.current_period_end, importe: s.fidelidad === "aplicado" ? 0 : s.amount, mes_gratuito: s.fidelidad === "aplicado" }));
   /* Neto ANTES de devoluciones (ingresos − comisiones) y DESPUÉS (además −
      parte sin impuestos de las devoluciones; la comisión no se recupera). */
   const netoAntes = Math.round(fact.ingresos - fact.comisiones);
@@ -207,6 +252,9 @@ export async function resumen(db, f = {}, now = new Date()) {
     devoluciones_sin_impuestos: Math.round(dev.sin_impuestos),
     neto,
     facturas_pagadas: fact.n,
+    facturas_cero: fact.cero || 0,
+    descuentos_fidelidad: fact.descuentos || 0,
+    fidelidad: await resumenFidelidad(db, subs),
     conteos: {
       activas: cuenta("al_dia") + cuenta("en_gracia") + cuenta("cancela_al_final"),
       pendientes_pago: (await pendientesDePago(db, now)).length,
@@ -257,6 +305,8 @@ export async function detalle(db, membershipId) {
     suscripcion: await db.prepare("SELECT * FROM billing_subscriptions WHERE membership_id = ? ORDER BY created_at DESC LIMIT 1").bind(m.id).first(),
     facturas: await q("SELECT stripe_invoice_id, number, status, subtotal, tax, total, amount_paid, amount_refunded, stripe_fee, paid_at, hosted_invoice_url FROM billing_invoices WHERE membership_id = ? ORDER BY stripe_created", m.id),
     devoluciones: await q("SELECT stripe_refund_id, amount, status, reason, requested_by, created_at FROM billing_refunds WHERE membership_id = ?", m.id),
+    fidelidad: (await F.tablasListas(db)) ? await q("SELECT stripe_subscription_id, status, eligible_count, granted_at, applied_at, free_invoice_id, consumed_at, voided_at, void_reason FROM billing_loyalty WHERE membership_id = ? ORDER BY created_at", m.id) : [],
+    disputas: (await F.tablasListas(db)) ? await q("SELECT stripe_dispute_id, stripe_invoice_id, amount, status, reason, created_at, updated_at FROM billing_disputes WHERE membership_id = ? ORDER BY created_at", m.id) : [],
     enlaces: await q("SELECT id, status, created_at, created_by, expires_at, used_at, revoked_at FROM billing_payment_links WHERE membership_id = ? ORDER BY created_at", m.id),
     eventos,
   };

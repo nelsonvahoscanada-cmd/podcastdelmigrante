@@ -19,19 +19,25 @@
     aquí (mensaje claro) y en la base (triggers de 0006).
 */
 import { stripeRequest, StripeError, EXPANSIONES_VALIDAS, STRIPE_API_VERSION } from "./stripe.js";
+import { evaluarFidelidad, registrarFacturaGratuita, registrarDisputa, tablasListas } from "./fidelidad.js";
 
 export const PRICE_CENTS = 2499;
 export const CURRENCY = "cad";
 export const PRICE_LABEL = "$24.99 CAD al mes";
 /* Versión de las condiciones que se muestran y aceptan antes del pago.
    Cambiarla cada vez que cambie el texto de pago.html / condiciones(). */
-export const TERMS_VERSION = "pagos-premium-2026-11-v2";
+export const TERMS_VERSION = "pagos-premium-2026-12-v3";
 /* Historial de versiones (lo aceptado queda en billing_payment_links.terms_version):
    v1 — entrega «…en un plazo de hasta N días hábiles desde la confirmación del
         pago. Se publica solo cuando tú apruebas la vista previa.»
    v2 — el plazo se cuenta desde la confirmación del primer pago Y la recepción
-        completa de los materiales (texto aprobado por la dirección). */
+        completa de los materiales (texto aprobado por la dirección).
+   v3 — añade el beneficio de fidelidad del mes 13 (decisión comercial del
+        05-12-2026; redacción pendiente de revisión legal). */
 export const TERMS_V1_ENTREGA = (n) => `Preparamos tu miniweb y te enviamos la vista previa en un plazo de hasta ${n} días hábiles desde la confirmación del pago. Se publica solo cuando tú apruebas la vista previa.`;
+
+/* Beneficio de fidelidad (mes 13). Redacción PENDIENTE DE REVISIÓN LEGAL. */
+export const FIDELIDAD_TEXTO = "Al completar 12 mensualidades pagadas, tu mensualidad número 13 es gratuita: se emite una factura de $0 y tu Perfil Premium sigue activo. Se concede una sola vez por suscripción. No cuentan las mensualidades devueltas, impagas o en disputa.";
 
 export const LINK_ID_RE = /^PAY-\d{8}-[A-Z2-9]{6}$/;
 export const TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;
@@ -108,6 +114,7 @@ export function condiciones(cfg) {
     impuestos: "Más los impuestos que correspondan por ley según tu dirección de facturación. El total, con impuestos, se muestra en la página de pago de Stripe antes de confirmar.",
     renovacion: "La suscripción se renueva automáticamente cada mes, en la misma fecha del primer pago, hasta que la canceles.",
     permanencia: "Sin permanencia mínima.",
+    fidelidad: FIDELIDAD_TEXTO,
     cancelacion: "Puedes cancelar cuando quieras desde el portal seguro de Stripe: la cancelación se aplica al final del período ya pagado y no se cobra la siguiente renovación.",
     inicio: "El período contratado empieza el día en que se confirma tu primer pago.",
     entrega: `Preparamos tu miniweb y te enviamos una vista previa en un plazo máximo de ${diasHabiles(cfg.delivery_business_days)}, contados a partir de la confirmación del primer pago y de la recepción completa de todos los materiales necesarios para su elaboración. Tu miniweb se publicará únicamente después de recibir tu aprobación de la vista previa.`,
@@ -415,6 +422,7 @@ export const EVENTOS = [
   "invoice.marked_uncollectible",
   "charge.refunded",
   "charge.dispute.created",
+  "charge.dispute.updated",
   "charge.dispute.closed",
 ];
 
@@ -465,6 +473,13 @@ const subscriptionIdOf = (inv) =>
   inv.subscription && typeof inv.subscription === "object" ? inv.subscription.id
     : inv.subscription || (inv.parent && inv.parent.subscription_details && inv.parent.subscription_details.subscription) || null;
 
+/* Mes 13: vuelve a evaluar la suscripción de una factura (devolución, disputa). */
+async function reevaluarPorFactura(env, db, invoiceId) {
+  if (!(await tablasListas(db))) return;
+  const f = await db.prepare("SELECT stripe_subscription_id FROM billing_invoices WHERE stripe_invoice_id = ?").bind(invoiceId).first();
+  if (f && f.stripe_subscription_id) await evaluarFidelidad(env, db, f.stripe_subscription_id, { puedeCobrar });
+}
+
 async function aplicar(env, db, event, obj) {
   switch (event.type) {
     case "checkout.session.completed": {
@@ -490,9 +505,15 @@ async function aplicar(env, db, event, obj) {
       return { result: "aplicado", detail: "sesión vencida: el enlace puede usarse otra vez" };
     }
     case "customer.subscription.created":
-    case "customer.subscription.updated":
-    case "customer.subscription.deleted":
       return sincronizarSuscripcion(env, db, obj.id, event.created);
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted": {
+      /* Un cambio (reactivación, pago recuperado, cancelación programada)
+         puede conceder, aplicar o dejar en espera el mes 13. */
+      const out = await sincronizarSuscripcion(env, db, obj.id, event.created);
+      if (out.result !== "rechazado" && (await tablasListas(db))) await evaluarFidelidad(env, db, obj.id, { puedeCobrar });
+      return out;
+    }
     case "invoice.finalized":
     case "invoice.paid":
     case "invoice.payment_failed":
@@ -534,6 +555,12 @@ async function aplicar(env, db, event, obj) {
       if (event.type === "invoice.paid" && sub) {
         await db.prepare("UPDATE billing_subscriptions SET first_failed_at = NULL, updated_at = ? WHERE stripe_subscription_id = ? AND status = 'active'").bind(nowIso(), subId).run();
         if ((inv.billing_reason || obj.billing_reason) === "subscription_create") await primerPagoConfirmado(env, db, sub.membership_id, inv);
+        /* Mes 13: la factura de $0 es el comprobante del mes gratuito; cada
+           mensualidad pagada puede completar las 12 elegibles. */
+        if (await tablasListas(db)) {
+          await registrarFacturaGratuita(db, { ...inv, billing_reason: inv.billing_reason || obj.billing_reason }, subId);
+          await evaluarFidelidad(env, db, subId, { puedeCobrar });
+        }
       }
       return { result: "aplicado" };
     }
@@ -553,12 +580,25 @@ async function aplicar(env, db, event, obj) {
       }
       /* amount_refunded es acumulado: un evento antiguo no lo reduce. */
       if (inv) await db.prepare("UPDATE billing_invoices SET amount_refunded = MAX(COALESCE(amount_refunded, 0), ?), updated_at = ? WHERE stripe_invoice_id = ?").bind(obj.amount_refunded || 0, nowIso(), inv.stripe_invoice_id).run();
+      /* Una mensualidad devuelta deja de contar para el mes 13. */
+      if (inv) await reevaluarPorFactura(env, db, inv.stripe_invoice_id);
       return { result: "aplicado" };
     }
     case "charge.dispute.created":
+    case "charge.dispute.updated":
     case "charge.dispute.closed": {
-      const inv = await db.prepare("SELECT membership_id FROM billing_invoices WHERE charge_id = ?").bind(obj.charge || "").first();
-      await audit(db, "stripe", event.type === "charge.dispute.created" ? "disputa_abierta" : "disputa_cerrada", inv ? inv.membership_id : null, obj.id, `estado: ${obj.status || "-"}`);
+      if (!(await tablasListas(db))) {
+        const inv = await db.prepare("SELECT membership_id FROM billing_invoices WHERE charge_id = ?").bind(obj.charge || "").first();
+        if (event.type !== "charge.dispute.updated") await audit(db, "stripe", event.type === "charge.dispute.created" ? "disputa_abierta" : "disputa_cerrada", inv ? inv.membership_id : null, obj.id, `estado: ${obj.status || "-"}`);
+        return { result: "aplicado" };
+      }
+      /* Estado actual desde la API (un aviso antiguo no pisa uno más nuevo). */
+      const d = await stripeRequest(env, "GET", `/v1/disputes/${obj.id}`, {}).catch(() => obj);
+      const inv = await registrarDisputa(db, d, event.livemode);
+      const accion = event.type === "charge.dispute.created" ? "disputa_abierta" : event.type === "charge.dispute.closed" ? "disputa_cerrada" : "disputa_actualizada";
+      await auditUnaVez(db, accion, inv ? inv.membership_id : null, d.id, `estado: ${d.status || "-"}`);
+      /* Disputa abierta o perdida: la mensualidad no cuenta; ganada: vuelve a contar. */
+      if (inv) await reevaluarPorFactura(env, db, inv.stripe_invoice_id);
       return { result: "aplicado" };
     }
     default:
@@ -889,7 +929,41 @@ export async function conciliar(env, db, { desde = Math.floor(Date.now() / 1000)
     if (r && r.stripe_fee != null) res.comisiones++;
   }
   await db.prepare("UPDATE billing_payment_links SET status = 'vencido' WHERE status = 'pendiente' AND expires_at <= ?").bind(nowIso()).run();
-  await audit(db, "sistema", "conciliacion", null, null, `revisadas ${res.revisadas}, corregidas ${res.corregidas}, alertas ${res.alertas}, comisiones ${res.comisiones}, facturas recuperadas ${res.facturas_recuperadas}, devoluciones recuperadas ${res.devoluciones_recuperadas}, facturas actualizadas ${res.facturas_actualizadas}`);
+  /* Mes 13: disputas cuyo aviso se perdió y revisión de cada contratación
+     vigente (concede, aplica o anula el beneficio que falte). */
+  res.disputas = 0;
+  res.fidelidad = { revisadas: 0, aplicadas: 0, errores: 0 };
+  if (await tablasListas(db)) {
+    after = undefined;
+    for (let p = 0; p < maxPaginas; p++) {
+      const page = await stripeRequest(env, "GET", "/v1/disputes", { limit: 100, created: { gte: desde }, ...(after ? { starting_after: after } : {}) }).catch(() => null);
+      if (!page) break;
+      for (const d of page.data || []) {
+        const ya = await db.prepare("SELECT status FROM billing_disputes WHERE stripe_dispute_id = ?").bind(d.id).first();
+        if (ya && ya.status === d.status) continue;
+        const inv = await registrarDisputa(db, d, d.livemode);
+        if (inv) {
+          res.disputas++;
+          await auditUnaVez(db, "disputa_recuperada", inv.membership_id, d.id, `estado: ${d.status || "-"}`);
+        }
+      }
+      if (!page.has_more || !(page.data || []).length) break;
+      after = page.data[page.data.length - 1].id;
+    }
+    const vigentes = await db.prepare(`SELECT stripe_subscription_id FROM billing_subscriptions WHERE status IN (${enLista(SUSCRIPCION_CONTRATADA)})`).bind(...SUSCRIPCION_CONTRATADA).all();
+    for (const v of vigentes.results || []) {
+      res.fidelidad.revisadas++;
+      try {
+        const r = await evaluarFidelidad(env, db, v.stripe_subscription_id, { puedeCobrar });
+        if (r.estado === "aplicado") res.fidelidad.aplicadas++;
+      } catch (e) {
+        res.fidelidad.errores++;
+        res.alertas++;
+        await registrarErrorStripe(db, { accion: "error_fidelidad", objectId: v.stripe_subscription_id, error: e });
+      }
+    }
+  }
+  await audit(db, "sistema", "conciliacion", null, null, `revisadas ${res.revisadas}, corregidas ${res.corregidas}, alertas ${res.alertas}, comisiones ${res.comisiones}, facturas recuperadas ${res.facturas_recuperadas}, devoluciones recuperadas ${res.devoluciones_recuperadas}, facturas actualizadas ${res.facturas_actualizadas}, disputas ${res.disputas}, mes 13 revisadas ${res.fidelidad.revisadas}`);
   return res;
 }
 

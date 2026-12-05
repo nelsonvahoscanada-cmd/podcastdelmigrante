@@ -417,7 +417,9 @@ test("página de pago: aviso de intento anterior y portal como recuperación, si
 });
 
 test("netos por factura: antes y después de devoluciones (proporción sin impuestos)", () => {
-  assert.deepEqual(netosFactura({ status: "paid", subtotal: 2499, total: 2624, amount_refunded: 2624, stripe_fee: 106 }), [2393, 2499, -106]);
-  assert.deepEqual(netosFactura({ status: "paid", subtotal: 2499, total: 2499, amount_refunded: 0, stripe_fee: 122 }), [2377, 0, 2377]);
-  assert.deepEqual(netosFactura({ status: "open", subtotal: 2499, total: 2499, stripe_fee: null }), [null, null, null]);
+  assert.deepEqual(netosFactura({ status: "paid", subtotal: 2499, tax: 125, total: 2624, amount_refunded: 2624, stripe_fee: 106 }), [2393, 2499, -106]);
+  assert.deepEqual(netosFactura({ status: "paid", subtotal: 2499, tax: 0, total: 2499, amount_refunded: 0, stripe_fee: 122 }), [2377, 0, 2377]);
+  assert.deepEqual(netosFactura({ status: "open", subtotal: 2499, tax: 0, total: 2499, stripe_fee: null }), [null, null, null]);
+  /* Mes 13 gratuito: factura de $0 (subtotal 24.99, descuento 100 %): sin ingreso, sin comisión */
+  assert.deepEqual(netosFactura({ status: "paid", subtotal: 2499, tax: 0, total: 0, amount_paid: 0, amount_refunded: 0, stripe_fee: null }), [0, 0, 0]);
 });

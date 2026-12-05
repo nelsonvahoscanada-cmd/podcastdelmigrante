@@ -71,6 +71,9 @@ export const STRIPE_API_VERSION = "2025-01-27.acacia";
 export const EXPANSIONES_VALIDAS = {
   invoice: ["charge", "charge.balance_transaction", "payment_intent"],
   charge: ["balance_transaction", "refunds"],
+  /* En acacia, subscription.discounts trae solo identificadores: para saber el
+     cupón (mes 13) hay que expandirlo. */
+  subscription: ["discounts"],
 };
 
 /* Llamada a la API. `idempotencyKey` evita cobros u objetos duplicados si la

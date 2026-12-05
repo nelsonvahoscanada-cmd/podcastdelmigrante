@@ -100,13 +100,13 @@ afterEach(() => {
 });
 
 /* ---------------------------------------------------------------- Migración */
-test("migración 0006: no destructiva, repetible y con los perfiles protegidos BIZ-001 a BIZ-005", () => {
+test("migraciones 0006 y 0008: no destructivas, repetibles y con los perfiles protegidos BIZ-001 a BIZ-005", () => {
   const sql = readFileSync(new URL("../db/directorio/0006_facturacion.sql", import.meta.url), "utf8");
   const ejecutable = sql.replace(/--[^\n]*/g, "");
   assert.doesNotMatch(ejecutable, /\b(DROP|DELETE|ALTER|UPDATE)\b/i, "sin sentencias destructivas fuera de comentarios");
   db()._db.exec(sql); /* repetirla no tiene efecto */
   assert.deepEqual(rows("SELECT business_id, reason FROM billing_protected ORDER BY business_id").map((r) => [r.business_id, r.reason]), [["BIZ-001", "fundador"], ["BIZ-002", "fundador"], ["BIZ-003", "cortesia"], ["BIZ-004", "cortesia"], ["BIZ-005", "institucional"]]);
-  assert.deepEqual(Object.fromEntries(rows("SELECT key, value FROM billing_settings").map((r) => [r.key, r.value])), { grace_days: "7", link_ttl_days: "7", delivery_business_days: "10", refund_window_days: "30" });
+  assert.deepEqual(Object.fromEntries(rows("SELECT key, value FROM billing_settings").map((r) => [r.key, r.value])), { grace_days: "7", link_ttl_days: "7", delivery_business_days: "10", refund_window_days: "30", loyalty_required_payments: "12" });
 });
 
 /* ------------------------------------------------- Protección de cortesías */

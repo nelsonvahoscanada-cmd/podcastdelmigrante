@@ -65,7 +65,7 @@
       tile(cad(r.mrr.centavos), "MRR actual", `${r.mrr.suscripciones} suscripciones de pago vigentes`),
       tile(cad(r.cancelacion_programada.centavos), "Cancelaciones programadas", `${r.cancelacion_programada.suscripciones} terminan al final de su período`),
       tile(cad(r.mrr_futuro.centavos), "MRR futuro previsto", "MRR actual − cancelaciones programadas"),
-      tile(cad(r.ingresos), "Ingresos cobrados", `Sin impuestos · ${r.facturas_pagadas} facturas`),
+      tile(cad(r.ingresos), "Ingresos brutos cobrados", `Sin impuestos, después de descuentos · ${r.facturas_pagadas - (r.facturas_cero || 0)} facturas cobradas`),
       tile(cad(r.impuestos), "Impuestos recaudados", "Se remiten: no son ingreso"),
       tile(cad(r.comisiones), "Comisiones de Stripe", "Comisión real de cada cobro"),
       tile(cad(r.neto_antes_devoluciones), "Neto antes de devoluciones", "Ingresos − comisiones"),
@@ -77,6 +77,11 @@
       tile(String(c.gracia_vencida), "Gracia vencida", "Beneficios suspendibles; el perfil no se borra", c.gracia_vencida ? "tile--alerta" : ""),
       tile(String(c.pagos_rechazados_periodo), "Pagos rechazados", "En el período"),
       tile(String(c.canceladas_periodo), "Canceladas", "Suscripciones terminadas en el período"),
+      tile(String(r.facturas_cero || 0), "Facturas de $0", `Mes 13 gratuito · ${cad(r.descuentos_fidelidad || 0)} en beneficios (no suman ingresos)`),
+      ...(r.fidelidad ? [
+        tile(String(r.fidelidad.concedidos), "Beneficios de fidelidad", `${r.fidelidad.aplicados} con la próxima mensualidad gratis · ${r.fidelidad.consumidos} disfrutados · ${r.fidelidad.anulados} anulados`),
+        tile(String(r.fidelidad.proximos.length), "Próximos al mes 13", `Con ${r.fidelidad.requeridas - 2} o más mensualidades elegibles pagadas`),
+      ] : []),
       tile(String(r.alertas_criticas || 0), "Alertas críticas", "Cobros o suscripciones duplicadas: revisión humana en la auditoría", r.alertas_criticas ? "tile--alerta" : ""),
       tile(String(r.alertas_cancelacion), "Alertas de cancelación", "Cancelaciones no pedidas: revisar en la auditoría", r.alertas_cancelacion ? "tile--alerta" : ""),
     ].join("");
@@ -97,7 +102,22 @@
   }
 
   function renderRenovaciones(items) {
-    $("#renovaciones").innerHTML = table(["Fecha", "Negocio", { t: "Importe sin impuestos", num: true }], items.map((s) => `<tr><td>${fmtDate(s.fecha)}</td><td>${esc(s.business_name)}<small>${esc(s.membership_id)}</small></td><td class="num">${cad(s.importe)}</td></tr>`), "Sin renovaciones en los próximos 30 días.");
+    $("#renovaciones").innerHTML = table(["Fecha", "Negocio", { t: "Importe sin impuestos", num: true }], items.map((s) => `<tr><td>${fmtDate(s.fecha)}</td><td>${esc(s.business_name)}<small>${esc(s.membership_id)}</small></td><td class="num">${cad(s.importe)}${s.mes_gratuito ? "<small>Mes 13 gratuito</small>" : ""}</td></tr>`), "Sin renovaciones en los próximos 30 días.");
+  }
+
+  const FID = { pendiente: "Concedido (aplicándose)", aplicado: "Próxima mensualidad gratis", consumido: "Mes 13 disfrutado", anulado: "Anulado" };
+  function renderFidelidad(f) {
+    const box = $("#fidelidad");
+    if (!box) return;
+    if (!f) {
+      box.innerHTML = '<p class="empty">La migración 0008 (mes 13 gratuito) no está aplicada en esta base.</p>';
+      return;
+    }
+    box.innerHTML = table(
+      ["Negocio", { t: "Mensualidades elegibles", num: true }, "Beneficio", "Próxima factura"],
+      f.proximos.map((p) => `<tr><td>${esc(p.business_name)}<small>${esc(p.membership_id)}</small></td><td class="num">${p.mensualidades} de ${p.requeridas}</td><td>${p.fidelidad ? badge(p.fidelidad === "aplicado" ? "al_dia" : "pendiente_pago", FID[p.fidelidad]) : "—"}</td><td>${fmtDate(p.proxima_factura)}</td></tr>`),
+      "Nadie está a dos mensualidades o menos del mes gratuito."
+    );
   }
 
   function renderPendientes(items) {
@@ -115,7 +135,7 @@
 
   function renderSuscripciones(items) {
     $("#suscripciones").innerHTML = table(
-      ["Negocio", "Editorial", "Financiero", "Próximo cobro", "Último pago", { t: "Precio", num: true }, "Acciones"],
+      ["Negocio", "Editorial", "Financiero", "Próximo cobro", "Último pago", { t: "Mensualidades", num: true }, { t: "Precio", num: true }, "Acciones"],
       items.map((s) => {
         const vigente = s.stripe_subscription_id && !["canceled", "incomplete_expired"].includes(s.status);
         const gracia = s.financiero === "en_gracia" ? ` <small>${s.dias_restantes} día(s) de gracia</small>` : s.beneficios_suspendibles ? " <small>Beneficios suspendibles</small>" : "";
@@ -127,7 +147,7 @@
         ].join("");
         return `<tr><td><strong>${esc(s.business_name)}</strong><small>${esc(s.membership_id)}${s.business_id ? " · " + esc(s.business_id) : ""}</small></td>
           <td>${badge(s.editorial || "pendiente", EDIT[s.editorial] || "—")}</td><td>${badge(s.financiero, FIN[s.financiero])}${gracia}</td>
-          <td>${s.status === "canceled" ? "—" : fmtDate(s.current_period_end)}</td><td>${fmtDate(s.ultimo_pago)}</td><td class="num">${cad(s.amount)}</td><td class="fac-actions">${acciones}</td></tr>`;
+          <td>${s.status === "canceled" ? "—" : fmtDate(s.current_period_end)}</td><td>${fmtDate(s.ultimo_pago)}</td><td class="num">${s.mensualidades == null ? "—" : `${s.mensualidades}${s.requeridas ? ` / ${s.requeridas}` : ""}`}${s.fidelidad ? `<small>${esc(FID[s.fidelidad] || s.fidelidad)}</small>` : ""}</td><td class="num">${cad(s.amount)}</td><td class="fac-actions">${acciones}</td></tr>`;
       }),
       "No hay suscripciones con estos filtros."
     );
@@ -139,10 +159,12 @@
       items.map((i) => `<tr><td>${i.hosted_invoice_url && /^https:\/\//.test(i.hosted_invoice_url) ? `<a href="${esc(i.hosted_invoice_url)}" target="_blank" rel="noopener noreferrer">${esc(i.number || i.stripe_invoice_id)}</a>` : esc(i.number || i.stripe_invoice_id)}</td>
         <td>${fmtDate(i.paid_at || i.created_at)}</td><td>${esc(i.business_name || "—")}</td><td>${badge(i.status === "paid" ? "al_dia" : i.status === "open" ? "pendiente_pago" : "sin_suscripcion", INV[i.status] || i.status)}</td><td>${esc(i.customer_province || "—")}</td>
         <td class="num">${cad(i.subtotal)}</td><td class="num">${cad(i.tax)}</td><td class="num">${cad(i.total)}</td><td class="num">${i.amount_refunded ? cad(i.amount_refunded) : "—"}</td>
-        <td class="num">${i.stripe_fee == null ? "pendiente" : cad(i.stripe_fee)}</td>${(() => {
+        <td class="num">${i.stripe_fee == null ? (i.status === "paid" && !i.amount_paid ? "—" : "pendiente") : cad(i.stripe_fee)}</td>${(() => {
+          if (i.status === "paid" && !i.total && !i.amount_paid) return '<td class="num">0.00 $</td><td class="num">0.00 $</td>'; /* mes 13 gratuito */
           if (i.status !== "paid" || i.stripe_fee == null) return '<td class="num">—</td><td class="num">—</td>';
-          const antes = (i.subtotal || 0) - i.stripe_fee;
-          const dev = i.total > 0 ? Math.round(((i.amount_refunded || 0) * (i.subtotal || 0)) / i.total) : i.amount_refunded || 0;
+          const base = (i.total || 0) - (i.tax || 0);
+          const antes = base - i.stripe_fee;
+          const dev = i.total > 0 ? Math.round(((i.amount_refunded || 0) * base) / i.total) : i.amount_refunded || 0;
           return `<td class="num">${cad(antes)}</td><td class="num">${cad(antes - dev)}</td>`;
         })()}</tr>`),
       "No hay facturas con estos filtros."
@@ -165,6 +187,8 @@
     $("#detalle").innerHTML = `
       <p><strong>${esc(m.id)}</strong>${m.business_id ? " · " + esc(m.business_id) : ""} · membresía ${esc(m.status)}${s ? ` · suscripción ${esc(s.status)}${s.cancel_at_period_end ? " (cancela al final del período)" : ""}` : ""}</p>
       <h3>Facturas</h3>${table(["Factura", "Estado", { t: "Total", num: true }, { t: "Comisión", num: true }, "Pagada"], d.facturas.map((i) => `<tr><td>${esc(i.number || i.stripe_invoice_id)}</td><td>${esc(i.status)}</td><td class="num">${cad(i.total)}</td><td class="num">${i.stripe_fee == null ? "pendiente" : cad(i.stripe_fee)}</td><td>${fmtDate(i.paid_at)}</td></tr>`), "Sin facturas.")}
+      ${d.fidelidad && d.fidelidad.length ? `<h3>Mes 13 gratuito</h3>${table(["Suscripción", "Estado", { t: "Elegibles", num: true }, "Concedido", "Factura de $0", "Anulación"], d.fidelidad.map((l) => `<tr><td>${esc(l.stripe_subscription_id)}</td><td>${esc(FID[l.status] || l.status)}</td><td class="num">${l.eligible_count}</td><td>${fmtDate(l.granted_at)}</td><td>${esc(l.free_invoice_id || "—")}</td><td>${esc(l.void_reason || "—")}</td></tr>`), "")}` : ""}
+      ${d.disputas && d.disputas.length ? `<h3>Disputas</h3>${table(["Disputa", "Factura", { t: "Importe", num: true }, "Estado"], d.disputas.map((x) => `<tr><td>${esc(x.stripe_dispute_id)}</td><td>${esc(x.stripe_invoice_id || "—")}</td><td class="num">${cad(x.amount)}</td><td>${esc(x.status)}</td></tr>`), "")}` : ""}
       <h3>Devoluciones</h3>${table(["Fecha", { t: "Importe", num: true }, "Motivo", "Solicitada por"], d.devoluciones.map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td class="num">${cad(r.amount)}</td><td>${esc(r.reason)}</td><td>${esc(r.requested_by)}</td></tr>`), "Sin devoluciones.")}
       <h3>Historia editorial y financiera</h3>${table(["Fecha", "Tipo", "Quién", "Acción", "Detalle"], d.eventos.map((e) => `<tr><td>${fmtDate(e.at, true)}</td><td>${esc(e.tipo)}</td><td>${esc(e.actor)}</td><td>${esc(e.action)}</td><td>${esc(e.detail || "")}</td></tr>`), "Sin eventos.")}`;
     $("#detalleCard").hidden = false;
@@ -191,6 +215,7 @@
       renderTiles(r);
       renderCats(r.clasificacion);
       renderRenovaciones(r.proximas_renovaciones);
+      renderFidelidad(r.fidelidad);
       renderPendientes(p.pendientes);
       renderSuscripciones(s.suscripciones);
       renderFacturas(f.facturas);
