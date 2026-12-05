@@ -20,7 +20,7 @@
 | 12 | Código: habilitar el modo real cambiando `LIVE_MODE_ALLOWED` en un PR revisado y autorizado | Claude, con autorización | Pendiente |
 | 14 | **Devoluciones con autorización humana** (política comercial aprobada el 01-12-2026): en modo real, Stripe exige la aprobación de una persona antes de ejecutar cualquier devolución. Además, el panel solo permite devolver a `BILLING_ADMIN_EMAILS`, con motivo escrito y el identificador `MEM-…`. Si Stripe la retiene, el panel lo indica | Dirección en Stripe | Pendiente de configurar en modo real |
 | 15 | **Cron diario de conciliación en el Worker de producción** (hoy solo existe en `env.pruebas`): pone y retira el cupón del mes 13 con la clave del panel | Claude, con autorización | Pendiente |
-| 16 | **Condiciones comerciales y textos legales** del Premium aprobados y publicados (`docs/legal/`) | Dirección y asesoría | Pendiente |
+| 16 | **Condiciones comerciales y textos legales** del Premium aprobados y publicados (borradores en el repositorio privado `podcastdelmigrante-interno`) | Dirección y asesoría | Pendiente |
 | 13 | Fases 3 a 6 verificadas en **TEST real** (29-11-2026): pago con 3-D Secure, renovación, rechazo, gracia, recuperación, cancelación, reintentos agotados, devolución, conciliación y panel | Claude y dirección | Hecho |
 
 ## 2. Orden de fusión y despliegue

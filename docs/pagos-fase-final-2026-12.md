@@ -250,8 +250,10 @@ Las respuestas deben fijarse antes de publicar los textos legales (§7).
 - Ambas páginas deben ampliarse **antes** de abrir los pagos reales.
 
 **Borradores preparados (no publicados):**
-- `docs/legal/borrador-premium-terminos-privacidad-es.md`, en español;
-- `docs/legal/borrador-premium-terms-privacy-en-ca.md`, en inglés canadiense.
+- `borrador-premium-terminos-privacidad-es.md`, en español;
+- `borrador-premium-terms-privacy-en-ca.md`, en inglés canadiense.
+
+Por la regla del repositorio (`tests/publicacion.test.mjs`), los borradores legales **no** se guardan en este repositorio público. Van en el repositorio privado `podcastdelmigrante-interno`, en la carpeta `legal/`.
 
 Requieren:
 1. las decisiones del §6;
@@ -404,7 +406,7 @@ Protecciones contra un cargo accidental (todas activas):
 
 ## 10. Plan exacto de integración LIVE (cada paso requiere autorización expresa)
 
-1. **Aprobar** las condiciones del §6 y los textos del §7. Publicar los textos legales en un PR propio.
+1. **Aprobar** las condiciones del §6 y los textos del §7. Publicar los textos legales aprobados en `/terminos` y `/privacidad` con un PR propio.
 2. **Stripe (Dirección):** §8.1 a §8.8. Comprobar la configuración de Diana: portal, Smart Retries y correo de soporte.
 3. **Copia de seguridad:** marcador de Time Travel de D1 de `podcastdelmigrante-directorio`, anotado.
 4. **Fusionar el PR #143** con `PAGOS_ABIERTOS` sin definir: el código queda desplegado y los pagos cerrados.
