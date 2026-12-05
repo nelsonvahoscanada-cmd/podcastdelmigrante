@@ -1,31 +1,33 @@
 # Pagos del Perfil Premium: preparación para producción
 
-**Estado: producción NO activada.** Este documento reúne lo pendiente, el orden de despliegue y la recuperación ante errores. Nada aquí se ejecuta sin autorización expresa de la dirección.
+**Estado: producción NO activada.** Actualizado el 05-12-2026 (fase final: mes 13 gratuito, disputas, configuración de Stripe LIVE hecha por Diana; ver `docs/pagos-fase-final-2026-12.md`). Este documento reúne lo pendiente, el orden de despliegue y la recuperación ante errores. Nada aquí se ejecuta sin autorización expresa de la dirección.
 
 ## 1. Requisitos para activar producción
 
 | # | Requisito | Responsable | Estado |
 |---|---|---|---|
-| 1 | Completar la **tarea obligatoria pendiente** de la cuenta de Stripe (verificación del director) | Dirección | Pendiente |
-| 2 | **Obligaciones fiscales** (GST/HST/PST) confirmadas con el contador: registro y provincias | Dirección y contador | Pendiente |
-| 3 | Precio en **modo real**: 24.99 CAD mensual, con comportamiento fiscal **Exclusive** (impuestos aparte; solo se fija una vez) | Dirección en Stripe | Pendiente |
+| 1 | Completar la **tarea obligatoria pendiente** de la cuenta de Stripe (verificación del director) | Dirección | Hecho (Diana, 12-2026: empresa verificada, transferencias a RBC en CAD) |
+| 2 | **Obligaciones fiscales** (GST/HST/PST) confirmadas con el contador: registro y provincias | Dirección y contador | Decisión vigente: **no se recauda GST/HST por ahora**. La arquitectura queda lista para activarlo (`STRIPE_AUTOMATIC_TAX=1`) |
+| 3 | Precio en **modo real**: 24.99 CAD mensual (`price_1UhgY82YP6njtwDVQ6ll5XY0`, `premium_mensual_cad`) | Dirección en Stripe | Creado. **Falta comprobar** su comportamiento fiscal (Inclusive / Exclusive / sin definir): ver `docs/pagos-fase-final-2026-12.md` §8.6. No crear un precio duplicado |
 | 4 | **Stripe Tax**: registros por provincia y activación; después, `STRIPE_AUTOMATIC_TAX=1` y una prueba de extremo a extremo con impuestos en AB, ON, QC y BC | Dirección y Claude | Pendiente |
 | 5 | **Identidad pública en Stripe** (Settings → Business → Public details): nombre comercial, descriptor del extracto bancario, correo y teléfono de soporte, dirección | Dirección | Revisar |
 | 6 | **Correos de Stripe al cliente** (Settings → Customer emails): recibos y facturas de pagos exitosos, pagos fallidos y reembolsos; probarlos con una dirección propia | Dirección | Pendiente |
-| 7 | **Portal del cliente** en modo real, con la misma configuración del de prueba (paso 2 de la guía) | Dirección | Pendiente |
-| 8 | **Revenue recovery** en modo real: 8 reintentos en 2 semanas y, al agotarse, cancelar la suscripción (verificado en TEST: a los 8 días sigue `past_due`; a los 16, cancelada) | Dirección | Pendiente |
+| 7 | **Portal del cliente** en modo real, con la misma configuración del de prueba (paso 2 de la guía) | Dirección | Hecho (Diana): método de pago, facturas, cancelar al final del período, avisos |
+| 8 | **Revenue recovery** en modo real: 8 reintentos en 2 semanas y, al agotarse, cancelar la suscripción (verificado en TEST: a los 8 días sigue `past_due`; a los 16, cancelada) | Dirección | Hecho (Diana) |
 | 9 | **Claves restringidas de modo real** con los permisos mínimos (sección 3), guardadas como secretos solo en Production | Dirección | Pendiente |
-| 10 | **Webhook de modo real** a `https://podcastdelmigrante.com/pagos/webhook`, con los mismos 14 eventos (los 12 de TEST más `invoice.voided` e `invoice.marked_uncollectible`) y la versión `2025-01-27.acacia` | Dirección | Pendiente |
-| 11 | **Base de producción**: aplicar `0006_facturacion.sql` y `0007_suscripcion_contratada.sql` en orden, con verificación previa y posterior | Dirección y Claude | Pendiente (requiere autorización) |
+| 10 | **Webhook de modo real** a `https://podcastdelmigrante.com/pagos/webhook`, con los **15 eventos** de `EVENTOS` en `functions/_lib/pagos.js` (lista exacta en `docs/pagos-fase-final-2026-12.md` §8.7) y la versión `2025-01-27.acacia` | Dirección | Pendiente |
+| 11 | **Base de producción**: aplicar `0006_facturacion.sql`, `0007_suscripcion_contratada.sql` y `0008_fidelidad_mes13.sql` en orden, con verificación previa y posterior | Dirección y Claude | Pendiente (requiere autorización) |
 | 12 | Código: habilitar el modo real cambiando `LIVE_MODE_ALLOWED` en un PR revisado y autorizado | Claude, con autorización | Pendiente |
 | 14 | **Devoluciones con autorización humana** (política comercial aprobada el 01-12-2026): en modo real, Stripe exige la aprobación de una persona antes de ejecutar cualquier devolución. Además, el panel solo permite devolver a `BILLING_ADMIN_EMAILS`, con motivo escrito y el identificador `MEM-…`. Si Stripe la retiene, el panel lo indica | Dirección en Stripe | Pendiente de configurar en modo real |
+| 15 | **Cron diario de conciliación en el Worker de producción** (hoy solo existe en `env.pruebas`): pone y retira el cupón del mes 13 con la clave del panel | Claude, con autorización | Pendiente |
+| 16 | **Condiciones comerciales y textos legales** del Premium aprobados y publicados (`docs/legal/`) | Dirección y asesoría | Pendiente |
 | 13 | Fases 3 a 6 verificadas en **TEST real** (29-11-2026): pago con 3-D Secure, renovación, rechazo, gracia, recuperación, cancelación, reintentos agotados, devolución, conciliación y panel | Claude y dirección | Hecho |
 
 ## 2. Orden de fusión y despliegue
 
 1. **No fusionar el PR #142 por separado.** El PR #143 contiene todo el núcleo y todas las correcciones posteriores. Recomendación: cerrar #142 sin fusionar, documentándolo, y fusionar solo #143.
 2. Fusionar #143 en `main` **con `PAGOS_ABIERTOS` sin definir en Production**: el código queda desplegado pero los pagos permanecen cerrados (`/pagos/*` responde 503).
-3. Aplicar las migraciones 0006 y 0007 en la base de producción (requisito 11).
+3. Aplicar las migraciones 0006, 0007 y 0008 en la base de producción (requisito 11).
 4. Configurar Production en Cloudflare Pages: `PAGOS_DB` (binding a la base de producción), `STRIPE_SECRET_KEY` (clave real del sitio), `STRIPE_WEBHOOK_SECRET` (webhook real), `STRIPE_PRICE_ID` (precio real), `STRIPE_PORTAL_LOGIN_URL` (portal real), `PAGOS_MODO` y `PAGOS_SITE_ORIGIN=https://podcastdelmigrante.com`.
 5. Desplegar el PR que habilita el modo real (requisito 12).
 6. Abrir los pagos (`PAGOS_ABIERTOS=1`) y hacer **un pago real de 24.99 CAD de la propia empresa**, devolverlo después, y comprobarlo con el verificador.
@@ -44,8 +46,11 @@
 | Balance | Read | Leer la comisión real (transacción de saldo) |
 | PaymentIntents | Read | Identificar el pago de la factura |
 | Customers | Read | Reutilizar el cliente existente al reintentar un pago |
+| Disputes | Read | Leer el estado real de una disputa (mes 13: una mensualidad en disputa no cuenta) |
 
-**Clave del panel** (Worker): la del sitio, más **Subscriptions: Write** (cancelar o reactivar, y cancelación inmediata al devolver) y **Refunds: Write** (devolución del primer pago).
+La clave del sitio **no** escribe suscripciones ni cupones: el mes 13 lo pone el panel (`FIDELIDAD_STRIPE_DESDE_WEBHOOK` sin definir).
+
+**Clave del panel** (Worker): la del sitio, más **Subscriptions: Write** (cancelar o reactivar, cancelación inmediata al devolver, y poner o retirar el descuento del mes 13), **Refunds: Write** (devolución del primer pago) y **Coupons: Write** (crear una sola vez el cupón `pdm-fidelidad-mes-13` si no existe; si la Dirección lo crea a mano, basta **Coupons: Read**).
 
 **Claves solo de TEST para la verificación automática:**
 
@@ -120,7 +125,7 @@ Cada paso termina con su comprobación. Si una comprobación falla, se detiene y
 9. **Webhook real:**
    - destino `https://podcastdelmigrante.com/pagos/webhook`;
    - versión `2025-01-27.acacia`;
-   - 14 eventos y payload *Snapshot*;
+   - 15 eventos y payload *Snapshot*;
    - su secreto `whsec_…` se guarda como secreto de Production.
 
 **Regla de datos (decisión de la Dirección, 29-11-2026):** la facturación de producción empieza **desde cero**.
@@ -134,7 +139,7 @@ Cada paso termina con su comprobación. Si una comprobación falla, se detiene y
 10. Cerrar el PR #142 sin fusionar. Fusionar el PR #143 con `PAGOS_ABIERTOS` sin definir: los pagos siguen cerrados (503).
 11. Base de producción, según `docs/pagos-migracion-produccion.md` (comprobaciones antes y después, y vuelta atrás):
     - copia de seguridad (Time Travel de D1);
-    - aplicar `0006_facturacion.sql` y después `0007_suscripcion_contratada.sql`;
+    - aplicar `0006_facturacion.sql`, después `0007_suscripcion_contratada.sql` y después `0008_fidelidad_mes13.sql`;
     - comprobar tablas, índices y triggers;
     - comprobar que BIZ-001 a BIZ-005 y las cortesías no cambiaron.
 12. Variables de Production en Pages:
@@ -187,5 +192,5 @@ La clave `panel-facturacion-test` puede seguir viva mientras exista el panel de 
 | Webhook fallando | En Stripe, Webhooks → *Disable* el destino; Stripe guarda los eventos 3 días | Corregir, reactivar y reenviar los eventos; la conciliación recupera lo perdido |
 | Clave comprometida | Stripe → API keys → *Roll key*; actualizar el secreto en Cloudflare | Revisar los registros de Stripe por `Request-Id` |
 | Error de código | Revertir el PR en GitHub (nuevo PR de reversión); Pages vuelve a desplegar | Las tablas `billing_*` se conservan; ningún perfil depende de ellas |
-| Migración | 0006 y 0007 solo añaden tablas e índices. Reversión de la 0007 según su comentario; Time Travel de D1 para volver a un punto anterior | Nunca borrar registros financieros |
+| Migración | 0006, 0007 y 0008 solo añaden tablas, índices y triggers. Reversión de la 0007 según su comentario; Time Travel de D1 para volver a un punto anterior | Nunca borrar registros financieros |
 | Panel inaccesible | Revisar Access y `ADMIN_EMAILS`; el sitio y los cobros no dependen del panel | — |

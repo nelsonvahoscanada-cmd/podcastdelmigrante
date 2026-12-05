@@ -1,4 +1,4 @@
-# Migraciones 0006 y 0007 en la base de PRODUCCIÓN: procedimiento
+# Migraciones 0006, 0007 y 0008 en la base de PRODUCCIÓN: procedimiento
 
 **Estado:** preparado, **no ejecutado**. Se ejecuta solo con la autorización expresa de la dirección (bloque C de `docs/pagos-produccion.md`, sección 7).
 
@@ -39,6 +39,7 @@ Resultado esperado:
 ```
 npx wrangler d1 execute podcastdelmigrante-directorio --remote --file db/directorio/0006_facturacion.sql
 npx wrangler d1 execute podcastdelmigrante-directorio --remote --file db/directorio/0007_suscripcion_contratada.sql
+npx wrangler d1 execute podcastdelmigrante-directorio --remote --file db/directorio/0008_fidelidad_mes13.sql
 ```
 
 ## 3. Después (solo lectura)
@@ -51,12 +52,12 @@ Resultado esperado:
 
 | Campo | Valor esperado |
 |---|---|
-| tablas | 9 |
-| triggers | 3 |
+| tablas | 11 (9 de 0006 + `billing_loyalty` y `billing_disputes` de 0008) |
+| triggers | 4 (3 de 0006 + `trg_billing_loyalty_guard` de 0008) |
 | indice_0007 | 1 |
 | indice_antiguo | 0 |
 | protegidos | 5 |
-| parametros | `grace_days=7`, `link_ttl_days=7`, `delivery_business_days=10`, `refund_window_days=30` |
+| parametros | `grace_days=7`, `link_ttl_days=7`, `delivery_business_days=10`, `refund_window_days=30`, `loyalty_required_payments=12` |
 | movimientos | 0 (empieza desde cero) |
 | solicitudes y membresias | los mismos números del paso 1 |
 
@@ -67,7 +68,7 @@ Cualquier diferencia detiene el proceso. Los pagos siguen cerrados mientras `PAG
 - **Si algo falla antes de cualquier cobro:** las tablas nuevas están vacías y nada depende de ellas. Basta con borrar los objetos `billing_*`:
 
   ```
-  npx wrangler d1 execute podcastdelmigrante-directorio --remote --command "DROP TRIGGER IF EXISTS trg_billing_link_guard; DROP TRIGGER IF EXISTS trg_billing_customer_guard; DROP TRIGGER IF EXISTS trg_billing_subscription_guard; DROP TABLE IF EXISTS billing_audit; DROP TABLE IF EXISTS billing_events; DROP TABLE IF EXISTS billing_refunds; DROP TABLE IF EXISTS billing_invoices; DROP TABLE IF EXISTS billing_subscriptions; DROP TABLE IF EXISTS billing_customers; DROP TABLE IF EXISTS billing_payment_links; DROP TABLE IF EXISTS billing_protected; DROP TABLE IF EXISTS billing_settings;"
+  npx wrangler d1 execute podcastdelmigrante-directorio --remote --command "DROP TRIGGER IF EXISTS trg_billing_loyalty_guard; DROP TABLE IF EXISTS billing_disputes; DROP TABLE IF EXISTS billing_loyalty; DROP TRIGGER IF EXISTS trg_billing_link_guard; DROP TRIGGER IF EXISTS trg_billing_customer_guard; DROP TRIGGER IF EXISTS trg_billing_subscription_guard; DROP TABLE IF EXISTS billing_audit; DROP TABLE IF EXISTS billing_events; DROP TABLE IF EXISTS billing_refunds; DROP TABLE IF EXISTS billing_invoices; DROP TABLE IF EXISTS billing_subscriptions; DROP TABLE IF EXISTS billing_customers; DROP TABLE IF EXISTS billing_payment_links; DROP TABLE IF EXISTS billing_protected; DROP TABLE IF EXISTS billing_settings;"
   ```
 
   Comprobar que el número de tablas `billing_%` es 0 y que solicitudes y membresías no cambiaron.
