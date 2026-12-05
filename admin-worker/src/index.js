@@ -52,7 +52,8 @@ import { deletionState, scheduleDeletion, cancelDeletion, executeDeletion, listD
 import { emailConfig, sendReportEmail, MAX_BODY_BYTES } from "./reportes.js";
 import { overview, createInvitation, revokeInvitation, renewInvitation, prepareSchema, membershipAction, membershipHistory } from "./membresias.js";
 import * as F from "./facturacion.js";
-import { conciliar } from "../../functions/_lib/pagos.js";
+import { conciliar, puedeCobrar } from "../../functions/_lib/pagos.js";
+import { revisionFidelidad } from "../../functions/_lib/fidelidad.js";
 
 const SITE_ORIGIN = "https://podcastdelmigrante.com";
 
@@ -277,12 +278,23 @@ export default {
     return withSecurity(await env.ASSETS.fetch(request));
   },
 
-  /* Conciliación automática diaria (Cron Trigger, solo en el entorno de
-     pruebas: [env.pruebas.triggers] en wrangler.toml). Sin PAGOS_DB o sin una
-     clave de prueba no hace nada. */
+  /* Tareas programadas (Cron Triggers; hoy solo en el entorno de pruebas:
+     [env.pruebas.triggers] en wrangler.toml). Sin PAGOS_DB o sin una clave
+     válida para el modo configurado no hacen nada.
+       F.CRON_FIDELIDAD (cada hora, «47 * * * *»): revisión del mes 13
+         (pone o retira el cupón; latido para detectar un cron detenido).
+       cualquier otro (diario, «17 9 * * *»): conciliación completa con Stripe. */
   async scheduled(event, env, ctx) {
     if (F.billingConfig(env, { necesitaStripe: true }).length) {
-      console.log("Conciliación omitida: facturación no configurada en este panel");
+      console.log("Tarea programada omitida: facturación no configurada en este panel");
+      return;
+    }
+    if (event && event.cron === F.CRON_FIDELIDAD) {
+      ctx.waitUntil(
+        revisionFidelidad(env, env.PAGOS_DB, { puedeCobrar })
+          .then((r) => console.log("Revisión del mes 13", JSON.stringify(r)))
+          .catch((e) => console.error("Revisión del mes 13 con error", (e && (e.code || e.status)) || "error"))
+      );
       return;
     }
     ctx.waitUntil(

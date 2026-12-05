@@ -19,7 +19,7 @@
     aquí (mensaje claro) y en la base (triggers de 0006).
 */
 import { stripeRequest, StripeError, EXPANSIONES_VALIDAS, STRIPE_API_VERSION } from "./stripe.js";
-import { evaluarFidelidad, registrarFacturaGratuita, registrarDisputa, tablasListas, fidelidadDesdeWebhook } from "./fidelidad.js";
+import { evaluarFidelidad, registrarFacturaGratuita, registrarDisputa, tablasListas, fidelidadDesdeWebhook, detectarCobroMesGratuito, alertarPendientesAtascados } from "./fidelidad.js";
 
 export const PRICE_CENTS = 2499;
 export const CURRENCY = "cad";
@@ -558,8 +558,11 @@ async function aplicar(env, db, event, obj) {
         /* Mes 13: la factura de $0 es el comprobante del mes gratuito; cada
            mensualidad pagada puede completar las 12 elegibles. */
         if (await tablasListas(db)) {
-          await registrarFacturaGratuita(db, { ...inv, billing_reason: inv.billing_reason || obj.billing_reason }, subId);
+          const invMes = { ...inv, billing_reason: inv.billing_reason || obj.billing_reason };
+          await registrarFacturaGratuita(db, invMes, subId);
+          await detectarCobroMesGratuito(db, invMes, subId);
           await evaluarFidelidad(env, db, subId, { puedeCobrar, escribirEnStripe: fidelidadDesdeWebhook(env) });
+          await alertarPendientesAtascados(db);
         }
       }
       return { result: "aplicado" };

@@ -340,6 +340,22 @@ test("conciliación diaria programada: completa comisiones pendientes y vence en
   assert.equal(S.calls.length, before);
 });
 
+test("cron horario del mes 13: solo la revisión de fidelidad (no la conciliación completa), con latido; sin configuración no hace nada", async () => {
+  const antes = S.calls.length;
+  const waits = [];
+  await worker.scheduled({ cron: "47 * * * *" }, env, { waitUntil: (pr) => waits.push(pr) });
+  await Promise.all(waits);
+  assert.ok(row("SELECT value FROM billing_settings WHERE key = 'fidelidad_revision_at'"), "latido de la revisión horaria");
+  assert.equal(S.calls.slice(antes).filter((c) => c.method === "GET" && c.path === "/v1/subscriptions").length, 0, "no lista suscripciones como la conciliación diaria");
+  const r = (await get("/api/facturacion/resumen")).body;
+  assert.equal(r.fidelidad.salud.revision_atrasada, false);
+  const sinPagos = baseEnv();
+  delete sinPagos.PAGOS_DB;
+  const w2 = [];
+  await worker.scheduled({ cron: "47 * * * *" }, sinPagos, { waitUntil: (pr) => w2.push(pr) });
+  assert.equal(w2.length, 0);
+});
+
 test("detalle y auditoría: historia editorial y financiera con el actor de cada acción", async () => {
   const p = await pagar("SOL-20261127-JJJJJ1");
   const d = (await get(`/api/facturacion/membresias/${p.membershipId}`)).body;

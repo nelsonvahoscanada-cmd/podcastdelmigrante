@@ -74,6 +74,7 @@ export const EXPANSIONES_VALIDAS = {
   /* En acacia, subscription.discounts trae solo identificadores: para saber el
      cupón (mes 13) hay que expandirlo. */
   subscription: ["discounts"],
+  subscription_revision: ["discounts", "latest_invoice"],
 };
 
 /* Llamada a la API. `idempotencyKey` evita cobros u objetos duplicados si la

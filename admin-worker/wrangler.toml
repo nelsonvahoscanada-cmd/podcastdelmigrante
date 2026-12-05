@@ -28,6 +28,18 @@ not_found_handling = "none"
 # que verifica la identidad antes de entregar cualquier archivo.
 run_worker_first = true
 
+# ---------------------------------------------------------------------------
+# PRODUCCIÓN — tareas programadas de facturación: PREPARADAS, NO ACTIVAS.
+# Se activan en el PR propio del panel de producción, con autorización
+# expresa y DESPUÉS de conectar PAGOS_DB y la clave restringida del panel
+# (docs/pagos-fase-final-2026-12.md §10 y docs/pagos-cron-produccion.md).
+# Mientras el panel de producción no tenga PAGOS_DB ni STRIPE_SECRET_KEY, el
+# manejador scheduled() no hace nada aunque el cron estuviera activo.
+#
+# [triggers]
+# crons = ["17 9 * * *", "47 * * * *"]
+# ---------------------------------------------------------------------------
+
 # MISMA base D1 que usa podcastdelmigrante-analytics. Este Worker solo
 # ejecuta SELECT de agregados.
 [[d1_databases]]
@@ -85,9 +97,11 @@ routes = [
   { pattern = "admin-pruebas.podcastdelmigrante.com", custom_domain = true }
 ]
 
-# Conciliación automática diaria con Stripe (modo de prueba): 09:17 UTC.
+# Tareas programadas (modo de prueba):
+#   «17 9 * * *»  conciliación completa diaria con Stripe (09:17 UTC)
+#   «47 * * * *»  revisión del mes 13 cada hora (CRON_FIDELIDAD en src/facturacion.js)
 [env.pruebas.triggers]
-crons = ["17 9 * * *"]
+crons = ["17 9 * * *", "47 * * * *"]
 
 [[env.pruebas.d1_databases]]
 binding = "DIRECTORIO_DB"

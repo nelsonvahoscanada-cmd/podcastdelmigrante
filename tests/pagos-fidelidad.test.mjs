@@ -470,3 +470,106 @@ test("permisos mínimos: sin habilitarlo, el webhook del sitio no escribe en Str
   assert.equal(loyalty(sub.id).status, "anulado");
   assert.equal((S.subscriptions.get(sub.id).discounts || []).length, 0, "retirado por el panel");
 });
+
+/* ------------------------------------------- Revisión horaria (cron del panel) */
+test("revisión horaria: aplica el pendiente, retira tras una devolución, repone un cupón quitado a mano y registra un mes gratuito sin aviso", async () => {
+  delete env.FIDELIDAD_STRIPE_DESDE_WEBHOOK;
+  const { sub } = await contratar();
+  const renov = await renovar(sub.id, 11);
+  assert.equal(loyalty(sub.id).status, "pendiente");
+  let r = await F.revisionFidelidad(env, db(), { puedeCobrar: P.puedeCobrar });
+  assert.equal(r.aplicadas, 1);
+  assert.equal(loyalty(sub.id).status, "aplicado");
+  assert.ok(row("SELECT value FROM billing_settings WHERE key = ?", F.LATIDO_CLAVE).value, "latido registrado");
+  /* Repetirla no hace nada más (idempotente) */
+  r = await F.revisionFidelidad(env, db());
+  assert.equal(r.aplicadas, 0);
+  assert.equal(descuentosPuestos(), 1);
+
+  /* Alguien quita el cupón en el Dashboard: se repone y queda alerta */
+  S.subscriptions.get(sub.id).discounts = [];
+  r = await F.revisionFidelidad(env, db());
+  assert.equal(r.reaplicadas, 1);
+  assert.equal((S.subscriptions.get(sub.id).discounts || []).length, 1);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'alerta_fidelidad_cupon_ausente'"), 1);
+
+  /* Devolución: el sitio solo deja constancia; la revisión horaria retira el cupón */
+  const septima = renov[5];
+  S.refunds.push({ id: "re_FIDHORA01", object: "refund", amount: 2499, currency: "cad", status: "succeeded", charge: septima.charge, payment_intent: septima.payment_intent, created: S.ahora() });
+  await sendEvent(event("charge.refunded", { id: septima.charge, payment_intent: septima.payment_intent, amount_refunded: 2499 }));
+  assert.equal(loyalty(sub.id).status, "aplicado");
+  r = await F.revisionFidelidad(env, db());
+  assert.equal(r.retiradas, 1);
+  assert.equal(loyalty(sub.id).status, "anulado");
+  assert.equal((S.subscriptions.get(sub.id).discounts || []).length, 0);
+
+  /* Se completa de nuevo; el mes gratuito llega y su aviso se pierde: la revisión registra el comprobante */
+  await renovar(sub.id, 1);
+  await F.revisionFidelidad(env, db());
+  assert.equal(loyalty(sub.id).status, "aplicado");
+  const gratis = S.renovar(sub.id); /* sin enviar el webhook */
+  assert.equal(gratis.total, 0);
+  r = await F.revisionFidelidad(env, db());
+  assert.equal(r.comprobantes, 1);
+  assert.equal(loyalty(sub.id).status, "consumido");
+  assert.equal(loyalty(sub.id).free_invoice_id, gratis.id);
+  assert.equal(descuentosPuestos(), 3, "aplicación, reposición y nueva concesión: cada una con su propia clave idempotente");
+  assert.equal(new Set(S.calls.filter((c) => c.idem && /^fidelidad-mes13-/.test(c.idem)).map((c) => c.idem)).size, 3);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'fidelidad_mes_gratuito'"), 1, "un solo mes gratuito");
+});
+
+test("cobro indebido en el mes 13 (cron detenido): alerta crítica, sin devolución automática; el mes gratuito pasa a la mensualidad siguiente", async () => {
+  delete env.FIDELIDAD_STRIPE_DESDE_WEBHOOK;
+  const { sub, mid } = await contratar();
+  await renovar(sub.id, 11);
+  assert.equal(loyalty(sub.id).status, "pendiente");
+  /* El cron no corrió: el beneficio lleva más de 2 h pendiente */
+  run("UPDATE billing_loyalty SET updated_at = '2001-01-01T00:00:00.000Z' WHERE stripe_subscription_id = ?", sub.id);
+  const [trece] = await renovar(sub.id, 1);
+  assert.equal(trece.amount_paid, 2499, "Stripe cobró el mes 13 porque el cupón no estaba");
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'alerta_critica_cobro_mes_gratuito' AND object_id = ?", trece.id), 1);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'alerta_fidelidad_sin_aplicar'"), 1, "aviso de cron detenido desde el webhook del sitio");
+  assert.equal(n("SELECT COUNT(*) n FROM membership_events WHERE membership_id = ? AND action = 'alerta_cobro_mes_gratuito'", mid), 1);
+  assert.equal(S.refunds.length, 0, "nunca hay devoluciones automáticas");
+  assert.equal(loyalty(sub.id).status, "pendiente", "el beneficio se conserva");
+  /* Repetir el aviso no duplica la alerta */
+  await pagada(trece, sub.id);
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'alerta_critica_cobro_mes_gratuito'"), 1);
+  /* El panel lo muestra */
+  const salud = await F.saludFidelidad(db());
+  assert.equal(salud.cobros_mes_gratuito, 1);
+  assert.equal(salud.pendientes_atascados, 1);
+  /* El cron vuelve: aplica el cupón y el mes 14 sale gratis */
+  await F.revisionFidelidad(env, db());
+  const [catorce] = await renovar(sub.id, 1);
+  assert.equal(catorce.total, 0);
+  assert.equal(loyalty(sub.id).status, "consumido");
+  const cobradas = rows("SELECT amount_paid FROM billing_invoices WHERE stripe_subscription_id = ? ORDER BY period_start", sub.id);
+  assert.equal(cobradas.length, 14);
+  assert.equal(cobradas.reduce((t, f) => t + f.amount_paid, 0), 13 * 2499, "13 cobradas en 14 meses: el cliente no pierde el beneficio");
+  /* Un mes gratuito correcto nunca dispara la alerta */
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'alerta_critica_cobro_mes_gratuito'"), 1);
+});
+
+test("salud del mes 13: latido reciente, cron atrasado y renovación próxima evaluada aunque se perdiera el aviso", async () => {
+  delete env.FIDELIDAD_STRIPE_DESDE_WEBHOOK;
+  let salud = await F.saludFidelidad(db());
+  assert.equal(salud.ultima_revision, null);
+  const { sub } = await contratar();
+  await renovar(sub.id, 10);
+  /* La 12.ª se cobra pero su aviso se pierde */
+  const doce = S.renovar(sub.id);
+  assert.equal(doce.amount_paid, 2499);
+  /* La conciliación diaria la recupera; la horaria aplica el cupón (renovación dentro de 72 h) */
+  await P.conciliar(env, db());
+  const ahora = Date.now();
+  run("UPDATE billing_subscriptions SET current_period_end = ? WHERE stripe_subscription_id = ?", new Date(ahora + 3600 * 1000).toISOString(), sub.id);
+  await F.revisionFidelidad(env, db(), { ahora });
+  assert.equal(loyalty(sub.id).status, "aplicado");
+  salud = await F.saludFidelidad(db(), { ahora });
+  assert.equal(salud.revision_atrasada, false);
+  salud = await F.saludFidelidad(db(), { ahora: ahora + 4 * 3600 * 1000 });
+  assert.equal(salud.revision_atrasada, true, "más de 3 h sin revisión: alerta en el panel");
+  const panel = await resumen(db(), {});
+  assert.ok(panel.fidelidad.salud && panel.fidelidad.salud.lista);
+});

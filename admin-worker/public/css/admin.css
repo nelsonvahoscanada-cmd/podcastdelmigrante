@@ -202,6 +202,8 @@ summary { cursor: pointer; color: var(--verde-oscuro); font-weight: 600; font-si
 .tile--alerta { border-top-color: var(--rojo); }
 .fac-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .fac-cat { border: var(--border); border-radius: 6px; padding: 12px; background: var(--blanco); }
+.fac-note { margin: 0 0 10px; padding: 8px 12px; border-left: 4px solid var(--verde, #2e7d32); background: var(--blanco); font-size: 13px; }
+.fac-note--alerta { border-left-color: var(--rojo); font-weight: 600; }
 .fac-cat h3 { font-size: 14px; margin-bottom: 6px; }
 .fac-cat ul { margin: 0; padding-left: 18px; font-size: 13px; }
 .fac-cat__n { font-family: var(--font-display); font-size: 26px; font-weight: 700; }

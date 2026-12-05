@@ -249,8 +249,12 @@ async function aplicar(env, db, l, pagadas, req) {
       await auditUnaVez(db, "alerta_fidelidad_otro_descuento", l.membership_id, l.stripe_subscription_id, "La suscripción ya tiene otro descuento: el mes 13 no se aplicó");
       return { estado: "pendiente", pagadas, requeridas: req, motivo: "otro_descuento" };
     }
-    const anulaciones = await db.prepare("SELECT COUNT(*) AS n FROM billing_audit WHERE object_id = ? AND action = 'fidelidad_anulada'").bind(l.stripe_subscription_id).first();
-    await stripeRequest(env, "POST", `/v1/subscriptions/${l.stripe_subscription_id}`, { discounts: [{ coupon: id }] }, { idempotencyKey: `fidelidad-mes13-${l.stripe_subscription_id}-${(anulaciones && anulaciones.n) || 0}` });
+    /* Clave idempotente por APLICACIÓN: cuenta las aplicaciones ya hechas (cada
+       una deja «fidelidad_aplicada»). Así un reintento de la misma aplicación
+       reutiliza la clave, y una reposición (tras anularse, o si alguien quitó
+       el cupón) usa una clave nueva: Stripe no devuelve la respuesta vieja. */
+    const hechas = await db.prepare("SELECT COUNT(*) AS n FROM billing_audit WHERE object_id = ? AND action = 'fidelidad_aplicada'").bind(l.stripe_subscription_id).first();
+    await stripeRequest(env, "POST", `/v1/subscriptions/${l.stripe_subscription_id}`, { discounts: [{ coupon: id }] }, { idempotencyKey: `fidelidad-mes13-${l.stripe_subscription_id}-${(hechas && hechas.n) || 0}` });
   }
   const r = await db.prepare("UPDATE billing_loyalty SET status = 'aplicado', coupon_id = ?, applied_at = ?, updated_at = ? WHERE stripe_subscription_id = ? AND status = 'pendiente'").bind(id, nowIso(), nowIso(), l.stripe_subscription_id).run();
   if (cambios(r)) await audit(db, "sistema", "fidelidad_aplicada", l.membership_id, l.stripe_subscription_id, `Cupón ${id} (100 %, una vez) puesto en la suscripción`);
@@ -289,3 +293,140 @@ export async function registrarDisputa(db, d, livemode = 0) {
 /* ¿Puede el webhook del sitio escribir en Stripe? Solo si su clave tiene
    Subscriptions y Coupons en escritura y se habilita expresamente. */
 export const fidelidadDesdeWebhook = (env) => !!env && env.FIDELIDAD_STRIPE_DESDE_WEBHOOK === "1";
+
+/* ------------------------------------------------------------------------
+   Cobro indebido en el mes gratuito (detección y recuperación)
+   ------------------------------------------------------------------------
+   Una mensualidad de ciclo COBRADA cuyo período empieza después de las 12
+   que justificaron el beneficio, mientras el beneficio sigue sin consumirse
+   (pendiente o aplicado), es el mes 13 cobrado por error: el cupón no llegó a
+   tiempo (cron detenido, borrador ya creado, Stripe no disponible…).
+   - Alerta CRÍTICA única por factura, en la auditoría y en el historial.
+   - Recuperación automática SIN devoluciones: el beneficio sigue pendiente y
+     se aplica a la mensualidad siguiente (el cliente paga 13 de 14 en lugar
+     de 12 de 13). Devolver esa factura en su lugar es una decisión humana
+     desde el panel (política comercial pendiente). */
+export async function detectarCobroMesGratuito(db, inv, subscriptionId) {
+  if (!inv || inv.status !== "paid" || inv.billing_reason !== "subscription_cycle" || !(Number(inv.amount_paid || 0) > 0)) return false;
+  const l = await db.prepare("SELECT * FROM billing_loyalty WHERE stripe_subscription_id = ?").bind(subscriptionId).first();
+  if (!l || !["pendiente", "aplicado"].includes(l.status)) return false;
+  const justificadas = JSON.parse(l.eligible_invoices || "[]");
+  if (!justificadas.length || justificadas.includes(inv.id)) return false;
+  const marcas = justificadas.map(() => "?").join(",");
+  const ult = await db.prepare(`SELECT MAX(period_start) AS p FROM billing_invoices WHERE stripe_invoice_id IN (${marcas})`).bind(...justificadas).first();
+  const esta = await db.prepare("SELECT period_start FROM billing_invoices WHERE stripe_invoice_id = ?").bind(inv.id).first();
+  if (!ult || !ult.p || !esta || !esta.period_start || !(esta.period_start > ult.p)) return false;
+  const importe = (Number(inv.amount_paid) / 100).toFixed(2);
+  await auditUnaVez(db, "alerta_critica_cobro_mes_gratuito", l.membership_id, inv.id, `Factura ${inv.number || inv.id} cobrada ($${importe}) en el mes que debía ser gratuito (beneficio ${l.status}). Recuperación: el mes gratuito pasa a la mensualidad siguiente; revisar si procede devolver esta factura`);
+  await nota(db, l.membership_id, "alerta_cobro_mes_gratuito", `Mensualidad ${inv.number || inv.id} cobrada en el mes 13: el mes gratuito se aplica a la siguiente mensualidad. Revisión pendiente.`);
+  return true;
+}
+
+/* ------------------------------------------------------------------------
+   Revisión frecuente del mes 13 (cron horario del PANEL, clave con escritura)
+   ------------------------------------------------------------------------
+   Evita depender de la conciliación diaria:
+   1. beneficios PENDIENTES → se ponen en Stripe (como mucho ~1 h después de
+      la 12.ª mensualidad);
+   2. beneficios APLICADOS → se reevalúan (devoluciones o disputas recientes:
+      se retiran) y se comprueba en Stripe que el cupón siga puesto; si se
+      consumió sin aviso, se registra el comprobante; si desapareció, se pone
+      otra vez y queda una alerta;
+   3. suscripciones que renuevan en las próximas `horizonteHoras` → se
+      evalúan aunque se haya perdido algún aviso;
+   4. latido (`fidelidad_revision_at`) para detectar un cron detenido. */
+export const LATIDO_CLAVE = "fidelidad_revision_at";
+export const LATIDO_MAX_HORAS = 3;
+
+export async function revisionFidelidad(env, db, { ahora = Date.now(), horizonteHoras = 72, puedeCobrar } = {}) {
+  const res = { revisadas: 0, aplicadas: 0, retiradas: 0, reaplicadas: 0, comprobantes: 0, errores: 0 };
+  if (!(await tablasListas(db))) return { ...res, estado: "sin_tablas" };
+  const ids = new Set();
+  const { results: activas } = await db.prepare("SELECT stripe_subscription_id FROM billing_loyalty WHERE status IN ('pendiente','aplicado')").all();
+  for (const r of activas || []) ids.add(r.stripe_subscription_id);
+  const limite = new Date(ahora + horizonteHoras * 3600 * 1000).toISOString();
+  const { results: proximas } = await db
+    .prepare("SELECT stripe_subscription_id FROM billing_subscriptions WHERE status = 'active' AND current_period_end IS NOT NULL AND current_period_end <= ? LIMIT 500")
+    .bind(limite)
+    .all();
+  for (const r of proximas || []) ids.add(r.stripe_subscription_id);
+
+  for (const id of ids) {
+    res.revisadas++;
+    try {
+      const antes = await db.prepare("SELECT status FROM billing_loyalty WHERE stripe_subscription_id = ?").bind(id).first();
+      const r = await evaluarFidelidad(env, db, id, { puedeCobrar, escribirEnStripe: true });
+      const despues = await db.prepare("SELECT * FROM billing_loyalty WHERE stripe_subscription_id = ?").bind(id).first();
+      if (despues && despues.status === "aplicado" && (!antes || antes.status !== "aplicado")) res.aplicadas++;
+      if (despues && despues.status === "anulado" && antes && antes.status !== "anulado") res.retiradas++;
+      if (despues && despues.status === "aplicado" && r.estado === "aplicado") {
+        const v = await verificarCuponPuesto(env, db, despues);
+        if (v === "comprobante") res.comprobantes++;
+        if (v === "reaplicado") res.reaplicadas++;
+      }
+    } catch (e) {
+      res.errores++;
+      try {
+        await db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) VALUES (?, 'sistema', 'error_revision_fidelidad', NULL, ?, ?)").bind(nowIso(), id, String((e && (e.code || e.status || e.message)) || "error").slice(0, 200)).run();
+      } catch {
+        /* sin auditoría: el próximo ciclo lo reintenta */
+      }
+    }
+  }
+  await db
+    .prepare("INSERT INTO billing_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, 'cron') ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by")
+    .bind(LATIDO_CLAVE, new Date(ahora).toISOString(), nowIso())
+    .run();
+  return res;
+}
+
+/* ¿Sigue el cupón en la suscripción? Devuelve "ok" | "comprobante" | "reaplicado" | "sin_cambios". */
+async function verificarCuponPuesto(env, db, l) {
+  const s = await stripeRequest(env, "GET", `/v1/subscriptions/${l.stripe_subscription_id}`, { expand: EXPANSIONES_VALIDAS.subscription_revision });
+  const id = l.coupon_id || cuponId(env);
+  if (idsDescuentos(s).some((d) => cuponDe(d) === id)) return "ok";
+  const ult = s.latest_invoice && typeof s.latest_invoice === "object" ? s.latest_invoice : null;
+  if (ult && ult.status === "paid" && ult.billing_reason === "subscription_cycle" && Number(ult.total || 0) === 0) {
+    /* Se consumió y el aviso no llegó (o llegó antes de guardarse). */
+    return (await registrarFacturaGratuita(db, ult, l.stripe_subscription_id)) ? "comprobante" : "sin_cambios";
+  }
+  if (s.status !== "active" || s.cancel_at_period_end) return "sin_cambios";
+  /* Desapareció sin consumirse (alguien lo quitó en el Dashboard): se vuelve
+     a poner y queda constancia. */
+  const hechas = await db.prepare("SELECT COUNT(*) AS n FROM billing_audit WHERE object_id = ? AND action = 'fidelidad_aplicada'").bind(l.stripe_subscription_id).first();
+  await auditUnaVez(db, "alerta_fidelidad_cupon_ausente", l.membership_id, l.stripe_subscription_id, `El cupón ${id} ya no estaba en la suscripción sin haberse usado (aplicación ${(hechas && hechas.n) || 0}): se vuelve a poner`);
+  await db.prepare("UPDATE billing_loyalty SET status = 'pendiente', updated_at = ? WHERE stripe_subscription_id = ? AND status = 'aplicado'").bind(nowIso(), l.stripe_subscription_id).run();
+  const l2 = await db.prepare("SELECT * FROM billing_loyalty WHERE stripe_subscription_id = ?").bind(l.stripe_subscription_id).first();
+  const r = await aplicar(env, db, l2, l2.eligible_count, await requeridas(db));
+  return r.estado === "aplicado" ? "reaplicado" : "sin_cambios";
+}
+
+/* Salud del mes 13 para el panel, el verificador y el webhook del sitio.
+   `cronEsperado`: solo cuando el panel tiene el cron horario configurado. */
+export async function saludFidelidad(db, { ahora = Date.now() } = {}) {
+  if (!(await tablasListas(db))) return { lista: false };
+  const lat = await db.prepare("SELECT value FROM billing_settings WHERE key = ?").bind(LATIDO_CLAVE).first();
+  const ultima = lat && lat.value ? Date.parse(lat.value) : null;
+  const horas = ultima ? (ahora - ultima) / 3600000 : null;
+  const hace = new Date(ahora - 2 * 3600 * 1000).toISOString();
+  const atascados = await db.prepare("SELECT COUNT(*) AS n FROM billing_loyalty WHERE status = 'pendiente' AND updated_at < ?").bind(hace).first();
+  const cobros = await db.prepare("SELECT COUNT(*) AS n FROM billing_audit WHERE action = 'alerta_critica_cobro_mes_gratuito'").first();
+  return {
+    lista: true,
+    ultima_revision: ultima ? new Date(ultima).toISOString() : null,
+    horas_desde_revision: horas == null ? null : Math.round(horas * 10) / 10,
+    revision_atrasada: horas == null ? null : horas > LATIDO_MAX_HORAS,
+    pendientes_atascados: Number((atascados && atascados.n) || 0),
+    cobros_mes_gratuito: Number((cobros && cobros.n) || 0),
+  };
+}
+
+/* Desde el webhook del SITIO: si hay beneficios pendientes de más de 2 h,
+   el cron del panel no los está aplicando → alerta (una por suscripción). */
+export async function alertarPendientesAtascados(db, { ahora = Date.now() } = {}) {
+  if (!(await tablasListas(db))) return 0;
+  const hace = new Date(ahora - 2 * 3600 * 1000).toISOString();
+  const { results } = await db.prepare("SELECT stripe_subscription_id, membership_id FROM billing_loyalty WHERE status = 'pendiente' AND updated_at < ? LIMIT 50").bind(hace).all();
+  for (const r of results || []) await auditUnaVez(db, "alerta_fidelidad_sin_aplicar", r.membership_id, r.stripe_subscription_id, "Beneficio del mes 13 pendiente desde hace más de 2 horas: revisar el cron horario del panel");
+  return (results || []).length;
+}

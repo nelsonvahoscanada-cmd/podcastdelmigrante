@@ -34,6 +34,8 @@ export function fakeStripe({ livemode = false } = {}) {
       payment_intent: id("pi"), charge: id("ch"), hosted_invoice_url: "https://invoice.stripe.test/x", invoice_pdf: "https://invoice.stripe.test/x.pdf", created: now,
       status_transitions: { paid_at: now }, attempt_count: 1, next_payment_attempt: null, lines: { data: [{ period: { start: now, end: now + 30 * 86400 } }] } }, over);
     S.invoices.set(inv.id, inv);
+    const sub = inv.subscription && S.subscriptions.get(inv.subscription);
+    if (sub) sub.latest_invoice = inv.id;
     return inv;
   };
 
@@ -168,6 +170,7 @@ export function fakeStripe({ livemode = false } = {}) {
       if (!sub) return notFound();
       /* Como acacia: discounts son identificadores salvo que se expandan */
       out = sub.discounts && !expand.includes("discounts") ? { ...sub, discounts: sub.discounts.map((d) => (typeof d === "object" ? d.id : d)) } : sub;
+      if (expand.includes("latest_invoice") && sub.latest_invoice) out = { ...out, latest_invoice: S.invoices.get(sub.latest_invoice) || sub.latest_invoice };
     } else if (method === "DELETE" && /^\/v1\/subscriptions\/[^/]+$/.test(u.pathname)) {
       out = S.subscriptions.get(u.pathname.split("/").pop());
       if (!out) return notFound();

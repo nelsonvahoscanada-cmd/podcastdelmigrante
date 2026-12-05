@@ -134,6 +134,17 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
     }
     const ceroSinBeneficio = await d1("SELECT i.stripe_invoice_id FROM billing_invoices i WHERE i.status = 'paid' AND COALESCE(i.total, 0) = 0 AND NOT EXISTS (SELECT 1 FROM billing_loyalty l WHERE l.free_invoice_id = i.stripe_invoice_id)");
     for (const f of ceroSinBeneficio) { malos++; critico("fidelidad", `Factura de $0 ${f.stripe_invoice_id} sin beneficio de fidelidad que la justifique.`); }
+    /* Un beneficio que no llega a Stripe a tiempo puede cobrar el mes gratuito */
+    const hace2h = new Date(ahora.getTime() - 2 * 3600 * 1000).toISOString();
+    const atascadosF = await d1("SELECT stripe_subscription_id, membership_id FROM billing_loyalty WHERE status = 'pendiente' AND updated_at < ?", [hace2h]);
+    for (const l of atascadosF) { malos++; critico("fidelidad", `${l.membership_id}: beneficio pendiente desde hace más de 2 h sin ponerse en Stripe (¿cron horario detenido?).`); }
+    const cobrosMes13 = await d1("SELECT object_id, detail FROM billing_audit WHERE action = 'alerta_critica_cobro_mes_gratuito'");
+    for (const c of cobrosMes13) { malos++; critico("fidelidad", `Mes gratuito cobrado: ${c.detail}`); }
+    const lat = await d1("SELECT value FROM billing_settings WHERE key = 'fidelidad_revision_at'");
+    if (fid.some((l) => ["pendiente", "aplicado"].includes(l.status))) {
+      if (!lat.length) aviso("fidelidad", "La revisión horaria del mes 13 nunca se ha ejecutado (cron «47 * * * *» del panel).");
+      else if (ahora.getTime() - Date.parse(lat[0].value) > 3 * 3600 * 1000) { malos++; critico("fidelidad", `La revisión horaria del mes 13 no se ejecuta desde ${lat[0].value}.`); }
+    }
     if (!malos) ok("fidelidad", `${fid.length} beneficio(s) del mes 13 coherentes; ninguna factura de $0 sin justificar.`);
   }
 

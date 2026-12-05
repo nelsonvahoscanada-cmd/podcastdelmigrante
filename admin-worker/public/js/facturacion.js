@@ -113,7 +113,16 @@
       box.innerHTML = '<p class="empty">La migración 0008 (mes 13 gratuito) no está aplicada en esta base.</p>';
       return;
     }
-    box.innerHTML = table(
+    const sa = f.salud || {};
+    const avisos = [];
+    if (sa.lista && sa.ultima_revision == null) avisos.push("La revisión horaria del mes 13 todavía no se ha ejecutado en este panel (cron «47 * * * *»).");
+    if (sa.revision_atrasada) avisos.push(`La revisión horaria del mes 13 no se ejecuta desde hace ${sa.horas_desde_revision} h: revisar el cron del panel.`);
+    if (sa.pendientes_atascados) avisos.push(`${sa.pendientes_atascados} beneficio(s) del mes 13 pendientes desde hace más de 2 h sin ponerse en Stripe.`);
+    if (sa.cobros_mes_gratuito) avisos.push(`${sa.cobros_mes_gratuito} mensualidad(es) cobradas en un mes que debía ser gratuito: ver la auditoría (alerta_critica_cobro_mes_gratuito). El mes gratuito pasa a la mensualidad siguiente; devolver es una decisión humana.`);
+    const estado = sa.lista
+      ? `<p class="fac-note${avisos.length ? " fac-note--alerta" : ""}">${avisos.length ? avisos.map(esc).join("<br>") : `Revisión horaria del mes 13 al día (última: ${esc(fmtDate(sa.ultima_revision))}).`}</p>`
+      : "";
+    box.innerHTML = estado + table(
       ["Negocio", { t: "Mensualidades elegibles", num: true }, "Beneficio", "Próxima factura"],
       f.proximos.map((p) => `<tr><td>${esc(p.business_name)}<small>${esc(p.membership_id)}</small></td><td class="num">${p.mensualidades} de ${p.requeridas}</td><td>${p.fidelidad ? badge(p.fidelidad === "aplicado" ? "al_dia" : "pendiente_pago", FID[p.fidelidad]) : "—"}</td><td>${fmtDate(p.proxima_factura)}</td></tr>`),
       "Nadie está a dos mensualidades o menos del mes gratuito."

@@ -37,6 +37,10 @@ import { keyMode, LIVE_MODE_ALLOWED } from "../../functions/_lib/stripe.js";
 import * as P from "../../functions/_lib/pagos.js";
 import * as F from "../../functions/_lib/fidelidad.js";
 
+/* Cron horario de la revisión del mes 13: debe coincidir con wrangler.toml
+   (el manejador scheduled() de index.js lo distingue del diario). */
+export const CRON_FIDELIDAD = "47 * * * *";
+
 const MEM_RE = /^MEM-\d{8}-[A-Z2-9]{6}$/;
 const SOL_RE = /^SOL-\d{8}-[A-Z0-9]{6}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -148,7 +152,7 @@ export async function resumenFidelidad(db, filas = null) {
   const cuenta = async (estado) => ((await db.prepare("SELECT COUNT(*) AS n FROM billing_loyalty WHERE status = ?").bind(estado).first()) || {}).n || 0;
   const aplicados = await cuenta("aplicado");
   const consumidos = await cuenta("consumido");
-  return { requeridas: req, concedidos: aplicados + consumidos + (await cuenta("pendiente")), aplicados, consumidos, anulados: await cuenta("anulado"), proximos };
+  return { requeridas: req, concedidos: aplicados + consumidos + (await cuenta("pendiente")), aplicados, consumidos, anulados: await cuenta("anulado"), proximos, salud: await F.saludFidelidad(db) };
 }
 
 async function suscripcionesBase(db, f = {}, now = new Date()) {
