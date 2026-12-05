@@ -158,7 +158,11 @@ export async function registrarFacturaGratuita(db, inv, subscriptionId) {
 
 /* Revisa la suscripción y concede, aplica, mantiene o anula el beneficio.
    Idempotente: puede llamarse con cada evento y en la conciliación. */
-export async function evaluarFidelidad(env, db, subscriptionId, { puedeCobrar } = {}) {
+/* `escribirEnStripe`: false en el webhook del SITIO cuando su clave es de solo
+   lectura (permisos mínimos): el beneficio se decide y se registra en D1, y
+   el panel (cron diario de conciliación, clave con Subscriptions/Coupons
+   Write) lo pone o lo retira en Stripe. Ver fidelidadDesdeWebhook(). */
+export async function evaluarFidelidad(env, db, subscriptionId, { puedeCobrar, escribirEnStripe = true } = {}) {
   if (!(await tablasListas(db))) return { estado: "sin_tablas" };
   const sub = await db.prepare("SELECT * FROM billing_subscriptions WHERE stripe_subscription_id = ?").bind(subscriptionId).first();
   if (!sub) return { estado: "sin_suscripcion" };
@@ -184,7 +188,14 @@ export async function evaluarFidelidad(env, db, subscriptionId, { puedeCobrar } 
   }
 
   if (eleg.length < req) {
-    if (l && ["pendiente", "aplicado"].includes(l.status)) await anular(env, db, l, `Mensualidades elegibles: ${eleg.length} de ${req}`);
+    if (l && ["pendiente", "aplicado"].includes(l.status)) {
+      if (l.status === "aplicado" && !escribirEnStripe) {
+        /* Hay que retirar el cupón en Stripe: lo hace el panel. */
+        await auditUnaVez(db, "fidelidad_retiro_pendiente", l.membership_id, l.stripe_subscription_id, `Mensualidades elegibles: ${eleg.length} de ${req}; el cupón se retira en la próxima conciliación`);
+        return { estado: "retiro_pendiente", pagadas: eleg.length, requeridas: req };
+      }
+      await anular(env, db, l, `Mensualidades elegibles: ${eleg.length} de ${req}`);
+    }
     return { estado: "en_curso", pagadas: eleg.length, requeridas: req, faltan: req - eleg.length };
   }
 
@@ -218,7 +229,10 @@ export async function evaluarFidelidad(env, db, subscriptionId, { puedeCobrar } 
     }
     l = await db.prepare("SELECT * FROM billing_loyalty WHERE stripe_subscription_id = ?").bind(subscriptionId).first();
   }
-  if (l.status === "pendiente") return aplicar(env, db, l, eleg.length, req);
+  if (l.status === "pendiente") {
+    if (!escribirEnStripe) return { estado: "pendiente", pagadas: eleg.length, requeridas: req, motivo: "se_aplica_en_la_conciliacion" };
+    return aplicar(env, db, l, eleg.length, req);
+  }
   return { estado: l.status, pagadas: eleg.length, requeridas: req };
 }
 
@@ -271,3 +285,7 @@ export async function registrarDisputa(db, d, livemode = 0) {
     .run();
   return inv;
 }
+
+/* ¿Puede el webhook del sitio escribir en Stripe? Solo si su clave tiene
+   Subscriptions y Coupons en escritura y se habilita expresamente. */
+export const fidelidadDesdeWebhook = (env) => !!env && env.FIDELIDAD_STRIPE_DESDE_WEBHOOK === "1";

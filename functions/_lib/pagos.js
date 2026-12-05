@@ -19,7 +19,7 @@
     aquí (mensaje claro) y en la base (triggers de 0006).
 */
 import { stripeRequest, StripeError, EXPANSIONES_VALIDAS, STRIPE_API_VERSION } from "./stripe.js";
-import { evaluarFidelidad, registrarFacturaGratuita, registrarDisputa, tablasListas } from "./fidelidad.js";
+import { evaluarFidelidad, registrarFacturaGratuita, registrarDisputa, tablasListas, fidelidadDesdeWebhook } from "./fidelidad.js";
 
 export const PRICE_CENTS = 2499;
 export const CURRENCY = "cad";
@@ -477,7 +477,7 @@ const subscriptionIdOf = (inv) =>
 async function reevaluarPorFactura(env, db, invoiceId) {
   if (!(await tablasListas(db))) return;
   const f = await db.prepare("SELECT stripe_subscription_id FROM billing_invoices WHERE stripe_invoice_id = ?").bind(invoiceId).first();
-  if (f && f.stripe_subscription_id) await evaluarFidelidad(env, db, f.stripe_subscription_id, { puedeCobrar });
+  if (f && f.stripe_subscription_id) await evaluarFidelidad(env, db, f.stripe_subscription_id, { puedeCobrar, escribirEnStripe: fidelidadDesdeWebhook(env) });
 }
 
 async function aplicar(env, db, event, obj) {
@@ -511,7 +511,7 @@ async function aplicar(env, db, event, obj) {
       /* Un cambio (reactivación, pago recuperado, cancelación programada)
          puede conceder, aplicar o dejar en espera el mes 13. */
       const out = await sincronizarSuscripcion(env, db, obj.id, event.created);
-      if (out.result !== "rechazado" && (await tablasListas(db))) await evaluarFidelidad(env, db, obj.id, { puedeCobrar });
+      if (out.result !== "rechazado" && (await tablasListas(db))) await evaluarFidelidad(env, db, obj.id, { puedeCobrar, escribirEnStripe: fidelidadDesdeWebhook(env) });
       return out;
     }
     case "invoice.finalized":
@@ -559,7 +559,7 @@ async function aplicar(env, db, event, obj) {
            mensualidad pagada puede completar las 12 elegibles. */
         if (await tablasListas(db)) {
           await registrarFacturaGratuita(db, { ...inv, billing_reason: inv.billing_reason || obj.billing_reason }, subId);
-          await evaluarFidelidad(env, db, subId, { puedeCobrar });
+          await evaluarFidelidad(env, db, subId, { puedeCobrar, escribirEnStripe: fidelidadDesdeWebhook(env) });
         }
       }
       return { result: "aplicado" };

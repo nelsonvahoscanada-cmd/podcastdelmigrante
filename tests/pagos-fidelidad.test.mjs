@@ -39,6 +39,9 @@ beforeEach(() => {
   env = {
     PAGOS_DB: fakeD1(), STRIPE_SECRET_KEY: fakeKey("rk", "test"), STRIPE_WEBHOOK_SECRET: WHSEC, STRIPE_PRICE_ID: "price_TEST2499CAD", STRIPE_API_BASE: "https://stripe.test",
     PAGOS_ABIERTOS: "1", PAGOS_MODO: "test",
+    /* Estas pruebas recorren el camino en que el webhook también escribe en
+       Stripe; la prueba «permisos mínimos» cubre el modo por defecto. */
+    FIDELIDAD_STRIPE_DESDE_WEBHOOK: "1",
   };
 });
 afterEach(() => restore());
@@ -441,4 +444,29 @@ test("condiciones antes del pago: incluyen el mes 13 y el Checkout exige la vers
   assert.match(c.precio, /\$24\.99 CAD al mes/);
   assert.doesNotMatch(JSON.stringify(c), /prueba gratuita|primer mes gratis|trial/i, "sin prueba gratuita inicial");
   assert.match(readFileSync(new URL("../js/directorio/pago.js", import.meta.url), "utf8"), /\["fidelidad", "Beneficio de fidelidad: mes 13 gratis"\]/);
+});
+
+/* ------------------------------------------------- Permisos mínimos (defecto) */
+test("permisos mínimos: sin habilitarlo, el webhook del sitio no escribe en Stripe; la conciliación del panel aplica y retira el cupón", async () => {
+  delete env.FIDELIDAD_STRIPE_DESDE_WEBHOOK;
+  const { sub } = await contratar();
+  const renov = await renovar(sub.id, 11); /* 12 pagadas */
+  assert.equal(loyalty(sub.id).status, "pendiente", "decidido en D1, sin tocar Stripe");
+  assert.equal(S.coupons.size, 0, "el sitio no crea cupones");
+  assert.equal(descuentosPuestos(), 0, "el sitio no modifica la suscripción");
+  assert.equal(S.calls.filter((c) => c.method === "POST" && /^\/v1\/(coupons|subscriptions)/.test(c.path)).length, 0);
+  /* Cron diario del panel (clave con Subscriptions/Coupons Write) */
+  await P.conciliar(env, db());
+  assert.equal(loyalty(sub.id).status, "aplicado");
+  assert.equal(descuentosPuestos(), 1);
+  /* Devolución antes del mes 13: el sitio solo deja constancia; el panel retira el cupón */
+  const septima = renov[5];
+  S.refunds.push({ id: "re_FIDMIN01", object: "refund", amount: 2499, currency: "cad", status: "succeeded", charge: septima.charge, payment_intent: septima.payment_intent, created: S.ahora() });
+  await sendEvent(event("charge.refunded", { id: septima.charge, payment_intent: septima.payment_intent, amount_refunded: 2499 }));
+  assert.equal(loyalty(sub.id).status, "aplicado", "el cupón sigue hasta la conciliación");
+  assert.equal(n("SELECT COUNT(*) n FROM billing_audit WHERE action = 'fidelidad_retiro_pendiente'"), 1);
+  assert.equal((S.subscriptions.get(sub.id).discounts || []).length, 1);
+  await P.conciliar(env, db());
+  assert.equal(loyalty(sub.id).status, "anulado");
+  assert.equal((S.subscriptions.get(sub.id).discounts || []).length, 0, "retirado por el panel");
 });
