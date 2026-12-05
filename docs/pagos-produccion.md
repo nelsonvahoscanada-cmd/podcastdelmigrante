@@ -19,7 +19,7 @@
 | 11 | **Base de producción**: aplicar `0006_facturacion.sql`, `0007_suscripcion_contratada.sql` y `0008_fidelidad_mes13.sql` en orden, con verificación previa y posterior | Dirección y Claude | Pendiente (requiere autorización) |
 | 12 | Código: habilitar el modo real cambiando `LIVE_MODE_ALLOWED` en un PR revisado y autorizado | Claude, con autorización | Pendiente |
 | 14 | **Devoluciones con autorización humana** (política comercial aprobada el 01-12-2026): en modo real, Stripe exige la aprobación de una persona antes de ejecutar cualquier devolución. Además, el panel solo permite devolver a `BILLING_ADMIN_EMAILS`, con motivo escrito y el identificador `MEM-…`. Si Stripe la retiene, el panel lo indica | Dirección en Stripe | Pendiente de configurar en modo real |
-| 15 | **Cron diario de conciliación en el Worker de producción** (hoy solo existe en `env.pruebas`): pone y retira el cupón del mes 13 con la clave del panel | Claude, con autorización | Pendiente |
+| 15 | **Crons del Worker de producción** (hoy solo en `env.pruebas`): conciliación diaria `17 9 * * *` y revisión del mes 13 cada hora `47 * * * *`; ponen y retiran el cupón con la clave del panel. Preparados y comentados en `wrangler.toml` (`docs/pagos-cron-produccion.md`) | Claude, con autorización | Código listo; sin desplegar |
 | 16 | **Condiciones comerciales y textos legales** del Premium aprobados y publicados (borradores en el repositorio privado `podcastdelmigrante-interno`) | Dirección y asesoría | Pendiente |
 | 13 | Fases 3 a 6 verificadas en **TEST real** (29-11-2026): pago con 3-D Secure, renovación, rechazo, gracia, recuperación, cancelación, reintentos agotados, devolución, conciliación y panel | Claude y dirección | Hecho |
 
@@ -164,7 +164,7 @@ Cada paso termina con su comprobación. Si una comprobación falla, se detiene y
   - `BILLING_ADMIN_EMAILS` limitado a quien puede devolver o cancelar;
   - sin `workers.dev` ni direcciones de vista previa;
   - el Worker valida la identidad de Access en cada petición y responde 403 si no la recibe.
-- Cron diario de conciliación (09:17 UTC) en el Worker de producción. Comprobarlo al día siguiente en la auditoría: fila `conciliacion`.
+- Crons en el Worker de producción: conciliación diaria (09:17 UTC) y revisión del mes 13 cada hora (`47 * * * *`). Comprobar a la hora siguiente que el panel muestra «Revisión horaria del mes 13 al día» y, al día siguiente, la fila `conciliacion` de la auditoría.
 
 **D. Apertura controlada**
 

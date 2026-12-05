@@ -109,13 +109,13 @@ Garantías contra la duplicación:
 - Su clave es de solo lectura, salvo Checkout.
 - El webhook decide y registra el beneficio en D1 (`pendiente`).
 
-El **cron diario de conciliación del panel** (09:17 UTC) lo pone o lo retira. Usa la clave del panel, que tiene Subscriptions Write y Coupons Write.
+La **revisión horaria del panel** (cron `47 * * * *`, `revisionFidelidad`) lo pone o lo retira; la conciliación diaria (09:17 UTC) hace lo mismo como respaldo. Usan la clave del panel, que tiene Subscriptions Write y Coupons Write. Detalle, alertas y activación: `docs/pagos-cron-produccion.md`.
 
 - `FIDELIDAD_STRIPE_DESDE_WEBHOOK=1` permite que el sitio lo haga en el momento. Solo debe definirse si su clave tiene esos permisos de escritura; **no se recomienda**.
-- **Margen:** como el cupón se pone dentro de las 24 h siguientes a la 12.ª mensualidad y la siguiente renovación llega unos 30 días después, el margen es amplio.
-- **Riesgo residual:** una devolución hecha desde el Dashboard de Stripe menos de 24 h antes de la renovación del mes 13 podría dejar el mes gratuito aplicado.
-  - Queda la alerta `fidelidad_retiro_pendiente` y después `alerta_fidelidad_revision`.
-  - Mitigación: hacer las devoluciones desde el panel, que también concilia.
+- **Margen:** el cupón llega a Stripe como mucho ~1 h después de la 12.ª mensualidad; la renovación siguiente llega unos 30 días después.
+- **Cron detenido:** el latido `fidelidad_revision_at` (más de 3 h sin revisión), `alerta_fidelidad_sin_aplicar` (pendiente más de 2 h, la emite el webhook del sitio) y el verificador lo marcan como CRÍTICO.
+- **Mes 13 cobrado por error:** `alerta_critica_cobro_mes_gratuito`. Sin devolución automática: el mes gratuito pasa a la mensualidad siguiente (probado en el simulador).
+- **Riesgo residual:** una devolución o disputa a menos de 1 h de la renovación del mes 13 puede dejar ese mes gratis. Favorece al cliente y queda la alerta `alerta_fidelidad_revision`.
 
 ### 2.6 Casos límite
 
@@ -221,6 +221,19 @@ La cobertura nueva incluye:
 - condiciones v3;
 - permisos mínimos (el sitio no escribe; el panel aplica y retira).
 
+### 5.1 Prueba integral con la API real de Stripe TEST y relojes de prueba
+
+Script: `scripts/pagos-test/escenario-mes13.mjs`. Ver el plan con `--plan`; ejecutarlo con `--ejecutar [--devolucion] [--informe RUTA.md]`.
+
+- **Escenario A:** 12 cobros de $24.99 CAD con cargo; el sitio deja el beneficio `pendiente` y la revisión horaria pone el cupón; el mes 13 sale por $0.00 sin cargo ni intento de pago y siguen 12 cargos; el mes 14 vuelve a $24.99; total de 13 meses $299.88; un solo mes gratis.
+- **Escenario B (`--devolucion`):** devolución de prueba de la 7.ª mensualidad, retiro del cupón, mes 13 cobrado (12.ª elegible) y mes 14 por $0.
+- **Base:** SQLite local en memoria. Nunca toca D1 de Cloudflare.
+- **Limpieza:** se borran los relojes de prueba, y con ellos clientes y suscripciones.
+- **Estado:** **no ejecutado todavía**. La clave TEST anterior (`automatizacion-test`) está revocada y hace falta una nueva, restringida, de modo TEST:
+  - **Write:** Test clocks, Customers, PaymentMethods, Subscriptions, Coupons, Refunds;
+  - **Read:** Prices, Products, Invoices, Charges, Balance, PaymentIntents, Disputes;
+  - se guarda como secreto de red de `api.stripe.com` en el entorno de la sesión, nunca en el chat.
+
 ---
 
 ## 6. Condiciones comerciales PENDIENTES de aprobación (propuesta, no decidida)
@@ -254,6 +267,8 @@ Las respuestas deben fijarse antes de publicar los textos legales (§7).
 - `borrador-premium-terms-privacy-en-ca.md`, en inglés canadiense.
 
 Por la regla del repositorio (`tests/publicacion.test.mjs`), los borradores legales **no** se guardan en este repositorio público. Van en el repositorio privado `podcastdelmigrante-interno`, en la carpeta `legal/`.
+
+**Incidente (05-12-2026):** el commit `7084bc5a` los subió por error a esta rama pública; la prueba de CI lo detectó y `2f886b0b` los retiró unos 3 minutos después. No contienen secretos, credenciales ni datos personales. Siguen visibles en el historial de la rama porque no se reescribió (requiere autorización), y no llegarán a `main` con la fusión «squash». El informe completo está en el repositorio privado: `auditorias/incidente-borradores-premium-2026-12-05.md`.
 
 Requieren:
 1. las decisiones del §6;
@@ -384,7 +399,7 @@ Si alguien lo modifica, el sistema deja de usarlo y alerta.
 |---|---|---|
 | Base D1 | `podcastdelmigrante-directorio-test` | `podcastdelmigrante-directorio` (sin tablas `billing_*` todavía) |
 | Pages | Variables de vista previa | Production: sin `PAGOS_ABIERTOS`, por lo que los pagos están cerrados (503) |
-| Panel | `podcastdelmigrante-admin-pruebas`, con cron 09:17 UTC | `podcastdelmigrante-admin`: **le falta el cron** (requisito 15) y la conexión a Facturación |
+| Panel | `podcastdelmigrante-admin-pruebas`, con crons 09:17 UTC (diario) y `47 * * * *` (mes 13) | `podcastdelmigrante-admin`: crons **preparados y comentados** en `wrangler.toml` (requisito 15) y sin conexión a Facturación |
 | Código | `LIVE_MODE_ALLOWED=false`, `PAGOS_MODO=test` | PR propio y autorizado |
 | Webhook | Destino de prueba | Por crear (§8.7) |
 
@@ -424,7 +439,7 @@ Protecciones contra un cargo accidental (todas activas):
    - **no** definir `FIDELIDAD_STRIPE_DESDE_WEBHOOK` ni `STRIPE_AUTOMATIC_TAX`.
 7. **PR del panel de producción:**
    - Facturación conectada (`PAGOS_DB`, clave del panel);
-   - **cron diario 09:17 UTC**;
+   - **crons diario 09:17 UTC y horario `47 * * * *`** (descomentar el bloque preparado; `docs/pagos-cron-produccion.md`);
    - Access y `BILLING_ADMIN_EMAILS`.
 8. **PR que habilita el modo real** (`LIVE_MODE_ALLOWED=true`), revisado.
 9. **Apertura controlada:**
