@@ -167,12 +167,22 @@ Las suscripciones activas se pausan o cancelan desde Stripe solo con decisión e
 
 ---
 
-## 4. Intervenciones manuales pendientes de la Dirección (resumen)
+## 4. Intervenciones manuales pendientes de la Dirección (actualizado el 06-12-2026)
 
-1. Marcar las 13 condiciones comerciales (documento privado n.º 10).
-2. Revisión legal de los borradores 08 y 09.
-3. Elegir el correo del administrador financiero único.
-4. Configuración de Stripe del §8 de `pagos-fase-final-2026-12.md` y comprobar el `tax_behavior` del precio LIVE.
-5. Para la prueba real con Test Clocks (`scripts/pagos-test/escenario-mes13.mjs`): una clave restringida **TEST** con escritura en Test clocks, Customers, PaymentMethods, Subscriptions, Coupons y Refunds, y lectura en Prices, Products, Invoices, Charges, Balance, PaymentIntents y Disputes. Se guarda como secreto del entorno, nunca en el chat.
-6. Añadir `charge.dispute.updated` al webhook TEST.
-7. Autorizar, uno por uno, los pasos 1 a 10.
+**Ya hecho y verificado por la Dirección (no repetir):** recibos de pagos y de devoluciones; avisos de tarjetas por vencer y de pagos fallidos; recordatorio de renovación 7 días antes; recordatorio de fin de prueba desactivado; las dos claves LIVE guardadas; Coupons en escritura en la clave del panel (el panel crea el cupón del mes 13). Condiciones comerciales: aprobadas preliminarmente (documento privado n.º 10).
+
+**Pendiente:**
+1. Revisión jurídica y fiscal de los borradores 08 y 09 (marcas [REVISIÓN JURÍDICA] y [REVISIÓN FISCAL]).
+2. Correo del administrador financiero único (`BILLING_ADMIN_EMAILS`).
+3. Stripe (modo real):
+   - correo de soporte público → `podcastdelmigrante@gmail.com` (condición 11);
+   - «Send finalized invoices and credit notes to customers» (factura de $0 del mes 13), si no está activado;
+   - confirmación de cancelación (§8.3), si la opción existe;
+   - comprobar el `tax_behavior` del precio LIVE (§8.6);
+   - aprobación humana de devoluciones para la clave del panel, si Stripe la ofrece;
+   - copiar el enlace de acceso del portal LIVE (`STRIPE_PORTAL_LOGIN_URL`, no es secreto).
+4. Webhook de TEST: añadir `charge.dispute.updated` (queda en 15 eventos).
+5. Prueba integral del mes 13 con relojes de prueba: clave restringida TEST **temporal** (instrucciones en `scripts/pagos-test/escenario-mes13.mjs`); revocarla al terminar. El ensayo sin red (`tests/pagos-escenario-mes13.test.mjs`) ya pasa.
+6. Autorizar, uno por uno, los pasos 1 a 10.
+
+**Historial de Git:** se decidió no reescribirlo y fusionar con «squash» cuando se autorice. Los commits antiguos de la rama (incluido `7084bc5a`) pueden seguir accesibles en GitHub por su identificador.

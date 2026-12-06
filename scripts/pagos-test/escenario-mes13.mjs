@@ -60,7 +60,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
 }
 
-export async function ejecutar({ devolucion = false, conservar = false, informe = null } = {}) {
+/* `apiBase` solo lo usa el ensayo sin red (tests/pagos-escenario-mes13.test.mjs),
+   que simula Stripe y sus relojes; la ejecución real siempre usa api.stripe.com. */
+export async function ejecutar({ devolucion = false, conservar = false, informe = null, apiBase = undefined, esperaMs = 2000 } = {}) {
   const { stripeRequest } = await import("../../functions/_lib/stripe.js");
   const P = await import("../../functions/_lib/pagos.js");
   const F = await import("../../functions/_lib/fidelidad.js");
@@ -77,6 +79,7 @@ export async function ejecutar({ devolucion = false, conservar = false, informe 
     PAGOS_MODO: "test",
     PAGOS_ABIERTOS: "1",
     STRIPE_WEBHOOK_SECRET: "whsec_local_no_se_usa",
+    ...(apiBase ? { STRIPE_API_BASE: apiBase } : {}),
   };
   const st = (m, path, params = {}, key) => stripeRequest(baseEnv, m, path, params, key ? { idempotencyKey: `escenario-mes13-${corrida}-${key}` } : {});
   const relojes = [];
@@ -160,7 +163,7 @@ export async function ejecutar({ devolucion = false, conservar = false, informe 
         const c = await st("GET", `/v1/test_helpers/test_clocks/${reloj.id}`);
         if (c.status === "ready") break;
         if (c.status === "internal_failure") throw new Error("El reloj de prueba falló");
-        await new Promise((r) => setTimeout(r, 2000));
+        await new Promise((r) => setTimeout(r, esperaMs));
       }
       return procesarFacturas();
     };
