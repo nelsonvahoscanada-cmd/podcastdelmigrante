@@ -161,13 +161,42 @@ Con pruebas nuevas: modo cruzado (clave TEST con `PAGOS_MODO=live` y al revés) 
 Las suscripciones activas se pausan o cancelan desde Stripe solo con decisión expresa de la Dirección.
 
 ### Paso 10. Apertura comercial (🧑 autoriza)
-- PR de contenido: páginas de precio (ES y EN) con el texto del mes 13 y la redacción de impuestos aprobada; `/terminos` y `/privacidad` con los textos revisados.
+- PR de contenido: páginas de precio (ES y EN) con el texto del mes 13 y la redacción de impuestos aprobada (opción A, condición 9); `/terminos` y `/privacidad` con los textos revisados.
+- Redacción de impuestos: hoy dice «+ impuestos aplicables» en `planes-directorio.html`, `pago.html`, `registra-tu-empresa.html`, `invitacion.html`, `quien-puede-ayudarte.html`, `perfil-nelson-vahos.html`, `js/businesses.js` y `en/business-directory.html`, y en `condiciones().impuestos` de `functions/_lib/pagos.js` (texto que se muestra **antes de pagar**). Todo pasa a: «Precio final CAD $24.99. Hoy no se cobran impuestos adicionales; si eso cambia, te avisaremos antes» / "Final price CAD $24.99. No additional taxes are charged at this time; we will notify you before this changes." Si se regeneran páginas (`build-profile-pages`), en el mismo PR.
 - ✅ e2e i18n y de páginas de precio contra la vista previa; después, contra producción.
 - Anuncio comercial.
 
 ---
 
-## 4. Intervenciones manuales pendientes de la Dirección (actualizado el 06-12-2026)
+## 4. Imprescindible para abrir las ventas frente a mejoras posteriores (actualizado el 06-12-2026)
+
+Regla: **ninguna mejora retrasa el lanzamiento.** Las mejoras van en ramas y PR propios, después del paso 10, y cada una con su autorización.
+
+### 4.1 Imprescindible (bloquea la apertura)
+
+| # | Tarea | Quién | Estado |
+|---|---|---|---|
+| 1 | Revisión jurídica y fiscal de los borradores 08 y 09 | 🧑 | Pendiente |
+| 2 | Correo del administrador financiero único (`BILLING_ADMIN_EMAILS`) | 🧑 | Pendiente |
+| 3 | Ajustes de Stripe en modo real (§5, punto 3) | 🧑 | Pendiente |
+| 4 | Revocar la clave `escenario-mes13-temporal` y su secreto de red | 🧑 | En curso (la Dirección lo anunció el 06-12-2026) |
+| 5 | Pasos 1 a 9 del §3 (respaldo, migraciones 0006–0008, fusión del PR #143, variables, PR de modo real, webhook LIVE, pruebas, primer pago real y devolución) | 🤖/🧑 | Preparado |
+| 6 | Paso 10: redacción de impuestos opción A en todas las páginas **y** en `condiciones().impuestos`; texto del mes 13; `/terminos` y `/privacidad` | 🤖 prepara, 🧑 aprueba | Preparado para redactar tras la revisión jurídica |
+| 7 | Operación manual de impagos al principio: el panel marca `gracia_vencida`; el administrador usa «Suspender» y, si procede, pasa la miniweb a ficha básica a mano | 🧑 | Ya disponible en el PR #143 |
+
+### 4.2 Mejoras posteriores (no bloquean)
+
+| Mejora | Dónde | Estado |
+|---|---|---|
+| Suspensión automática por impago (aviso, suspensión, reactivación, bloqueos) | Rama `claude/pagos-suspension-impago`, `docs/pagos-suspension-impago.md`, migración aditiva `0009` | Desarrollada y probada en local; falta validación en la base de PRUEBAS (con autorización) y PR propio **después** del PR #143. Interruptor apagado por defecto |
+| Conversión automática miniweb → ficha básica y restauración | `docs/miniweb-ficha-basica-analisis.md` | Solo análisis; requiere aprobación |
+| Stripe Tax y precio «Exclusive» (condición 10) | Stripe + PR de textos | Cuando lo indique la revisión fiscal |
+| Webhook de TEST con `charge.dispute.updated` | Stripe (TEST) | Recomendado, no bloquea producción |
+| Miniwebs en inglés | `docs/i18n-borradores-miniwebs-en.md` | Borradores |
+
+---
+
+## 5. Intervenciones manuales pendientes de la Dirección (actualizado el 06-12-2026)
 
 **Ya hecho y verificado por la Dirección (no repetir):** recibos de pagos y de devoluciones; avisos de tarjetas por vencer y de pagos fallidos; recordatorio de renovación 7 días antes; recordatorio de fin de prueba desactivado; las dos claves LIVE guardadas; Coupons en escritura en la clave del panel (el panel crea el cupón del mes 13). Condiciones comerciales: aprobadas preliminarmente (documento privado n.º 10).
 
@@ -182,7 +211,7 @@ Las suscripciones activas se pausan o cancelan desde Stripe solo con decisión e
    - aprobación humana de devoluciones para la clave del panel, si Stripe la ofrece;
    - copiar el enlace de acceso del portal LIVE (`STRIPE_PORTAL_LOGIN_URL`, no es secreto).
 4. Webhook de TEST: añadir `charge.dispute.updated` (queda en 15 eventos).
-5. ~~Prueba integral del mes 13 con relojes de prueba~~ **Hecha el 06-12-2026: 27/27 correctas** (`docs/pagos-escenario-mes13-resultado-2026-12-06.md`). Revocar la clave temporal `escenario-mes13-temporal` y borrar el secreto de red en claude.ai.
+5. ~~Prueba integral del mes 13 con relojes de prueba~~ **Hecha el 06-12-2026: 27/27 correctas** (`docs/pagos-escenario-mes13-resultado-2026-12-06.md`). Revocar la clave temporal `escenario-mes13-temporal` y borrar el secreto de red en claude.ai (la Dirección lo hará). Los tres relojes «DEMTS4 renovaciones» se **conservan** como evidencia (decisión 1, 06-12-2026).
 6. Autorizar, uno por uno, los pasos 1 a 10.
 
 **Historial de Git:** se decidió no reescribirlo y fusionar con «squash» cuando se autorice. Los commits antiguos de la rama (incluido `7084bc5a`) pueden seguir accesibles en GitHub por su identificador.

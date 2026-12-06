@@ -28,7 +28,7 @@ Autorización de la Dirección (06-12-2026): eliminarlos **solo si** se cumplía
 | Evidencias documentadas | **Sí.** `docs/pagos-continuidad.md`, sección «Escenario Test Clock DEMTS4» y siguientes (commit `757ec736`) |
 | Su eliminación no afecta conciliaciones ni otras pruebas | **No.** Borrar un reloj borra en Stripe sus clientes y suscripciones. La base D1 de PRUEBAS conserva esas suscripciones y facturas de DEMTS4, y el verificador (`scripts/pagos-test/verificador.mjs`, secciones 4 y 5) las lee una por una en Stripe: dejaría avisos «no se pudo leer en Stripe (404)» y perdería la comparación de importes que hoy da diferencia 0.00 |
 
-**Decisión aplicada: no se eliminó nada.** Los relojes están detenidos, no generan cobros ni eventos y no cuestan nada. Si la Dirección prefiere borrarlos igualmente, aceptando esos avisos en el verificador de PRUEBAS, hace falta una clave TEST con *Test clocks* en escritura (la temporal o una nueva) y una autorización expresa nueva.
+**Decisión aplicada: no se eliminó nada.** La Dirección confirmó el 06-12-2026 (decisión 1) que se **conservan** como evidencia. Los relojes están detenidos, no generan cobros ni eventos y no cuestan nada. Si la Dirección prefiere borrarlos igualmente, aceptando esos avisos en el verificador de PRUEBAS, hace falta una clave TEST con *Test clocks* en escritura (la temporal o una nueva) y una autorización expresa nueva.
 
 | Reloj | Creado | Suscripción (cancelada) | Cliente ficticio |
 |---|---|---|---|
@@ -57,7 +57,7 @@ Autorización de la Dirección (06-12-2026): eliminarlos **solo si** se cumplía
    - copiar el enlace de acceso del portal LIVE (`STRIPE_PORTAL_LOGIN_URL`).
 5. Webhook de TEST: añadir `charge.dispute.updated`.
 6. Borrar en claude.ai los secretos de red ya revocados (`d1-lectura-pruebas`, `automatizacion-test`), si siguen ahí.
-7. Decidir si se autoriza el desarrollo de la suspensión automática (§4) o se opera a mano al principio.
+7. ~~Decidir si se autoriza el desarrollo de la suspensión automática~~ Autorizado el 06-12-2026 en rama independiente: `claude/pagos-suspension-impago` (`docs/pagos-suspension-impago.md`). **No** bloquea el lanzamiento; al principio se opera a mano. Separación imprescindible / mejoras: `docs/pagos-lanzamiento.md` §4.
 
 **C. Lanzamiento (cada paso con autorización expresa, en este orden; detalle en `docs/pagos-lanzamiento.md` §3):**
 1. Respaldo de D1 (bookmark de Time Travel).
@@ -72,7 +72,9 @@ Autorización de la Dirección (06-12-2026): eliminarlos **solo si** se cumplía
 
 ---
 
-## 4. Propuesta técnica: suspensión automática del Premium tras 7 días de gracia (NO implementada)
+## 4. Propuesta técnica: suspensión automática del Premium tras 7 días de gracia
+
+> **Actualización 06-12-2026:** desarrollada en la rama independiente `claude/pagos-suspension-impago` con un diseño final algo distinto (tablas de episodios y de bloqueos en lugar de columnas nuevas, aviso previo y correos). Ver `docs/pagos-suspension-impago.md`. Lo que sigue es la propuesta original.
 
 **Condición aprobada n.º 12:** al vencer los 7 días de gracia por impago, desactivar los beneficios Premium y conservar la ficha básica, atendiendo las solicitudes de eliminación.
 
