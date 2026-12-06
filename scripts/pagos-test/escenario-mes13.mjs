@@ -4,6 +4,7 @@
   MODO DE PRUEBA y relojes de prueba (Test Clocks). Solo TEST.
 
     node scripts/pagos-test/escenario-mes13.mjs --plan                  (sin red)
+    (con red: anteponer NODE_USE_ENV_PROXY=1 para que fetch de Node pase por el proxy que inyecta la clave)
     node scripts/pagos-test/escenario-mes13.mjs --ejecutar              (ciclo de 14 meses)
     node scripts/pagos-test/escenario-mes13.mjs --ejecutar --devolucion (más el caso de una devolución antes del mes 13)
     Opciones: --conservar (no borra los relojes al terminar)

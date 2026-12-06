@@ -182,7 +182,7 @@ Las suscripciones activas se pausan o cancelan desde Stripe solo con decisión e
    - aprobación humana de devoluciones para la clave del panel, si Stripe la ofrece;
    - copiar el enlace de acceso del portal LIVE (`STRIPE_PORTAL_LOGIN_URL`, no es secreto).
 4. Webhook de TEST: añadir `charge.dispute.updated` (queda en 15 eventos).
-5. Prueba integral del mes 13 con relojes de prueba: clave restringida TEST **temporal** (instrucciones en `scripts/pagos-test/escenario-mes13.mjs`); revocarla al terminar. El ensayo sin red (`tests/pagos-escenario-mes13.test.mjs`) ya pasa.
+5. ~~Prueba integral del mes 13 con relojes de prueba~~ **Hecha el 06-12-2026: 27/27 correctas** (`docs/pagos-escenario-mes13-resultado-2026-12-06.md`). Revocar la clave temporal `escenario-mes13-temporal` y borrar el secreto de red en claude.ai.
 6. Autorizar, uno por uno, los pasos 1 a 10.
 
 **Historial de Git:** se decidió no reescribirlo y fusionar con «squash» cuando se autorice. Los commits antiguos de la rama (incluido `7084bc5a`) pueden seguir accesibles en GitHub por su identificador.
