@@ -105,6 +105,30 @@
     $("#renovaciones").innerHTML = table(["Fecha", "Negocio", { t: "Importe sin impuestos", num: true }], items.map((s) => `<tr><td>${fmtDate(s.fecha)}</td><td>${esc(s.business_name)}<small>${esc(s.membership_id)}</small></td><td class="num">${cad(s.importe)}${s.mes_gratuito ? "<small>Mes 13 gratuito</small>" : ""}</td></tr>`), "Sin renovaciones en los próximos 30 días.");
   }
 
+  const AJUSTES_FORM = ["delivery_business_days", "grace_days", "link_ttl_days", "suspension_automatica", "suspension_aviso_dias"];
+  const SUS = { avisada: "Avisada", suspendida: "Suspendida por impago", reactivada: "Reactivada", cerrada: "Cerrada" };
+  function renderSuspension(su) {
+    const box = $("#suspension");
+    if (!box) return;
+    if (!su) {
+      box.innerHTML = '<p class="empty">La migración 0009 (suspensión automática) no está aplicada en esta base.</p>';
+      return;
+    }
+    const nota = `<p class="fac-note${su.activa ? "" : " fac-note--alerta"}">${su.activa ? `Encendida: aviso ${su.aviso_dias} día(s) antes del fin de la gracia.` : "Apagada: no se avisa ni se suspende. Las reactivaciones de suspensiones anteriores siguen funcionando."}</p>`;
+    const eps = table(
+      ["Negocio", "Estado", "Aviso", "Suspensión", "Cierre", "Bloqueos"],
+      (su.episodios || []).map((e) => `<tr><td>${esc(e.business_name)}<small>${esc(e.membership_id)}</small></td><td>${badge(e.status === "suspendida" ? "gracia_vencida" : e.status === "avisada" ? "en_gracia" : "al_dia", SUS[e.status])}</td><td>${fmtDate(e.notice_sent_at, true)}</td><td>${e.suspended_at ? fmtDate(e.suspended_at, true) : "—"}</td><td>${e.reactivated_at ? fmtDate(e.reactivated_at, true) : e.closed_at ? esc(e.closed_reason || "") : "—"}</td><td>${esc(e.bloqueos || "—")}</td></tr>`),
+      "Ningún impago en curso ni reciente."
+    );
+    const blq = (su.bloqueos || []).length
+      ? table(
+          ["Negocio", "Tipo", "Motivo", "Desde", "Acciones"],
+          su.bloqueos.map((b) => `<tr><td>${esc(b.business_name)}<small>${esc(b.membership_id)}</small></td><td>${esc(b.kind)}</td><td>${esc(b.reason)}</td><td>${fmtDate(b.created_at, true)}<small>${esc(b.created_by)}</small></td><td>${btn(`data-act="desbloquear" data-mem="${esc(b.membership_id)}" data-kind="${esc(b.kind)}" data-name="${esc(b.business_name)}"`, "Levantar bloqueo")}</td></tr>`),
+          ""
+        )
+      : "";
+    box.innerHTML = nota + eps + blq;
+  }
   const FID = { pendiente: "Concedido (aplicándose)", aplicado: "Próxima mensualidad gratis", consumido: "Mes 13 disfrutado", anulado: "Anulado" };
   function renderFidelidad(f) {
     const box = $("#fidelidad");
@@ -225,12 +249,13 @@
       renderCats(r.clasificacion);
       renderRenovaciones(r.proximas_renovaciones);
       renderFidelidad(r.fidelidad);
+      renderSuspension(r.suspension);
       renderPendientes(p.pendientes);
       renderSuscripciones(s.suscripciones);
       renderFacturas(f.facturas);
       renderAuditoria(a.auditoria);
       const form = $("#settings");
-      for (const k of ["delivery_business_days", "grace_days", "link_ttl_days"]) form.elements[k].value = r.ajustes[k];
+      for (const k of AJUSTES_FORM) form.elements[k].value = r.ajustes[k];
       document.querySelectorAll("[data-manage]").forEach((b) => {
         b.disabled = !puedeGestionar;
         if (!puedeGestionar) b.title = "Tu correo no está en BILLING_ADMIN_EMAILS";
@@ -268,6 +293,10 @@
         const out = await postJson("/api/facturacion/enlaces", { applicationId: el.dataset.sol, confirm: true });
         showLink(`Enlace de pago de ${name} · vence ${fmtDate(out.expiresAt, true)}`, out.url);
         return await load("Enlace generado. Cópialo y envíalo tú mismo: el panel no envía nada.");
+      } else if (a === "desbloquear") {
+        if (!window.confirm(`¿Levantar el bloqueo «${el.dataset.kind}» de «${name}»?\n\nSi su suspensión por impago ya está saldada, se reactivará en la próxima revisión horaria.`)) return;
+        await postJson(`/api/facturacion/membresias/${encodeURIComponent(el.dataset.mem)}/desbloquear`, { kind: el.dataset.kind, confirm: true });
+        return await load("Bloqueo levantado.");
       } else if (a === "revocar") {
         if (!window.confirm(`¿Revocar el enlace de pago pendiente de «${name}»? Dejará de funcionar de inmediato.`)) return;
         await postJson(`/api/facturacion/enlaces/${encodeURIComponent(el.dataset.link)}/revocar`, { confirm: true });
@@ -334,12 +363,25 @@
   $("#settings").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const form = ev.target;
-    const cambios = ["delivery_business_days", "grace_days", "link_ttl_days"].filter((k) => ultimoResumen && Number(form.elements[k].value) !== Number(ultimoResumen.ajustes[k]));
+    const cambios = AJUSTES_FORM.filter((k) => ultimoResumen && Number(form.elements[k].value) !== Number(ultimoResumen.ajustes[k]));
     if (!cambios.length) return setStatus("No hay cambios.");
     if (!window.confirm(`¿Guardar ${cambios.map((k) => `${form.elements[k].parentElement.firstChild.textContent.trim()}: ${ultimoResumen.ajustes[k]} → ${form.elements[k].value}`).join("; ")}?`)) return;
     try {
       for (const k of cambios) await postJson("/api/facturacion/ajustes", { key: k, value: Number(form.elements[k].value), confirm: true });
       await load("Parámetros guardados.");
+    } catch (e) {
+      setStatus(e.message, true);
+    }
+  });
+  $("#bloqueoForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    const mem = f.elements.mem.value.trim();
+    if (!window.confirm(`¿Bloquear la reactivación automática de ${mem} (${f.elements.kind.value})?`)) return;
+    try {
+      await postJson(`/api/facturacion/membresias/${encodeURIComponent(mem)}/bloquear`, { kind: f.elements.kind.value, reason: f.elements.reason.value.trim(), confirm: true });
+      f.reset();
+      await load("Bloqueo registrado.");
     } catch (e) {
       setStatus(e.message, true);
     }

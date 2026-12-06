@@ -36,6 +36,7 @@
 import { keyMode, LIVE_MODE_ALLOWED } from "../../functions/_lib/stripe.js";
 import * as P from "../../functions/_lib/pagos.js";
 import * as F from "../../functions/_lib/fidelidad.js";
+import * as SU from "../../functions/_lib/suspension.js";
 
 /* Cron horario de la revisión del mes 13: debe coincidir con wrangler.toml
    (el manejador scheduled() de index.js lo distingue del diario). */
@@ -259,6 +260,7 @@ export async function resumen(db, f = {}, now = new Date()) {
     facturas_cero: fact.cero || 0,
     descuentos_fidelidad: fact.descuentos || 0,
     fidelidad: await resumenFidelidad(db, subs),
+    suspension: await SU.resumenSuspension(db),
     conteos: {
       activas: cuenta("al_dia") + cuenta("en_gracia") + cuenta("cancela_al_final"),
       pendientes_pago: (await pendientesDePago(db, now)).length,
@@ -312,6 +314,8 @@ export async function detalle(db, membershipId) {
     fidelidad: (await F.tablasListas(db)) ? await q("SELECT stripe_subscription_id, status, eligible_count, granted_at, applied_at, free_invoice_id, consumed_at, voided_at, void_reason FROM billing_loyalty WHERE membership_id = ? ORDER BY created_at", m.id) : [],
     disputas: (await F.tablasListas(db)) ? await q("SELECT stripe_dispute_id, stripe_invoice_id, amount, status, reason, created_at, updated_at FROM billing_disputes WHERE membership_id = ? ORDER BY created_at", m.id) : [],
     enlaces: await q("SELECT id, status, created_at, created_by, expires_at, used_at, revoked_at FROM billing_payment_links WHERE membership_id = ? ORDER BY created_at", m.id),
+    suspensiones: (await SU.tablasSuspension(db)) ? await q("SELECT stripe_subscription_id, episode, status, notice_sent_at, suspended_at, reactivated_at, closed_at, closed_reason FROM billing_suspensions WHERE membership_id = ? ORDER BY created_at", m.id) : [],
+    bloqueos: (await SU.tablasSuspension(db)) ? await q("SELECT kind, reason, created_at, created_by, released_at, released_by FROM membership_holds WHERE membership_id = ? ORDER BY id", m.id) : [],
     eventos,
   };
 }
@@ -381,12 +385,15 @@ export async function accion(env, identity, ruta, input, siteOrigin) {
     }
     if (ruta.tipo === "conciliar") return { ok: true, resultado: await P.conciliar(env, db) };
     if (ruta.tipo === "ajuste") return await P.actualizarAjuste(db, { key: input.key, value: input.value, actor });
+    if (ruta.tipo === "bloquear") return await SU.crearBloqueo(db, { membershipId: ruta.id, kind: input.kind, reason: input.reason, actor });
+    if (ruta.tipo === "desbloquear") return await SU.levantarBloqueo(db, { membershipId: ruta.id, kind: input.kind, actor });
   } catch (e) {
     const code = (e && e.code) || "";
     const msgs = {
       estado: "Solo se genera el enlace para solicitudes en revisión o aprobadas.", gratuito: "La solicitud es del plan Gratuito: no se cobra.", cortesia: "Cortesía: nunca se cobra.", protegido: "Perfil protegido: nunca se cobra.",
       perfil_protegido: "Perfil protegido: nunca se cobra.", ya_suscrita: "Ya tiene una suscripción vigente.", no_existe: "No existe.", no_pendiente: "El enlace ya no está pendiente.", sin_suscripcion: "No tiene una suscripción vigente.",
       sin_primer_pago: "No hay un primer pago para devolver.", fuera_de_plazo: "Fuera del plazo de devolución.", ya_devuelto: "Ya se devolvió.", ajuste_desconocido: "Ajuste desconocido.", concurrente: "Otra persona generó el enlace al mismo tiempo. Actualiza la página.", fuera_de_rango: "Valor fuera del rango permitido.",
+      tipo_bloqueo: "Tipo de bloqueo no válido (manual, editorial o seguridad).", motivo: "Indica el motivo del bloqueo.", ya_bloqueada: "Ya tiene un bloqueo activo de ese tipo.", sin_bloqueo: "No tiene un bloqueo activo de ese tipo.",
       aprobacion_pendiente: "Stripe retuvo la devolución hasta que una persona la apruebe en su panel. Al aprobarla se ejecuta y queda registrada; después repite esta acción para cancelar la suscripción.",
     };
     if (msgs[code]) return fail(409, msgs[code]);
@@ -404,8 +411,8 @@ export function rutaAccion(pathname) {
   if (pathname === "/api/facturacion/ajustes") return { tipo: "ajuste" };
   let m = pathname.match(/^\/api\/facturacion\/enlaces\/(PAY-\d{8}-[A-Z2-9]{6})\/revocar$/);
   if (m) return { tipo: "revocar", id: m[1] };
-  m = pathname.match(/^\/api\/facturacion\/membresias\/(MEM-\d{8}-[A-Z2-9]{6})\/(cancelar|reactivar|devolver)$/);
+  m = pathname.match(/^\/api\/facturacion\/membresias\/(MEM-\d{8}-[A-Z2-9]{6})\/(cancelar|reactivar|devolver|bloquear|desbloquear)$/);
   if (m) return { tipo: m[2], id: m[1] };
   return null;
 }
-export const BILLING_POST_RE = /^\/api\/facturacion\/(?:enlaces|conciliar|ajustes|enlaces\/PAY-\d{8}-[A-Z2-9]{6}\/revocar|membresias\/MEM-\d{8}-[A-Z2-9]{6}\/(?:cancelar|reactivar|devolver))$/;
+export const BILLING_POST_RE = /^\/api\/facturacion\/(?:enlaces|conciliar|ajustes|enlaces\/PAY-\d{8}-[A-Z2-9]{6}\/revocar|membresias\/MEM-\d{8}-[A-Z2-9]{6}\/(?:cancelar|reactivar|devolver|bloquear|desbloquear))$/;

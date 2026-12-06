@@ -95,6 +95,20 @@
     <div id="fidelidad"><p class="empty">Cargando…</p></div>
   </section>
 
+  <section class="card" aria-labelledby="susTitle">
+    <h2 id="susTitle" class="sol-h2">Suspensión automática por impago</h2>
+    <p class="card__hint">Con el interruptor encendido, la revisión horaria avisa al empresario antes del fin de la gracia, suspende los beneficios Premium al vencer (conserva la ficha básica) y los reactiva sola cuando se regulariza el pago. Nunca toca fundadores, cortesías ni institucionales. Un bloqueo impide la reactivación automática.</p>
+    <div id="suspension"><p class="empty">Cargando…</p></div>
+    <form class="sol-form fac-settings" id="bloqueoForm">
+      <div class="sol-form__row">
+        <label>Membresía <input name="mem" pattern="MEM-\d{8}-[A-Z2-9]{6}" placeholder="MEM-AAAAMMDD-XXXXXX" required></label>
+        <label>Tipo <select name="kind"><option value="manual">Manual</option><option value="editorial">Editorial</option><option value="seguridad">Seguridad</option></select></label>
+        <label>Motivo <input name="reason" minlength="5" maxlength="300" required></label>
+      </div>
+      <div class="sol-form__actions"><button class="btn btn--outline" type="submit" data-manage>Bloquear reactivación automática</button></div>
+    </form>
+  </section>
+
   <section class="card" aria-labelledby="renTitle">
     <h2 id="renTitle" class="sol-h2">Próximas renovaciones (30 días)</h2>
     <div id="renovaciones"><p class="empty">Cargando…</p></div>
@@ -127,6 +141,8 @@
         <label>Plazo de entrega (días hábiles) <input type="number" name="delivery_business_days" min="1" max="30" required></label>
         <label>Período de gracia (días) <input type="number" name="grace_days" min="0" max="30" required></label>
         <label>Vigencia del enlace de pago (días) <input type="number" name="link_ttl_days" min="1" max="30" required></label>
+        <label>Suspensión automática por impago <select name="suspension_automatica"><option value="0">Apagada</option><option value="1">Encendida</option></select></label>
+        <label>Aviso previo (días antes del fin de la gracia) <input type="number" name="suspension_aviso_dias" min="1" max="6" required></label>
       </div>
       <div class="sol-form__actions">
         <button class="btn btn--primary" type="submit" data-manage>Guardar parámetros</button>

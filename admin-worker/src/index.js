@@ -38,7 +38,8 @@
     POST /api/facturacion/enlaces/PAY-…/revocar
     POST /api/facturacion/membresias/MEM-…/cancelar|reactivar|devolver
     POST /api/facturacion/conciliar            conciliación manual (también diaria, programada)
-    POST /api/facturacion/ajustes              plazo de entrega, gracia y vigencia del enlace
+    POST /api/facturacion/ajustes              plazo de entrega, gracia, vigencia del enlace y suspensión automática
+    POST /api/facturacion/membresias/MEM-…/bloquear|desbloquear   bloqueo manual, editorial o de seguridad (impide la reactivación automática)
     Facturación: solo con PAGOS_DB (base de PRUEBAS) y PAGOS_MODO="test"; las
     acciones exigen BILLING_ADMIN_EMAILS. Ver src/facturacion.js.
 */
@@ -54,6 +55,7 @@ import { overview, createInvitation, revokeInvitation, renewInvitation, prepareS
 import * as F from "./facturacion.js";
 import { conciliar, puedeCobrar } from "../../functions/_lib/pagos.js";
 import { revisionFidelidad } from "../../functions/_lib/fidelidad.js";
+import { revisionGracia } from "../../functions/_lib/suspension.js";
 
 const SITE_ORIGIN = "https://podcastdelmigrante.com";
 
@@ -281,7 +283,8 @@ export default {
   /* Tareas programadas (Cron Triggers; hoy solo en el entorno de pruebas:
      [env.pruebas.triggers] en wrangler.toml). Sin PAGOS_DB o sin una clave
      válida para el modo configurado no hacen nada.
-       F.CRON_FIDELIDAD (cada hora, «47 * * * *»): revisión del mes 13
+       F.CRON_FIDELIDAD (cada hora, «47 * * * *»): revisión del mes 13 y, después,
+         la suspensión automática por impago (functions/_lib/suspension.js)
          (pone o retira el cupón; latido para detectar un cron detenido).
        cualquier otro (diario, «17 9 * * *»): conciliación completa con Stripe. */
   async scheduled(event, env, ctx) {
@@ -294,6 +297,11 @@ export default {
         revisionFidelidad(env, env.PAGOS_DB, { puedeCobrar })
           .then((r) => console.log("Revisión del mes 13", JSON.stringify(r)))
           .catch((e) => console.error("Revisión del mes 13 con error", (e && (e.code || e.status)) || "error"))
+          /* Después, la suspensión automática por impago (migración 0009;
+             interruptor apagado por defecto). No llama a Stripe. */
+          .then(() => revisionGracia(env, env.PAGOS_DB, { puedeCobrar }))
+          .then((r) => r && console.log("Revisión de impagos", JSON.stringify(r)))
+          .catch((e) => console.error("Revisión de impagos con error", (e && (e.code || e.status)) || "error"))
       );
       return;
     }

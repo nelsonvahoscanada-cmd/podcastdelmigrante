@@ -439,3 +439,52 @@ test("netos por factura: antes y después de devoluciones (proporción sin impue
   /* Mes 13 gratuito: factura de $0 (subtotal 24.99, descuento 100 %): sin ingreso, sin comisión */
   assert.deepEqual(netosFactura({ status: "paid", subtotal: 2499, tax: 0, total: 0, amount_paid: 0, amount_refunded: 0, stripe_fee: null }), [0, 0, 0]);
 });
+
+test("suspensión por impago (0009): el cron horario avisa y suspende con el interruptor encendido; bloqueos desde el panel con permiso", async () => {
+  const p = await pagar("SOL-20261127-SUSP01");
+  run("UPDATE business_memberships SET status = 'activa', business_id = 'BIZ-777' WHERE id = ?", p.membershipId);
+  const hace = (dias) => new Date(Date.now() - dias * 86400000).toISOString();
+  run("UPDATE billing_subscriptions SET status = 'past_due', first_failed_at = ? WHERE membership_id = ?", hace(6), p.membershipId);
+  const cron = async () => {
+    const waits = [];
+    await worker.scheduled({ cron: "47 * * * *" }, env, { waitUntil: (pr) => waits.push(pr) });
+    await Promise.all(waits);
+  };
+  /* Interruptor apagado por defecto: nada */
+  await cron();
+  assert.equal(row("SELECT COUNT(*) n FROM billing_suspensions").n, 0);
+  let r = (await get("/api/facturacion/resumen")).body;
+  assert.equal(r.suspension.activa, false);
+  assert.equal(r.ajustes.suspension_automatica, 0);
+  /* Encendido desde el panel (auditado) */
+  assert.equal((await call(post("/api/facturacion/ajustes", { key: "suspension_automatica", value: 1, confirm: true }))).res.status, 200);
+  await cron();
+  assert.equal(row("SELECT status FROM billing_suspensions").status, "avisada");
+  run("UPDATE billing_suspensions SET notice_sent_at = ?", hace(2));
+  run("UPDATE billing_subscriptions SET first_failed_at = ?, updated_at = updated_at WHERE membership_id = ?", hace(8), p.membershipId);
+  run("UPDATE billing_suspensions SET episode = (SELECT first_failed_at FROM billing_subscriptions WHERE membership_id = ?)", p.membershipId);
+  await cron();
+  assert.equal(row("SELECT status FROM business_memberships WHERE id = ?", p.membershipId).status, "suspendida");
+  r = (await get("/api/facturacion/resumen")).body;
+  assert.equal(r.suspension.episodios[0].status, "suspendida");
+  /* Bloqueo: validaciones, permiso de facturación y auditoría */
+  const url = `/api/facturacion/membresias/${p.membershipId}/bloquear`;
+  assert.equal((await call(post(url, { kind: "otro", reason: "Motivo válido", confirm: true }))).res.status, 409);
+  assert.equal((await call(post(url, { kind: "editorial", reason: "x", confirm: true }))).res.status, 409);
+  assert.equal((await call(post(url, { kind: "editorial", reason: "Revisión editorial pendiente" }))).res.status, 400, "exige confirmación");
+  const sinPermiso = baseEnv({ BILLING_ADMIN_EMAILS: "otra@example.com" });
+  sinPermiso.PAGOS_DB = env.PAGOS_DB;
+  assert.equal((await call(post(url, { kind: "editorial", reason: "Revisión editorial pendiente", confirm: true }), sinPermiso)).res.status, 403);
+  assert.equal((await call(post(url, { kind: "editorial", reason: "Revisión editorial pendiente", confirm: true }))).res.status, 200);
+  const d = (await get(`/api/facturacion/membresias/${p.membershipId}`)).body;
+  assert.equal(d.bloqueos.length, 1);
+  assert.equal(d.suspensiones.length, 1);
+  assert.equal(row("SELECT actor FROM billing_audit WHERE action = 'bloqueo_creado'").actor, ADMIN);
+  /* Pago regularizado + bloqueo → sigue suspendida; al levantarlo, se reactiva */
+  run("UPDATE billing_subscriptions SET status = 'active', first_failed_at = NULL WHERE membership_id = ?", p.membershipId);
+  await cron();
+  assert.equal(row("SELECT status FROM business_memberships WHERE id = ?", p.membershipId).status, "suspendida");
+  assert.equal((await call(post(`/api/facturacion/membresias/${p.membershipId}/desbloquear`, { kind: "editorial", confirm: true }))).res.status, 200);
+  await cron();
+  assert.equal(row("SELECT status FROM business_memberships WHERE id = ?", p.membershipId).status, "activa");
+});

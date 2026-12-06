@@ -326,7 +326,7 @@ test("11. compatibilidad temporal con el índice ANTIGUO (antes de aplicar 0007)
 });
 
 test("12. migración 0007: repetible, sin tocar datos ni triggers; contratada única; intento + contratada permitidos", () => {
-  const base = fakeD1({ skip: ["0007_suscripcion_contratada.sql", "0008_fidelidad_mes13.sql"] });
+  const base = fakeD1({ skip: ["0007_suscripcion_contratada.sql", "0008_fidelidad_mes13.sql", "0009_suspension_impago.sql"] });
   const now = new Date().toISOString();
   base._db.prepare("INSERT INTO business_memberships (id, plan, status, business_name, created_at, updated_at) VALUES ('MEM-20261128-DEMTS3', 'PREMIUM_PAID', 'en_revision', 'X', ?, ?)").run(now, now);
   base._db.prepare("INSERT INTO billing_subscriptions (stripe_subscription_id, membership_id, stripe_customer_id, status, cancel_at_period_end, livemode, created_at, updated_at) VALUES ('sub_A', 'MEM-20261128-DEMTS3', 'cus_A', 'incomplete', 0, 0, ?, ?)").run(now, now);

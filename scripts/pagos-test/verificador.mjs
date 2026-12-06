@@ -41,7 +41,8 @@ export async function verificar({ d1, stripe, ahora = new Date(), diasAtras = 60
     (SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger') AS triggers,
     (SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_billing_subs_one_contracted') AS nuevo,
     (SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_billing_subs_one_live') AS antiguo`);
-  if (est.tablas === 17 && est.triggers === 4 && est.nuevo === 1 && est.antiguo === 0) ok("estructura", "17 tablas, 4 triggers, índice 0007 y migración 0008 (mes 13) aplicados.");
+  if (est.tablas === 19 && est.triggers === 6 && est.nuevo === 1 && est.antiguo === 0) ok("estructura", "19 tablas, 6 triggers: índice 0007, migración 0008 (mes 13) y 0009 (suspensión por impago) aplicados.");
+  else if (est.tablas === 17 && est.triggers === 4 && est.nuevo === 1 && est.antiguo === 0) ok("estructura", "17 tablas, 4 triggers, índice 0007 y migración 0008 (mes 13) aplicados; la 0009 (suspensión por impago, opcional) no está aplicada.");
   else if (est.tablas === 15 && est.triggers === 3 && est.nuevo === 1 && est.antiguo === 0) aviso("estructura", "15 tablas, 3 triggers, índice 0007 aplicado; falta la migración 0008 (mes 13 gratuito).");
   else critico("estructura", `Estructura inesperada: ${JSON.stringify(est)}`);
 

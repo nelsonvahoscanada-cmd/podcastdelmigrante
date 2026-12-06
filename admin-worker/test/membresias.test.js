@@ -62,7 +62,7 @@ test("CSRF: otro origen o sin JSON → rechazado; métodos no permitidos → 405
 });
 
 test("tablas sin preparar: el panel lo indica, no deja crear y «Preparar tablas» exige confirmación", async () => {
-  const e = env({ skip: ["0005_membresias.sql"] });
+  const e = env({ skip: ["0005_membresias.sql", "0009_suspension_impago.sql"] /* 0009 requiere 0005 */ });
   let r = await call(e, req("/api/invitaciones"));
   assert.equal(r.res.status, 200);
   assert.equal(r.body.ready, false);

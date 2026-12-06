@@ -42,7 +42,7 @@ export const FIDELIDAD_TEXTO = "Al completar 12 mensualidades pagadas, tu mensua
 export const LINK_ID_RE = /^PAY-\d{8}-[A-Z2-9]{6}$/;
 export const TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;
 const SESSION_RE = /^cs_(test|live)_[A-Za-z0-9]{10,}$/;
-const DEFAULTS = { grace_days: 7, link_ttl_days: 7, delivery_business_days: 10, refund_window_days: 30 };
+const DEFAULTS = { grace_days: 7, link_ttl_days: 7, delivery_business_days: 10, refund_window_days: 30, suspension_automatica: 0, suspension_aviso_dias: 2 };
 /* Suscripción CONTRATADA: el primer pago se hizo (o está en prueba). Solo
    estas impiden contratar otra vez y solo una puede existir por membresía
    (índice idx_billing_subs_one_contracted, migración 0007). */
@@ -1008,6 +1008,9 @@ export const AJUSTES = {
   delivery_business_days: { min: 1, max: 30, label: "Plazo de entrega de la miniweb (días hábiles)" },
   grace_days: { min: 0, max: 30, label: "Período de gracia (días)" },
   link_ttl_days: { min: 1, max: 30, label: "Vigencia del enlace de pago (días)" },
+  /* Migración 0009: suspensión automática por impago (0 = apagada) y días de aviso previo */
+  suspension_automatica: { min: 0, max: 1, label: "Suspensión automática por impago (0 = apagada, 1 = encendida)" },
+  suspension_aviso_dias: { min: 1, max: 6, label: "Aviso previo a la suspensión (días antes del fin de la gracia)" },
 };
 export async function actualizarAjuste(db, { key, value, actor, now = new Date() }) {
   const def = AJUSTES[key];

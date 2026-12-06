@@ -116,7 +116,7 @@ test("invitación: inexistente o mal formada → 404; usada o revocada → 410; 
   assert.equal(r2.status, 410);
   assert.equal((await r2.json()).code, "retirada");
   assert.equal((await check(env, { code: used.code }, "text/plain")).status, 415);
-  const sin = fakeEnv({ DIRECTORIO_DB: fakeD1({ skip: ["0005_membresias.sql"] }) });
+  const sin = fakeEnv({ DIRECTORIO_DB: fakeD1({ skip: ["0005_membresias.sql", "0009_suspension_impago.sql"] /* 0009 requiere 0005 */ }) });
   const r3 = await check(sin, { code: m.newCode() });
   assert.equal(r3.status, 503);
   assert.equal((await r3.json()).code, "no_disponible");
@@ -217,7 +217,7 @@ test("canje: código inválido (404), revocado (409), plan distinto (400), tabla
     assert.equal(all(env, "SELECT * FROM business_applications").length, 0);
     assert.equal(all(env, "SELECT * FROM business_memberships").length, 0);
     assert.equal(env.SOLICITUDES.store.size, 0);
-    const sin = fakeEnv({ DIRECTORIO_DB: fakeD1({ skip: ["0005_membresias.sql"] }) });
+    const sin = fakeEnv({ DIRECTORIO_DB: fakeD1({ skip: ["0005_membresias.sql", "0009_suspension_impago.sql"] /* 0009 requiere 0005 */ }) });
     r = await send(sin, { ...PREMIUM, invitationCode: m.newCode() });
     assert.deepEqual([r.res.status, r.body.code], [503, "invitation_unavailable"]);
   } finally {
@@ -267,7 +267,7 @@ test("registro sin invitación: igual que antes, no crea membresías (también s
     const env = fakeEnv();
     assert.equal((await send(env, FREE)).res.status, 201);
     assert.equal(all(env, "SELECT * FROM business_memberships").length, 0);
-    const sin = fakeEnv({ DIRECTORIO_DB: fakeD1({ skip: ["0005_membresias.sql"] }) });
+    const sin = fakeEnv({ DIRECTORIO_DB: fakeD1({ skip: ["0005_membresias.sql", "0009_suspension_impago.sql"] /* 0009 requiere 0005 */ }) });
     assert.equal((await send(sin, PREMIUM)).res.status, 201);
   } finally {
     net.restore();
