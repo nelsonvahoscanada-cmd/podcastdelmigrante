@@ -95,8 +95,9 @@ Stripe (Test mode) → Developers → Webhooks → **Add endpoint**.
 - **Eventos:**
   - `checkout.session.completed` y `checkout.session.expired`;
   - `customer.subscription.created`, `customer.subscription.updated` y `customer.subscription.deleted`;
-  - `invoice.finalized`, `invoice.paid`, `invoice.payment_failed` e `invoice.payment_action_required`;
-  - `charge.refunded`, `charge.dispute.created` y `charge.dispute.closed`.
+  - `invoice.finalized`, `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required`, `invoice.voided` e `invoice.marked_uncollectible`;
+  - `charge.refunded`, `charge.dispute.created`, `charge.dispute.updated` y `charge.dispute.closed`.
+  - Son los **15 eventos** de `EVENTOS` en `functions/_lib/pagos.js`, los mismos que el webhook de modo real (lista anterior de 12, actualizada el 06-12-2026).
 - **Versión de la API:** `2025-01-27.acacia`. Es la misma que fija el código (`STRIPE_API_VERSION` en `functions/_lib/stripe.js`); el webhook y la API deben usar siempre la misma. Cambiarla exige un PR que revise las expansiones y las pruebas.
 - **Payload:** *Snapshot*.
 - **Secreto:** copia el *Signing secret* (`whsec_…`) y pégalo como secreto `STRIPE_WEBHOOK_SECRET` en el entorno Preview.
