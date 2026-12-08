@@ -44,5 +44,5 @@ Aun con `1`, **solo paga quien recibe un enlace individual** generado por el adm
 
 ## 5. Pruebas
 
-- Sitio 674/674 y panel 79/79. Generadores de páginas: `--check` correcto.
+- Sitio 675/675 y panel 79/79. Generadores de páginas: `--check` correcto.
 - Pruebas nuevas: ventas cerradas con renovación y confirmación procesadas; modo piloto; modo real completo (enlace, checkout, eventos reales aceptados, de prueba rechazados, `livemode=1` guardado); modo cruzado rechazado sin llamar a Stripe; panel en modo real.
