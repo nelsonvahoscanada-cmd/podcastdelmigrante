@@ -1,6 +1,10 @@
 # Pagos Premium en producción: procedimiento operativo
 
-**Estado (08-12-2026):** preparado, **nada ejecutado**. Cada bloque marcado 🔒 necesita la autorización expresa de la Dirección en el momento de ejecutarlo.
+**Estado (08-12-2026):**
+- §2 (respaldo) **ejecutado** con la autorización n.º 1, por el método de solo lectura de §2.5.
+- Todo lo demás está preparado y **no ejecutado**.
+- Cada bloque marcado 🔒 necesita la autorización expresa de la Dirección en el momento de ejecutarlo.
+- El registro con el marcador, las huellas y los recuentos está en el repositorio interno (`directorio/pagos-registro-lanzamiento.md`), no aquí.
 
 Documentos relacionados:
 - `pagos-lanzamiento.md`: plan general;
@@ -78,6 +82,22 @@ Resultado esperado:
 
 Después se borra `prueba-restauracion.db`. **Cualquier diferencia detiene el proceso.**
 
+### 2.5 Método usado el 08-12-2026: respaldo lógico de solo lectura
+
+La exportación nativa (§2.2) requiere el permiso D1 Write. Por decisión de la Dirección se usó otro método, con un token temporal **D1 Read**:
+
+1. Marcador de Time Travel al inicio y al final. Deben coincidir, lo que demuestra que no hubo escrituras durante la copia.
+2. Esquema completo leído de `sqlite_master`: tablas, índices, triggers, vistas y `sqlite_sequence`.
+3. Todas las filas leídas con `quote()`, que conserva el tipo exacto de cada valor, en una única petición por lotes.
+4. Una segunda lectura independiente.
+5. Archivo `.sql` restaurable, que se restaura en local con `integrity_check` y `foreign_key_check`.
+6. Huella SHA-256 de cada tabla, que debe ser igual en la lectura 1, la lectura 2 y la restauración.
+7. Entrega cifrada (7z AES-256 con nombres cifrados) a la Dirección y borrado de las copias del contenedor.
+
+**Para restaurar el `.sql` en D1:**
+- siempre en una base **nueva**;
+- quitar antes las líneas `BEGIN TRANSACTION;` y `COMMIT;`, que D1 no admite.
+
 ---
 
 ## 3. 🔒 Migraciones 0006, 0007 y 0008
@@ -98,7 +118,8 @@ npx wrangler d1 execute podcastdelmigrante-directorio --remote --file db/directo
 - ejecutar la consulta de comprobación de `pagos-migracion-produccion.md` §3;
 - valores esperados: 11 tablas, 4 triggers, `indice_0007=1`, `indice_antiguo=0`, 5 protegidos, 5 parámetros, 0 movimientos;
 - solicitudes y membresías iguales a las de antes;
-- repetir los seis recuentos de §2.3: deben ser idénticos.
+- repetir los seis recuentos de §2.3: deben ser idénticos;
+- con el mismo método de §2.5, solo lectura, comparar la huella de cada una de las 6 tablas existentes y la de las membresías de los perfiles protegidos con el registro del respaldo. Deben ser idénticas.
 
 **Vuelta atrás:** la de `pagos-migracion-produccion.md` §4. Antes de cualquier cobro, `DROP` de los objetos `billing_*`, que están vacíos. El bookmark solo como último recurso.
 
