@@ -10,8 +10,28 @@ import { DatabaseSync } from "node:sqlite";
 /* Aplica todas las migraciones de db/<base> (por defecto db/directorio) en
    orden (o solo hasta `upTo`, o todas menos las de `skip`, para simular una
    base a la que aún no se le aplicó una migración). */
-export function fakeD1({ upTo, skip = [], base = "directorio" } = {}) {
+/* latencia (ms o función): cada consulta espera como una llamada de red a D1
+   real. Sin ella las consultas resuelven al instante y algunas carreras entre
+   peticiones simultáneas no pueden aparecer en las pruebas. */
+export function fakeD1({ upTo, skip = [], base = "directorio", latencia = 0 } = {}) {
+  const espera = () => (latencia ? new Promise((r) => setTimeout(r, typeof latencia === "function" ? latencia() : latencia)) : null);
   const db = new DatabaseSync(":memory:");
+  /* Como D1: un patrón LIKE de más de 50 bytes falla («LIKE or GLOB pattern
+     too complex»). SQLite local permite 50 000, así que se impone aquí. */
+  const likeD1 = (patron, valor, escape) => {
+    if (patron == null || valor == null) return null;
+    if (Buffer.byteLength(String(patron)) > 50) throw new Error("D1_ERROR: LIKE or GLOB pattern too complex: SQLITE_ERROR");
+    let re = "";
+    const p = String(patron);
+    for (let i = 0; i < p.length; i++) {
+      const c = p[i];
+      if (escape && c === escape) { re += p[++i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); continue; }
+      re += c === "%" ? "[\\s\\S]*" : c === "_" ? "[\\s\\S]" : c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    return new RegExp("^" + re + "$", "i").test(String(valor)) ? 1 : 0;
+  };
+  db.function("like", { deterministic: true }, (a, b) => likeD1(a, b));
+  db.function("like", { deterministic: true }, (a, b, e) => likeD1(a, b, e));
   const dir = new URL(`../../db/${base}/`, import.meta.url);
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
     if (upTo && f > upTo) break;
@@ -22,15 +42,16 @@ export function fakeD1({ upTo, skip = [], base = "directorio" } = {}) {
     let args = [];
     const stmt = {
       bind(...a) { args = a.map((v) => (v === undefined ? null : v)); return stmt; },
-      async first() { return db.prepare(sql).get(...args) || null; },
-      async all() { return { results: db.prepare(sql).all(...args) }; },
-      async run() { return stmt._run(); },
+      async first() { await espera(); return db.prepare(sql).get(...args) || null; },
+      async all() { await espera(); return { results: db.prepare(sql).all(...args) }; },
+      async run() { await espera(); return stmt._run(); },
       _run() { const r = db.prepare(sql).run(...args); return { success: true, meta: { changes: r.changes } }; },
     };
     return stmt;
   };
   /* Como D1: batch() es una transacción (todo o nada). */
   async function batch(stmts) {
+    await espera();
     db.exec("BEGIN");
     try {
       const out = stmts.map((s) => s._run());
