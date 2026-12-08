@@ -111,7 +111,10 @@ export function fakeStripe({ livemode = false } = {}) {
     const auth = (init.headers && (init.headers.Authorization || init.headers.authorization)) || "";
     const version = init.headers && init.headers["Stripe-Version"];
     S.calls.push({ method, path: u.pathname, idem: init.headers && init.headers["Idempotency-Key"], version });
-    if (!/^Bearer (sk|rk)_test_/.test(auth)) return json({ error: { type: "authentication_error", message: "bad key" } }, 401);
+    /* Una clave real solo se acepta si el simulador está en modo real. (Con
+       livemode se admite también una de prueba: simula un entorno mal
+       configurado que el verificador debe detectar.) */
+    if (!(livemode ? /^Bearer (sk|rk)_(live|test)_/ : /^Bearer (sk|rk)_test_/).test(auth)) return json({ error: { type: "authentication_error", message: "bad key" } }, 401);
     const reject = (message, type = "invalid_request_error") => {
       S.rejected.push({ method, path: u.pathname, message, type });
       return json({ error: { type, message } }, 400);

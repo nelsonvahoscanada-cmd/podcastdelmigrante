@@ -33,7 +33,7 @@
     canceladas     suscripciones ya terminadas en el período.
     Las cortesías nunca suman: no tienen suscripción.
 */
-import { keyMode, LIVE_MODE_ALLOWED } from "../../functions/_lib/stripe.js";
+import { motivoModo } from "../../functions/_lib/stripe.js";
 import * as P from "../../functions/_lib/pagos.js";
 import * as F from "../../functions/_lib/fidelidad.js";
 
@@ -51,11 +51,12 @@ const ESTADOS = ["al_dia", "pendiente_pago", "en_gracia", "gracia_vencida", "can
 export function billingConfig(env, { necesitaStripe = false } = {}) {
   const faltan = [];
   if (!env.PAGOS_DB) faltan.push("PAGOS_DB");
-  if (env.PAGOS_MODO !== "test") faltan.push('PAGOS_MODO (solo "test")');
+  if (env.PAGOS_MODO !== "test" && env.PAGOS_MODO !== "live") faltan.push('PAGOS_MODO ("test" o "live")');
   if (necesitaStripe) {
-    const mode = keyMode(env.STRIPE_SECRET_KEY);
-    if (!mode) faltan.push("STRIPE_SECRET_KEY");
-    else if (mode === "live" && !LIVE_MODE_ALLOWED) faltan.push("STRIPE_SECRET_KEY (clave REAL: cobros reales desactivados)");
+    const motivo = motivoModo(env, env.STRIPE_SECRET_KEY);
+    if (motivo === "clave_invalida") faltan.push("STRIPE_SECRET_KEY");
+    else if (motivo === "modo_real_desactivado") faltan.push("STRIPE_SECRET_KEY (clave REAL: cobros reales desactivados)");
+    else if (motivo === "modo_cruzado") faltan.push(`STRIPE_SECRET_KEY (no coincide con PAGOS_MODO="${env.PAGOS_MODO}")`);
   }
   return faltan;
 }
@@ -366,8 +367,8 @@ export async function accion(env, identity, ruta, input, siteOrigin) {
   try {
     if (ruta.tipo === "enlace") {
       if (!SOL_RE.test(String(input.applicationId || ""))) return fail(400, "Solicitud no válida.");
-      if (!/^https:\/\/[a-z0-9.-]+$/.test(String(siteOrigin || ""))) return fail(503, "Falta configurar PAGOS_SITE_ORIGIN (dirección de la vista previa de pruebas).");
-      const r = await P.crearEnlacePago(db, { applicationId: input.applicationId, actor });
+      if (!/^https:\/\/[a-z0-9.-]+$/.test(String(siteOrigin || ""))) return fail(503, "Falta configurar PAGOS_SITE_ORIGIN (dirección del sitio donde se paga).");
+      const r = await P.crearEnlacePago(db, { applicationId: input.applicationId, actor, livemode: env.PAGOS_MODO === "live" ? 1 : 0 });
       return { ok: true, linkId: r.linkId, membershipId: r.membershipId, expiresAt: r.expiresAt, url: `${siteOrigin}/pago#t=${r.token}` };
     }
     if (ruta.tipo === "revocar") return { ...(await P.revocarEnlace(db, { linkId: ruta.id, actor })) };

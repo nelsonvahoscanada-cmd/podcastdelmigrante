@@ -383,9 +383,9 @@ test("seguridad: un aviso sin firma válida, de modo real o con el pago cerrado 
   const ev = event("invoice.paid", { id: ultima.id, object: "invoice", subscription: sub.id, billing_reason: "subscription_cycle" });
   assert.equal((await sendEvent(ev, { secret: ["whsec", "otroSecreto"].join("_") })).status, 400);
   assert.equal((await sendEvent({ ...ev, id: ev.id + "L", livemode: true })).status, 400);
-  env.PAGOS_ABIERTOS = "0";
+  env.PAGOS_MODO = undefined; /* configuración incompleta → 503 (cerrar las ventas no basta: el webhook sigue) */
   assert.equal((await sendEvent(ev)).status, 503);
-  env.PAGOS_ABIERTOS = "1";
+  env.PAGOS_MODO = "test";
   assert.equal(loyalty(sub.id), undefined);
   assert.equal(S.coupons.size, 0);
   assert.equal((await sendEvent(ev)).status, 200);

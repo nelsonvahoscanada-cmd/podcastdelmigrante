@@ -195,6 +195,7 @@ summary { cursor: pointer; color: var(--verde-oscuro); font-weight: 600; font-si
 
 /* ---------- Suscripciones y Facturación ---------- */
 .fac-mode { margin: 0 0 14px; padding: 8px 12px; border-radius: 6px; background: var(--negro); color: #c9d8a6; font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.fac-mode--real { background: #8a1c1c; color: #fff; }
 .fac-off { border-left: 4px solid var(--rojo); }
 .fac-filters { flex-wrap: wrap; align-items: flex-end; }
 .tile--neto { border-top-color: var(--negro); }
