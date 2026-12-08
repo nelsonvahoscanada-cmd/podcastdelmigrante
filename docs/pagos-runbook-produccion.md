@@ -2,6 +2,7 @@
 
 **Estado (08-12-2026):**
 - §2 (respaldo) **ejecutado** con la autorización n.º 1, por el método de solo lectura de §2.5.
+- §3 (migraciones 0006, 0007 y 0008) **ejecutado** con la autorización n.º 2. Las comprobaciones posteriores son correctas: datos y esquema originales idénticos, objetos de facturación creados y 0 movimientos.
 - Todo lo demás está preparado y **no ejecutado**.
 - Cada bloque marcado 🔒 necesita la autorización expresa de la Dirección en el momento de ejecutarlo.
 - El registro con el marcador, las huellas y los recuentos está en el repositorio interno (`directorio/pagos-registro-lanzamiento.md`), no aquí.
