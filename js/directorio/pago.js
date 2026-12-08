@@ -70,7 +70,7 @@
         const dt = document.createElement("dt");
         const dd = document.createElement("dd");
         dt.textContent = label;
-        dd.textContent = k === "precio" ? d.condiciones.precio + " + impuestos aplicables" : d.condiciones[k];
+        dd.textContent = k === "precio" ? d.condiciones.precio + " · precio final" : d.condiciones[k];
         row.append(dt, dd);
         dl.appendChild(row);
       }

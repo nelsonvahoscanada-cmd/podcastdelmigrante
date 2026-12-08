@@ -437,9 +437,13 @@ test("panel: la próxima renovación con el mes 13 aplicado figura por $0", asyn
   assert.equal(r.mes_gratuito, true);
 });
 
-test("condiciones antes del pago: incluyen el mes 13 y el Checkout exige la versión v3", async () => {
+test("condiciones antes del pago: mes 13, precio final (opción A) y devolución; el Checkout exige la versión v4", async () => {
   const c = P.condiciones(await P.settings(db()));
-  assert.equal(c.version, "pagos-premium-2026-12-v3");
+  assert.equal(c.version, "pagos-premium-2026-12-v4");
+  assert.equal(c.impuestos, "Precio final: $24.99 CAD al mes. Hoy no se cobran impuestos adicionales. Si en el futuro la ley nos obliga a cobrarlos, se añadirán al precio: te avisaremos antes y el total se mostrará en la página de pago antes de confirmar.");
+  assert.doesNotMatch(JSON.stringify(c), /impuestos aplicables|exent/i);
+  assert.match(c.devolucion, /no puede aprobarse para el Directorio o no podemos prestarte el servicio/);
+  assert.match(c.fidelidad, /factura de \$0, que puedes consultar en el portal seguro de Stripe/);
   assert.match(c.fidelidad, /12 mensualidades pagadas.*número 13 es gratuita.*\$0.*una sola vez por suscripción/);
   assert.match(c.precio, /\$24\.99 CAD al mes/);
   assert.doesNotMatch(JSON.stringify(c), /prueba gratuita|primer mes gratis|trial/i, "sin prueba gratuita inicial");

@@ -54,8 +54,8 @@ async function sinDesborde(page, ruta) {
     assert.equal((await tarjetas.nth(1).locator("a.pl-card__cta").textContent()).trim(), "Conoce Premium");
     await tarjetas.nth(1).locator("a.pl-card__cta").click();
     await page.waitForFunction(() => location.hash === "#comparar");
-    assert.match((await tarjetas.nth(1).textContent()).replace(/\s+/g, " "), /Premium.*\$24\.99 CAD\/mes \+ impuestos aplicables/);
-    assert.match(await tarjetas.nth(1).textContent(), /Todavía no hay pago en línea/);
+    assert.match((await tarjetas.nth(1).textContent()).replace(/\s+/g, " "), /Premium.*\$24\.99.*Precio final · mes 13 gratis/);
+    assert.match(await tarjetas.nth(1).textContent(), /una solicitud, no un pago/);
     assert.equal(await page.locator("table.pl-table tbody tr").count(), 14);
     /* Preguntas frecuentes: se abren y cierran */
     const faq = page.locator(".pl-faq__item").first();
@@ -79,7 +79,7 @@ async function sinDesborde(page, ruta) {
     await page.check("[name=plan][value=premium]");
     for (const id of ["#fRepresentative", "#fServices", "#fWhatsapp", "#fExtraImages", "#fNotes"]) assert.ok(await page.isVisible(id), `${id} visible en Premium`);
     assert.equal(await page.getAttribute("#fSummary", "maxlength"), "300");
-    assert.match(await page.locator("[data-plan-text=premium].intake-hint").first().textContent(), /no se realiza ningún cobro en línea/);
+    assert.match(await page.locator("[data-plan-text=premium].intake-hint").first().textContent(), /enviarla no realiza ningún cobro.*enlace individual y seguro/);
     await sinDesborde(page, "/registra-tu-empresa");
     await ctx.close();
 

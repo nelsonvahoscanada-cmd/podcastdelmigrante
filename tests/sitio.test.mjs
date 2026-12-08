@@ -118,7 +118,7 @@ test("Política de cookies: operador, contacto, enlace a privacidad y solo tecno
   assert.match(read("privacidad.html"), /<a href="\/cookies">Política de cookies<\/a>/);
 });
 
-test("Términos y condiciones: operador, aviso de revisión, descargo migratorio y sin condiciones comerciales", () => {
+test("Términos y condiciones: operador, aviso de revisión, descargo migratorio; condiciones comerciales solo en la sección 6 bis (Premium)", () => {
   const html = read("terminos.html");
   assert.match(html, /<link rel="canonical" href="https:\/\/podcastdelmigrante\.com\/terminos">/);
   assert.match(html, /eRadio Global Corp\./);
@@ -129,8 +129,19 @@ test("Términos y condiciones: operador, aviso de revisión, descargo migratorio
   assert.match(html, /no pueden renunciarse/);
   assert.match(html, /<a href="\/privacidad">Política de privacidad<\/a>/);
   assert.match(html, /<a href="\/cookies">Política de cookies<\/a>/);
-  // Sin anotaciones internas, precios ni cláusulas no aprobadas
-  assert.doesNotMatch(html, /Pendiente:|tribunales|\$\s?\d|suscripci|renovaci|reembols|indemniz/i);
+  // Sin anotaciones internas ni cláusulas no aprobadas
+  assert.doesNotMatch(html, /Pendiente:|Nota interna|tribunales|indemniz/i);
+  assert.doesNotMatch(html, /\[REVISIÓN|\[Verificar|\[6 años\]/, "sin marcas internas de los borradores");
+  // Las condiciones comerciales (precios, renovación, devoluciones) solo viven en la sección 6 bis
+  const [antes, resto] = html.split('<h2 id="premium">6 bis. Membresía «Perfil Empresarial Premium»</h2>');
+  const premium = resto.split("<h2>7. ")[0];
+  const despues = resto.slice(premium.length);
+  assert.doesNotMatch(antes + despues, /\$\s?\d|suscripci|renovaci|reembols/i);
+  assert.match(premium, /Precio final: CAD \$24\.99\.<\/strong> Hoy no se cobran impuestos adicionales/);
+  assert.doesNotMatch(premium, /impuestos aplicables|exent/i);
+  assert.match(premium, /puede no enviarse por correo/, "la factura de \$0 no se promete por correo");
+  assert.match(premium, /el portal te muestra la confirmación y la fecha en que termina tu membresía/);
+  assert.doesNotMatch(premium, /recibirás (una|la) confirmación (de la cancelación )?por correo/i);
   // Enlaces cruzados desde las otras dos políticas
   assert.match(read("privacidad.html"), /<a href="\/terminos">Términos y condiciones de uso<\/a>/);
   assert.match(read("cookies.html"), /<a href="\/terminos">Términos y condiciones de uso<\/a>/);
@@ -246,4 +257,17 @@ test("sin herramientas de publicidad o seguimiento ni cookies propias en el siti
     if (f === "js/nav.js") assert.deepEqual([...new Set([...t.matchAll(/localStorage\.(\w+)\(([^),]*)/g)].map((m) => m[2]))], ["LANG_KEY"], f);
     else assert.doesNotMatch(t, /localStorage/, f);
   }
+});
+
+test("Premium en inglés (/en/premium-terms): mismas condiciones que la sección 6 bis, sin «plus applicable taxes» ni correos no garantizados", () => {
+  const html = read("en/premium-terms.html");
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/podcastdelmigrante\.com\/en\/premium-terms">/);
+  assert.match(html, /Final price: CAD \$24\.99\.<\/strong> No additional taxes are charged at this time/);
+  assert.doesNotMatch(html, /applicable taxes|tax-exempt|exempt/i);
+  assert.match(html, /may not be emailed/);
+  assert.match(html, /the portal shows the confirmation and the date your membership ends/);
+  assert.match(html, /Pending legal review/);
+  assert.doesNotMatch(html, /LEGAL REVIEW|TAX REVIEW|Internal note|\[/);
+  assert.match(read("terminos.html"), /href="\/en\/premium-terms" hreflang="en"/);
 });
