@@ -465,3 +465,32 @@ test("modo real (PAGOS_MODO=live + clave real): el panel lo indica, el enlace se
     globalThis.fetch = prevFetch;
   }
 });
+
+test("panel de producción antes de las migraciones: facturación 503 «sin migrar» y crons omitidos, sin llamar a Stripe", async () => {
+  const sinMigrar = fakeD1({ skip: ["0006_facturacion.sql", "0007_suscripcion_contratada.sql", "0008_fidelidad_mes13.sql", "0009_suspension_impago.sql"] });
+  const prod = baseEnv({ PAGOS_DB: sinMigrar, DIRECTORIO_DB: sinMigrar });
+  const r = await call(req("/api/facturacion/resumen"), prod);
+  assert.equal(r.res.status, 503);
+  assert.match(r.body.faltan.join(" "), /migraciones 0006, 0007 y 0008/);
+  const antes = S.calls.length;
+  for (const cron of ["17 9 * * *", "47 * * * *"]) {
+    const waits = [];
+    await worker.scheduled({ cron }, prod, { waitUntil: (p) => waits.push(p) });
+    await Promise.all(waits);
+  }
+  assert.equal(S.calls.length, antes, "ninguna llamada a Stripe");
+});
+
+test("wrangler.toml de producción: PAGOS_DB es la base del directorio, modo real, origen del sitio y los dos crons", () => {
+  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const prod = toml.split("[env.pruebas]")[0];
+  assert.match(prod, /\n\[triggers\]\ncrons = \["17 9 \* \* \*", "47 \* \* \* \*"\]/);
+  assert.match(prod, /binding = "PAGOS_DB"\ndatabase_name = "podcastdelmigrante-directorio"\ndatabase_id = "de6b6950-eab9-4cba-827a-599b76156084"/);
+  assert.match(prod, /\nPAGOS_MODO = "live"\n/);
+  assert.match(prod, /\nPAGOS_SITE_ORIGIN = "https:\/\/podcastdelmigrante\.com"\n/);
+  assert.doesNotMatch(prod, /STRIPE_SECRET_KEY\s*=|BILLING_ADMIN_EMAILS\s*=/, "los secretos nunca van en el archivo");
+  const pruebas = toml.split("[env.pruebas]")[1];
+  assert.match(pruebas, /PAGOS_MODO = "test"/);
+  assert.match(pruebas, /b5dc23a4-7c79-4e96-99a7-abf97456d92d/);
+  assert.doesNotMatch(pruebas, /de6b6950/, "el panel de pruebas nunca toca la base de producción");
+});

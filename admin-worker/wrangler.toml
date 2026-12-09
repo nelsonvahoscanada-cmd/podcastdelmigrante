@@ -29,16 +29,17 @@ not_found_handling = "none"
 run_worker_first = true
 
 # ---------------------------------------------------------------------------
-# PRODUCCIÓN — tareas programadas de facturación: PREPARADAS, NO ACTIVAS.
-# Se activan en el PR propio del panel de producción, con autorización
-# expresa y DESPUÉS de conectar PAGOS_DB y la clave restringida del panel
-# (docs/pagos-fase-final-2026-12.md §10 y docs/pagos-cron-produccion.md).
-# Mientras el panel de producción no tenga PAGOS_DB ni STRIPE_SECRET_KEY, el
-# manejador scheduled() no hace nada aunque el cron estuviera activo.
-#
-# [triggers]
-# crons = ["17 9 * * *", "47 * * * *"]
+# PRODUCCIÓN — tareas programadas de facturación (ACTIVAS con este PR):
+#   «17 9 * * *»  conciliación completa diaria con Stripe (09:17 UTC): relee
+#                 suscripciones, facturas, devoluciones y disputas y recupera
+#                 lo que un aviso perdido no registró.
+#   «47 * * * *»  revisión del mes 13 cada hora (CRON_FIDELIDAD).
+# Solo leen de Stripe, salvo poner o retirar el cupón del mes 13. Sin PAGOS_DB
+# o con una clave que no coincida con PAGOS_MODO no hacen nada.
+# Reversión: comentar este bloque y desplegar (docs/pagos-lanzamiento.md §3).
 # ---------------------------------------------------------------------------
+[triggers]
+crons = ["17 9 * * *", "47 * * * *"]
 
 # MISMA base D1 que usa podcastdelmigrante-analytics. Este Worker solo
 # ejecuta SELECT de agregados.
@@ -62,8 +63,23 @@ database_id = "de6b6950-eab9-4cba-827a-599b76156084"   # Cloudflare → D1 → p
 binding = "SOLICITUDES"
 bucket_name = "podcastdelmigrante-directorio"
 
+# Facturación del Perfil Premium: MISMA base que DIRECTORIO_DB, con su propio
+# binding (el código de pagos solo usa PAGOS_DB). Requiere las migraciones
+# 0006, 0007 y 0008 aplicadas antes de fusionar este PR; sin ellas la sección
+# de Facturación responde 503 («sin migrar») y los crons no hacen nada.
+[[d1_databases]]
+binding = "PAGOS_DB"
+database_name = "podcastdelmigrante-directorio"
+database_id = "de6b6950-eab9-4cba-827a-599b76156084"
+
 [vars]
 REPORT_TIMEZONE = "America/Edmonton"
+# Facturación en MODO REAL. La clave (STRIPE_SECRET_KEY, restringida
+# «panel-facturacion-live») y BILLING_ADMIN_EMAILS son SECRETOS ya guardados en
+# Cloudflare; nunca aquí. Una clave de prueba con "live" se rechaza.
+PAGOS_MODO = "live"
+# Sitio donde se paga: los enlaces individuales apuntan a <origen>/pago#t=…
+PAGOS_SITE_ORIGIN = "https://podcastdelmigrante.com"
 # ACCESS_TEAM_DOMAIN y ACCESS_AUD NO se declaran aquí: viven en Cloudflare →
 # Workers & Pages → podcastdelmigrante-admin → Settings → Variables and Secrets
 # y se conservan gracias a keep_vars. (Declararlos vacíos los borraría.)
@@ -79,8 +95,8 @@ REPORT_TIMEZONE = "America/Edmonton"
 # entorno los bindings ni las variables del nivel superior, así que aquí solo
 # existen la base D1 de PRUEBAS y ninguna base de producción: el panel de
 # pruebas no puede leer ni escribir el directorio real, las estadísticas ni
-# las imágenes de las solicitudes. El panel de producción (arriba) no tiene
-# PAGOS_DB: su sección de Facturación responde 503.
+# las imágenes de las solicitudes. El panel de producción (arriba) usa la
+# base de producción y el modo real.
 # Secretos (nunca aquí; «npx wrangler secret put NOMBRE --env pruebas»):
 #   ADMIN_EMAILS, BILLING_ADMIN_EMAILS, STRIPE_SECRET_KEY (rk_test_… / sk_test_…)
 # Variables en Cloudflare (keep_vars): ACCESS_TEAM_DOMAIN, ACCESS_AUD de la

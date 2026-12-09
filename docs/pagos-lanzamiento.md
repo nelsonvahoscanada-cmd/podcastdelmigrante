@@ -103,6 +103,7 @@ Con pruebas nuevas: modo cruzado (clave TEST con `PAGOS_MODO=live` y al revés) 
 - Configuración de Stripe del `pagos-fase-final-2026-12.md` §8 (correos, portal, cupón, `tax_behavior` del precio LIVE).
 
 ### Paso 1. Respaldo de producción (🤖 con autorización)
+- Procedimiento completo (copia exportable, sha256, integridad, prueba de restauración): `pagos-runbook-produccion.md` §2.
 - `npx wrangler d1 time-travel info podcastdelmigrante-directorio` → anotar el **bookmark** en el informe del lanzamiento.
 - ✅ El bookmark existe. Restaurar sería: `npx wrangler d1 time-travel restore podcastdelmigrante-directorio --bookmark=<bookmark>`.
 
@@ -136,24 +137,25 @@ Con pruebas nuevas: modo cruzado (clave TEST con `PAGOS_MODO=live` y al revés) 
 - Copiar el *Signing secret* directamente a Pages → Production → `STRIPE_WEBHOOK_SECRET` (*Secret*).
 
 ### Paso 7. Pruebas de seguridad e integración en producción (🤖, sin cobrar)
-- `GET /pagos/webhook` → 405; `POST` sin firma → 400; con pagos cerrados → 503.
+- `GET /pagos/webhook` → 405; `POST` sin firma → 400. Con las ventas cerradas el webhook **sigue funcionando** (PR #148); responde 503 solo si falta configuración.
 - «Send test webhook» desde Stripe → registrado en `billing_events` y sin efectos.
 - Panel: «Revisión horaria del mes 13 al día» tras la primera hora; la conciliación diaria aparece en la auditoría.
 - Membresía de cortesía o fundador: el panel **no** genera enlace de pago.
 
 ### Paso 8. Primer pago real controlado y conciliación (🧑 autoriza, la empresa paga)
-1. `PAGOS_ABIERTOS=1` en Pages Production (nuevo despliegue).
+1. `PAGOS_ABIERTOS=piloto` y `PAGOS_PILOTO=SOL-…` (solo la solicitud interna) en Pages Production (nuevo despliegue). Detalle en `pagos-runbook-produccion.md` §7.
 2. Membresía de prueba interna de eRadio Global Corp.: enlace de pago → pagar **CAD $24.99** con una tarjeta de la empresa.
 3. ✅ Factura pagada en Stripe y en el panel; recibo por correo; suscripción `al_dia`.
 4. Devolución desde el panel por el administrador financiero → ✅ devolución en Stripe, recibo de devolución, auditoría.
 5. Conciliar desde el panel y ejecutar el verificador en modo lectura → ✅ sin diferencias.
 6. Si algo falla: `PAGOS_ABIERTOS=0` de inmediato (paso 9).
+7. Cerrar el piloto: borrar `PAGOS_ABIERTOS` y `PAGOS_PILOTO`.
 
 ### Paso 9. Reversión (en cualquier momento)
 | Nivel | Acción | Efecto |
 |---|---|---|
 | 1 | `PAGOS_ABIERTOS=0` en Pages | Nadie nuevo puede pagar; las suscripciones existentes siguen en Stripe |
-| 2 | Desactivar el endpoint del webhook en Stripe | Stripe guarda los eventos y los reenvía al reactivarlo |
+| 2 | Desactivar el endpoint del webhook en Stripe | **Evitar**: Stripe no reenvía solo los eventos del intervalo desactivado; hay que reenviarlos a mano y conciliar (`pagos-runbook-produccion.md` §9) |
 | 3 | Revertir el PR de activación | Vuelven las barreras: cualquier llamada LIVE falla antes de salir |
 | 4 | Comentar `[triggers]` del panel | Paran los crons; los beneficios pendientes quedan en D1 |
 | 5 | Restaurar D1 con el bookmark del paso 1 | **Último recurso**: pierde todo lo escrito después |

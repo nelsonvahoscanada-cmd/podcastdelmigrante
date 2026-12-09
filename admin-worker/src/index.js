@@ -52,7 +52,7 @@ import { deletionState, scheduleDeletion, cancelDeletion, executeDeletion, listD
 import { emailConfig, sendReportEmail, MAX_BODY_BYTES } from "./reportes.js";
 import { overview, createInvitation, revokeInvitation, renewInvitation, prepareSchema, membershipAction, membershipHistory } from "./membresias.js";
 import * as F from "./facturacion.js";
-import { conciliar, puedeCobrar } from "../../functions/_lib/pagos.js";
+import { conciliar, puedeCobrar, schemaReady } from "../../functions/_lib/pagos.js";
 import { revisionFidelidad } from "../../functions/_lib/fidelidad.js";
 
 const SITE_ORIGIN = "https://podcastdelmigrante.com";
@@ -229,11 +229,13 @@ export default {
       return withNoStore(json(Object.assign({ ok: true }, rest)));
     }
 
-    /* ---------- Suscripciones y Facturación (solo base de PRUEBAS) ---------- */
+    /* ---------- Suscripciones y Facturación (base y modo según PAGOS_DB y PAGOS_MODO) ---------- */
     if (url.pathname.startsWith("/api/facturacion/")) {
       if (identity.role !== "admin") return deny(403, "Solo administradores");
       const faltan = F.billingConfig(env);
       if (faltan.length) return json({ error: "Facturación no configurada en este panel", faltan }, 503);
+      /* Antes de aplicar las migraciones 0006–0008: aviso claro, sin consultas que fallen */
+      if (!(await schemaReady(env.PAGOS_DB))) return json({ error: "Facturación sin migrar en esta base", faltan: ["migraciones 0006, 0007 y 0008 en PAGOS_DB"] }, 503);
       const db = env.PAGOS_DB;
       if (isPost) {
         if (!canManageBilling(identity, env)) return deny(403, "Sin permiso de facturación (BILLING_ADMIN_EMAILS)");
@@ -287,6 +289,10 @@ export default {
   async scheduled(event, env, ctx) {
     if (F.billingConfig(env, { necesitaStripe: true }).length) {
       console.log("Tarea programada omitida: facturación no configurada en este panel");
+      return;
+    }
+    if (!(await schemaReady(env.PAGOS_DB))) {
+      console.log("Tarea programada omitida: faltan las migraciones de facturación en PAGOS_DB");
       return;
     }
     if (event && event.cron === F.CRON_FIDELIDAD) {
