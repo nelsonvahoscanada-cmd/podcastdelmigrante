@@ -7,9 +7,10 @@
   Seguridad:
     - La clave (STRIPE_SECRET_KEY) solo se lee del entorno (Cloudflare
       Secrets). Nunca se escribe en registros, respuestas ni errores.
-    - MODO PRUEBA OBLIGATORIO: mientras la dirección no autorice cobros
-      reales, solo se aceptan claves de prueba (sk_test_ / rk_test_) y
-      eventos con livemode = false. Cualquier clave o evento real se rechaza.
+    - MODO EXPLÍCITO: PAGOS_MODO decide el modo ("test" o "live") y la clave
+      debe ser del MISMO modo. Una clave real exige PAGOS_MODO = "live"; con
+      cualquier otro valor se rechaza antes de salir. Una clave de prueba con
+      PAGOS_MODO = "live" también se rechaza (modo cruzado).
     - Firma de webhooks: HMAC-SHA256 del cuerpo crudo, comparación en tiempo
       constante y tolerancia de 5 minutos (como el SDK oficial).
 */
@@ -17,9 +18,25 @@
 export const STRIPE_API = "https://api.stripe.com";
 export const TOLERANCE_SECONDS = 300;
 
-/* Los cobros reales están desactivados en el código. Activarlos requiere
-   cambiar esta constante en un Pull Request autorizado expresamente. */
-export const LIVE_MODE_ALLOWED = false;
+/* El código admite el modo real. Que se use depende SOLO de la configuración
+   de cada entorno: PAGOS_MODO = "live" + clave real (Pages Production y panel
+   de producción). Las vistas previas y el panel de pruebas siguen en "test".
+   Para volver a bloquearlo en el código: false (reversión de nivel 3). */
+export const LIVE_MODE_ALLOWED = true;
+
+/* Modo configurado del entorno: "live" solo si PAGOS_MODO lo dice; si no, "test". */
+export function modoConfigurado(env) {
+  return env && env.PAGOS_MODO === "live" ? "live" : "test";
+}
+
+/* ¿Puede usarse esta clave con este entorno? Devuelve "" si sí, o el motivo. */
+export function motivoModo(env, key) {
+  const mode = keyMode(key);
+  if (!mode) return "clave_invalida";
+  if (mode === "live" && !LIVE_MODE_ALLOWED) return "modo_real_desactivado";
+  if (mode !== modoConfigurado(env)) return "modo_cruzado";
+  return "";
+}
 
 const TEST_KEY_RE = /^(sk|rk)_test_[A-Za-z0-9]{10,}$/;
 const LIVE_KEY_RE = /^(sk|rk)_live_[A-Za-z0-9]{10,}$/;
@@ -81,9 +98,8 @@ export const EXPANSIONES_VALIDAS = {
    misma operación se repite (reintento, doble clic, dos pestañas). */
 export async function stripeRequest(env, method, path, params, { idempotencyKey } = {}) {
   const key = String(env.STRIPE_SECRET_KEY || "").trim();
-  const mode = keyMode(key);
-  if (!mode) throw new StripeError(0, "config", "clave_invalida", "");
-  if (mode === "live" && !LIVE_MODE_ALLOWED) throw new StripeError(0, "config", "modo_real_desactivado", "");
+  const motivo = motivoModo(env, key);
+  if (motivo) throw new StripeError(0, "config", motivo, "");
   const base = (env.STRIPE_API_BASE || STRIPE_API).replace(/\/$/, "");
   const headers = { Authorization: `Bearer ${key}`, "Stripe-Version": STRIPE_API_VERSION };
   let url = base + path;
