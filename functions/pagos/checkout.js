@@ -4,8 +4,8 @@
   Responde { ok, url } para redirigir a la página de pago alojada por Stripe.
   Nunca recibe datos de tarjeta. Mismo origen obligatorio.
 */
-import { pagosStatus, closedResponse, jsonResponse } from "../_lib/pagos-env.js";
-import { crearCheckout, schemaReady, limpiarError } from "../_lib/pagos.js";
+import { pagosStatus, closedResponse, jsonResponse, ventaPermitida } from "../_lib/pagos-env.js";
+import { crearCheckout, enlacePorToken, schemaReady, limpiarError } from "../_lib/pagos.js";
 import { MENSAJES, CON_PORTAL, portalDe } from "../_lib/pagos-mensajes.js";
 
 const SITE_ORIGIN = "https://podcastdelmigrante.com";
@@ -18,13 +18,15 @@ function originOf(request, env) {
 
 export async function onRequestPost({ request, env, waitUntil }) {
   const status = pagosStatus(env);
-  if (!status.open) return closedResponse(status);
+  if (!status.ventas) return closedResponse(status);
   const origin = request.headers.get("Origin");
   if (origin && origin !== new URL(request.url).origin) return jsonResponse({ ok: false, error: "Origen no permitido." }, 403);
   if (!/^application\/json\b/i.test(request.headers.get("Content-Type") || "")) return jsonResponse({ ok: false, error: "Formato no admitido." }, 415);
   if (!(await schemaReady(env.PAGOS_DB))) return jsonResponse({ ok: false, error: "El pago en línea todavía no está disponible." }, 503);
   const body = await request.json().catch(() => ({}));
   if (!body || body.aceptaCondiciones !== true) return jsonResponse({ ok: false, error: "Debes aceptar las condiciones antes de pagar." }, 400);
+  /* Modo piloto: solo los enlaces de las solicitudes autorizadas */
+  if (!status.open && !ventaPermitida(env, status, (await enlacePorToken(env.PAGOS_DB, body.token)).link)) return closedResponse(status);
   try {
     /* El trabajo continúa aunque el navegador se desconecte (recarga, cierre,
        doble pulsación): la sesión creada en Stripe siempre queda guardada en

@@ -205,6 +205,7 @@
   }
 
   /* ---------- Carga ---------- */
+  let modoReal = false;
   async function load(msg) {
     setStatus("Cargando…");
     const q = query().toString();
@@ -221,6 +222,11 @@
       $("#off").hidden = true;
       puedeGestionar = !!r.puedeGestionar;
       ultimoResumen = r;
+      modoReal = r.modo === "real";
+      $("#mode").textContent = modoReal
+        ? "MODO REAL · Stripe en modo real · las acciones mueven dinero real"
+        : "MODO DE PRUEBA · Stripe simulado o en Test Mode · no se realizan cobros reales";
+      $("#mode").classList.toggle("fac-mode--real", modoReal);
       renderTiles(r);
       renderCats(r.clasificacion);
       renderRenovaciones(r.proximas_renovaciones);
@@ -345,7 +351,7 @@
     }
   });
   $("#reconcile").addEventListener("click", async () => {
-    if (!window.confirm("¿Conciliar ahora con Stripe (modo de prueba)? Solo lee de Stripe y corrige la base de pruebas.")) return;
+    if (!window.confirm(modoReal ? "¿Conciliar ahora con Stripe (modo REAL)? Solo lee de Stripe y corrige la base de datos." : "¿Conciliar ahora con Stripe (modo de prueba)? Solo lee de Stripe y corrige la base de pruebas.")) return;
     try {
       const out = await postJson("/api/facturacion/conciliar", { confirm: true });
       const r = out.resultado || {};

@@ -18,7 +18,7 @@
     cortesía PREMIUM_GIFT o figuran en billing_protected. La regla se aplica
     aquí (mensaje claro) y en la base (triggers de 0006).
 */
-import { stripeRequest, StripeError, EXPANSIONES_VALIDAS, STRIPE_API_VERSION } from "./stripe.js";
+import { stripeRequest, StripeError, EXPANSIONES_VALIDAS, STRIPE_API_VERSION, modoConfigurado } from "./stripe.js";
 import { evaluarFidelidad, registrarFacturaGratuita, registrarDisputa, tablasListas, fidelidadDesdeWebhook, detectarCobroMesGratuito, alertarPendientesAtascados } from "./fidelidad.js";
 
 export const PRICE_CENTS = 2499;
@@ -348,7 +348,7 @@ export async function crearCheckout(env, db, { token, termsVersion, siteOrigin, 
     session = await pedir(`${clave}-tras-${session.id}`);
     if (session.status && session.status !== "open") throw fail("en_curso", 409);
   }
-  if (session.livemode) throw fail("modo_real", 503);
+  if (Boolean(session.livemode) !== (modoConfigurado(env) === "live")) throw fail("modo_real", 503);
   /* Solo se guarda si nadie guardó otra sesión entretanto (comparación atómica).
      Si el guardado falla, la sesión se CIERRA en Stripe en el acto: nunca
      queda una sesión utilizable que el enlace no conozca. */
@@ -622,7 +622,7 @@ async function aplicar(env, db, event, obj) {
 export async function sincronizarSuscripcion(env, db, subscriptionId, _eventCreated = 0, { reintento = false } = {}) {
   const version = Date.now();
   const s = await stripeRequest(env, "GET", `/v1/subscriptions/${subscriptionId}`, {});
-  if (s.livemode) return { result: "rechazado", detail: "modo real" };
+  if (Boolean(s.livemode) !== (modoConfigurado(env) === "live")) return { result: "rechazado", detail: "modo distinto al configurado" };
   const membershipId = (s.metadata && s.metadata.membership_id) || null;
   const known = await db.prepare("SELECT membership_id FROM billing_subscriptions WHERE stripe_subscription_id = ?").bind(s.id).first();
   const mid = (known && known.membership_id) || membershipId;
@@ -676,7 +676,7 @@ export async function sincronizarSuscripcion(env, db, subscriptionId, _eventCrea
     return { result: "rechazado", detail: "otra suscripción contratada para la membresía", duplicada: true, membershipId: mid };
   }
   if (!cambios(r)) return { result: "ignorado", detail: "ya hay un estado más reciente" };
-  if (customer) await db.prepare("INSERT OR IGNORE INTO billing_customers (membership_id, stripe_customer_id, livemode, created_at) VALUES (?, ?, 0, ?)").bind(mid, customer, nowIso()).run();
+  if (customer) await db.prepare("INSERT OR IGNORE INTO billing_customers (membership_id, stripe_customer_id, livemode, created_at) VALUES (?, ?, ?, ?)").bind(mid, customer, s.livemode ? 1 : 0, nowIso()).run();
   /* Facturas guardadas antes de conocer la suscripción: quedan vinculadas. */
   await db.prepare("UPDATE billing_invoices SET membership_id = ? WHERE stripe_subscription_id = ? AND membership_id IS NULL").bind(mid, s.id).run();
   return { result: "aplicado" };
@@ -841,7 +841,7 @@ export async function devolverPrimerPago(env, db, { membershipId, actor, motivo,
     if (e && e.code === "approval_required") throw fail("aprobacion_pendiente");
     throw e;
   }
-  await db.prepare("INSERT OR IGNORE INTO billing_refunds (stripe_refund_id, stripe_invoice_id, charge_id, membership_id, amount, currency, status, reason, requested_by, livemode, stripe_created, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)").bind(refund.id, inv.stripe_invoice_id, refund.charge || inv.charge_id, membershipId, refund.amount, refund.currency, refund.status || null, String(motivo || "").slice(0, 200), actor, refund.created || null, now.toISOString()).run();
+  await db.prepare("INSERT OR IGNORE INTO billing_refunds (stripe_refund_id, stripe_invoice_id, charge_id, membership_id, amount, currency, status, reason, requested_by, livemode, stripe_created, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(refund.id, inv.stripe_invoice_id, refund.charge || inv.charge_id, membershipId, refund.amount, refund.currency, refund.status || null, String(motivo || "").slice(0, 200), actor, refund.livemode ? 1 : 0, refund.created || null, now.toISOString()).run();
   if (inv.stripe_subscription_id) {
     await stripeRequest(env, "DELETE", `/v1/subscriptions/${inv.stripe_subscription_id}`, {}, {}).catch((e) => {
       if (!(e && e.status === 404)) throw e;
@@ -920,7 +920,7 @@ export async function conciliar(env, db, { desde = Math.floor(Date.now() / 1000)
     const ch = await stripeRequest(env, "GET", `/v1/charges/${f.charge_id}`, { expand: EXPANSIONES_VALIDAS.charge }).catch(() => null);
     if (!ch || !(ch.amount_refunded > (f.amount_refunded || 0) || ch.amount_refunded > (f.detallado || 0))) continue;
     for (const rf of (ch.refunds && ch.refunds.data) || []) {
-      await db.prepare("INSERT OR IGNORE INTO billing_refunds (stripe_refund_id, stripe_invoice_id, charge_id, membership_id, amount, currency, status, reason, requested_by, livemode, stripe_created, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stripe', 0, ?, ?)").bind(rf.id, f.stripe_invoice_id, f.charge_id, f.membership_id, rf.amount, rf.currency || "cad", rf.status || null, rf.reason || null, rf.created || null, nowIso()).run();
+      await db.prepare("INSERT OR IGNORE INTO billing_refunds (stripe_refund_id, stripe_invoice_id, charge_id, membership_id, amount, currency, status, reason, requested_by, livemode, stripe_created, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'stripe', ?, ?, ?)").bind(rf.id, f.stripe_invoice_id, f.charge_id, f.membership_id, rf.amount, rf.currency || "cad", rf.status || null, rf.reason || null, rf.livemode ? 1 : 0, rf.created || null, nowIso()).run();
     }
     await db.prepare("UPDATE billing_invoices SET amount_refunded = MAX(COALESCE(amount_refunded, 0), ?), updated_at = ? WHERE stripe_invoice_id = ?").bind(ch.amount_refunded, nowIso(), f.stripe_invoice_id).run();
     await auditUnaVez(db, "devolucion_recuperada", f.membership_id, f.charge_id, `Devuelto ${ch.amount_refunded} según Stripe; registrado por la conciliación`);

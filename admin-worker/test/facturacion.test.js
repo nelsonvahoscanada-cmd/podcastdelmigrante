@@ -106,7 +106,7 @@ test("CSRF: otro origen o sin JSON → rechazado; acción sin confirmación → 
   assert.equal(r.res.status, 400);
 });
 
-test("aislamiento: sin PAGOS_DB (panel de producción), fuera de modo de prueba o con clave real → 503 y nada se escribe", async () => {
+test("aislamiento: sin PAGOS_DB, con PAGOS_MODO no válido o con modo cruzado → 503 y nada se escribe", async () => {
   const prod = baseEnv();
   const directorio = prod.DIRECTORIO_DB;
   delete prod.PAGOS_DB;
@@ -119,10 +119,14 @@ test("aislamiento: sin PAGOS_DB (panel de producción), fuera de modo de prueba 
   assert.equal((await worker.fetch(post("/api/facturacion/enlaces", { applicationId: "SOL-20261127-PROD01", confirm: true }), prod)).status, 503);
   assert.equal(directorio._db.prepare("SELECT COUNT(*) n FROM billing_payment_links").get().n, 0);
 
-  assert.equal((await worker.fetch(req("/api/facturacion/resumen"), baseEnv({ PAGOS_MODO: "live" }))).status, 503);
+  assert.equal((await worker.fetch(req("/api/facturacion/resumen"), baseEnv({ PAGOS_MODO: "otro" }))).status, 503);
+  /* Modo cruzado: clave real con PAGOS_MODO=test, o de prueba con PAGOS_MODO=live */
   const live = await call(post("/api/facturacion/conciliar", { confirm: true }), baseEnv({ STRIPE_SECRET_KEY: LIVE }));
   assert.equal(live.res.status, 503);
-  assert.match(live.body.faltan.join(" "), /REAL/);
+  assert.match(live.body.faltan.join(" "), /no coincide con PAGOS_MODO="test"/);
+  const cruzado = await call(post("/api/facturacion/conciliar", { confirm: true }), baseEnv({ PAGOS_MODO: "live" }));
+  assert.equal(cruzado.res.status, 503);
+  assert.match(cruzado.body.faltan.join(" "), /no coincide con PAGOS_MODO="live"/);
   assert.equal(S.calls.length, 0, "nunca se llamó a Stripe");
 });
 
@@ -438,4 +442,26 @@ test("netos por factura: antes y después de devoluciones (proporción sin impue
   assert.deepEqual(netosFactura({ status: "open", subtotal: 2499, tax: 0, total: 2499, stripe_fee: null }), [null, null, null]);
   /* Mes 13 gratuito: factura de $0 (subtotal 24.99, descuento 100 %): sin ingreso, sin comisión */
   assert.deepEqual(netosFactura({ status: "paid", subtotal: 2499, tax: 0, total: 0, amount_paid: 0, amount_refunded: 0, stripe_fee: null }), [0, 0, 0]);
+});
+
+test("modo real (PAGOS_MODO=live + clave real): el panel lo indica, el enlace se marca como real y una clave de prueba no sirve", async () => {
+  const S2 = fakeStripe({ livemode: true });
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = (u, i) => (String(u).startsWith("https://stripe.test") ? S2.handle(String(u), i) : prevFetch(u, i));
+  try {
+    const live = baseEnv({ PAGOS_MODO: "live", STRIPE_SECRET_KEY: LIVE });
+    live.PAGOS_DB = env.PAGOS_DB;
+    const r = await call(req("/api/facturacion/resumen"), live);
+    assert.equal(r.res.status, 200);
+    assert.equal(r.body.modo, "real");
+    addApplication("SOL-20261208-REAL01");
+    const e = await call(post("/api/facturacion/enlaces", { applicationId: "SOL-20261208-REAL01", confirm: true }), live);
+    assert.equal(e.res.status, 200);
+    assert.equal(row("SELECT livemode FROM billing_payment_links WHERE id = ?", e.body.linkId).livemode, 1);
+    const c = await call(post("/api/facturacion/conciliar", { confirm: true }), live);
+    assert.equal(c.res.status, 200, "la conciliación usa la clave real con PAGOS_MODO=live");
+    assert.equal((await call(req("/api/facturacion/resumen"), env)).body.modo, "prueba");
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
 });

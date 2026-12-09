@@ -39,7 +39,7 @@
     POST /api/facturacion/membresias/MEM-…/cancelar|reactivar|devolver
     POST /api/facturacion/conciliar            conciliación manual (también diaria, programada)
     POST /api/facturacion/ajustes              plazo de entrega, gracia y vigencia del enlace
-    Facturación: solo con PAGOS_DB (base de PRUEBAS) y PAGOS_MODO="test"; las
+    Facturación: solo con PAGOS_DB y PAGOS_MODO ("test" o "live", con clave del mismo modo); las
     acciones exigen BILLING_ADMIN_EMAILS. Ver src/facturacion.js.
 */
 
@@ -241,16 +241,16 @@ export default {
         if (!ruta) return deny(404, "No encontrado");
         const necesitaStripe = ["cancelar", "reactivar", "devolver", "conciliar"].includes(ruta.tipo);
         const faltaStripe = F.billingConfig(env, { necesitaStripe });
-        if (faltaStripe.length) return json({ error: "Falta configuración de Stripe (modo de prueba)", faltan: faltaStripe }, 503);
+        if (faltaStripe.length) return json({ error: "Falta configuración de Stripe", faltan: faltaStripe }, 503);
         const { input, error } = await readJson(request, url);
         if (error) return error;
         const out = await F.accion(env, identity, ruta, input, env.PAGOS_SITE_ORIGIN);
         if (!out.ok) return json({ error: out.error }, out.status);
         const { ok, status, ...rest } = out;
-        return withNoStore(json(Object.assign({ ok: true, modo: "prueba" }, rest)));
+        return withNoStore(json(Object.assign({ ok: true, modo: env.PAGOS_MODO === "live" ? "real" : "prueba" }, rest)));
       }
       const f = F.parseFiltros(url.searchParams);
-      const base = { modo: "prueba", puedeGestionar: canManageBilling(identity, env) };
+      const base = { modo: env.PAGOS_MODO === "live" ? "real" : "prueba", puedeGestionar: canManageBilling(identity, env) };
       if (url.pathname === "/api/facturacion/resumen") return json(Object.assign(base, await F.resumen(db, f)));
       if (url.pathname === "/api/facturacion/suscripciones") return json(Object.assign(base, { suscripciones: await F.suscripciones(db, f) }));
       if (url.pathname === "/api/facturacion/pendientes") return json(Object.assign(base, { pendientes: await F.pendientesDePago(db) }));

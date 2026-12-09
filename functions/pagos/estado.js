@@ -8,7 +8,9 @@ import { estadoSesion, schemaReady } from "../_lib/pagos.js";
 
 export async function onRequestGet({ request, env }) {
   const status = pagosStatus(env);
-  if (!status.open) return closedResponse(status);
+  /* No depende de PAGOS_ABIERTOS: quien ya pagó ve su confirmación aunque
+     las ventas se cierren. */
+  if (!status.ready) return closedResponse(status);
   if (!(await schemaReady(env.PAGOS_DB))) return jsonResponse({ ok: false }, 503);
   const id = new URL(request.url).searchParams.get("session_id");
   const r = await estadoSesion(env.PAGOS_DB, id);

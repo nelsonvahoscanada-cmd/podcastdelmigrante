@@ -416,10 +416,10 @@ test("conciliación: corrige en D1 lo que falte con la API de Stripe como fuente
 });
 
 /* ------------------------------------- Acceso no autorizado y aislamiento */
-test("cerrado por defecto: sin interruptor, sin configuración, con clave real o fuera del modo de prueba → 503", async () => {
+test("cerrado por defecto: sin configuración completa o con modo cruzado (clave real con PAGOS_MODO=test, de prueba con live) → todo 503", async () => {
   addApplication("SOL-D");
   const l = await P.crearEnlacePago(db(), { applicationId: "SOL-D", actor: "admin@example.com" });
-  const casos = [{ PAGOS_ABIERTOS: undefined }, { PAGOS_ABIERTOS: "0" }, { STRIPE_SECRET_KEY: undefined }, { PAGOS_DB: undefined }, { STRIPE_SECRET_KEY: LIVE_RK }, { STRIPE_SECRET_KEY: LIVE_SK }, { PAGOS_MODO: "live" }, { PAGOS_MODO: undefined }, { STRIPE_WEBHOOK_SECRET: "otro-formato" }];
+  const casos = [{ STRIPE_SECRET_KEY: undefined }, { PAGOS_DB: undefined }, { STRIPE_SECRET_KEY: LIVE_RK }, { STRIPE_SECRET_KEY: LIVE_SK }, { PAGOS_MODO: "live" }, { PAGOS_MODO: undefined }, { PAGOS_MODO: "otro" }, { STRIPE_WEBHOOK_SECRET: "otro-formato" }];
   for (const over of casos) {
     const keep = env;
     env = baseEnv(Object.assign({ PAGOS_DB: keep.PAGOS_DB }, over));
@@ -429,8 +429,49 @@ test("cerrado por defecto: sin interruptor, sin configuración, con clave real o
     env = keep;
   }
   assert.equal(S.calls.length, 0);
-  assert.equal(LIVE_MODE_ALLOWED, false, "los cobros reales están desactivados en el código");
-  assert.deepEqual(missingConfig(baseEnv({ STRIPE_SECRET_KEY: LIVE_RK })), ["STRIPE_SECRET_KEY (es una clave REAL: los cobros reales están desactivados)"]);
+  assert.equal(LIVE_MODE_ALLOWED, true, "el código admite el modo real; cada entorno decide con PAGOS_MODO");
+  assert.deepEqual(missingConfig(baseEnv({ STRIPE_SECRET_KEY: LIVE_RK })), ['STRIPE_SECRET_KEY (clave de modo REAL con PAGOS_MODO="test")']);
+  assert.deepEqual(missingConfig(baseEnv({ PAGOS_MODO: "live" })), ['STRIPE_SECRET_KEY (clave de PRUEBA con PAGOS_MODO="live")']);
+  assert.deepEqual(missingConfig(baseEnv({ PAGOS_MODO: "live", STRIPE_SECRET_KEY: LIVE_RK })), []);
+});
+
+test("ventas cerradas (PAGOS_ABIERTOS ≠ 1): no se contrata, pero el webhook y la confirmación siguen procesando las suscripciones existentes", async () => {
+  const { link, sub } = await pagarPrimerMes();
+  addApplication("SOL-20261127-NUEVA1");
+  const nuevo = await P.crearEnlacePago(db(), { applicationId: "SOL-20261127-NUEVA1", actor: "admin@example.com" });
+  for (const valor of [undefined, "0", "piloto"]) {
+    env.PAGOS_ABIERTOS = valor;
+    assert.equal((await post(enlace, "/pagos/enlace", { token: nuevo.token })).status, 503, String(valor));
+    assert.equal((await post(checkout, "/pagos/checkout", { token: nuevo.token, aceptaCondiciones: true, condiciones: P.TERMS_VERSION })).status, 503);
+  }
+  /* Renovación, devolución y cancelación de la suscripción existente con las ventas cerradas */
+  const renov = S.addInvoice({ subscription: sub.id, customer: sub.customer, billing_reason: "subscription_cycle" });
+  assert.equal((await sendEvent(event("invoice.paid", renov))).status, 200);
+  assert.equal(row("SELECT status FROM billing_invoices WHERE stripe_invoice_id = ?", renov.id).status, "paid");
+  assert.equal((await sendEvent(event("customer.subscription.updated", { id: sub.id, object: "subscription" }))).status, 200);
+  const sesion = [...S.sessions.values()].at(-1);
+  const conf = await estado({ request: new Request(ORIGIN + "/pagos/estado?session_id=" + sesion.id), env });
+  assert.equal(conf.status, 200, "la confirmación del pago no depende del interruptor");
+  assert.ok(link.membershipId);
+});
+
+test("modo piloto: con PAGOS_ABIERTOS=piloto solo contratan las solicitudes de PAGOS_PILOTO", async () => {
+  addApplication("SOL-20261208-PILOTO");
+  addApplication("SOL-20261208-OTRA01");
+  const piloto = await P.crearEnlacePago(db(), { applicationId: "SOL-20261208-PILOTO", actor: "admin@example.com" });
+  const otra = await P.crearEnlacePago(db(), { applicationId: "SOL-20261208-OTRA01", actor: "admin@example.com" });
+  env.PAGOS_ABIERTOS = "piloto";
+  env.PAGOS_PILOTO = "SOL-20261208-PILOTO, no-valida";
+  assert.equal((await post(enlace, "/pagos/enlace", { token: otra.token })).status, 503);
+  assert.equal((await post(checkout, "/pagos/checkout", { token: otra.token, aceptaCondiciones: true, condiciones: P.TERMS_VERSION })).status, 503);
+  assert.equal((await post(checkout, "/pagos/checkout", { token: "token-inexistente-0000000000000000", aceptaCondiciones: true, condiciones: P.TERMS_VERSION })).status, 503);
+  assert.equal(S.sessions.size, 0, "ninguna sesión fuera de la lista");
+  assert.equal((await post(enlace, "/pagos/enlace", { token: piloto.token })).status, 200);
+  assert.equal((await post(checkout, "/pagos/checkout", { token: piloto.token, aceptaCondiciones: true, condiciones: P.TERMS_VERSION })).status, 200);
+  assert.equal(S.sessions.size, 1);
+  /* Lista vacía → cerrado */
+  env.PAGOS_PILOTO = "";
+  assert.equal((await post(enlace, "/pagos/enlace", { token: piloto.token })).status, 503);
 });
 
 test("aislamiento: los pagos solo usan PAGOS_DB (base de pruebas), nunca DIRECTORIO_DB de producción; eventos de modo real se rechazan", async () => {
@@ -528,4 +569,33 @@ test("webhook con otra versión de la API: se procesa leyendo el estado de la AP
   } finally {
     console.warn = orig;
   }
+});
+
+test("modo real (PAGOS_MODO=live + clave real): contrata, procesa eventos reales y rechaza los de prueba; la página no muestra «modo de prueba»", async () => {
+  restore();
+  S = fakeStripe({ livemode: true });
+  restore = installStripeFetch(S);
+  env = baseEnv({ PAGOS_MODO: "live", STRIPE_SECRET_KEY: LIVE_RK });
+  addApplication("SOL-20261208-LIVE01");
+  const link = await P.crearEnlacePago(db(), { applicationId: "SOL-20261208-LIVE01", actor: "admin@example.com", livemode: 1 });
+  const e = await (await post(enlace, "/pagos/enlace", { token: link.token })).json();
+  assert.equal(e.ok, true);
+  assert.equal(e.modoPrueba, false);
+  const c = await post(checkout, "/pagos/checkout", { token: link.token, aceptaCondiciones: true, condiciones: P.TERMS_VERSION });
+  assert.equal(c.status, 200);
+  const sub = S.addSubscription({ metadata: { membership_id: link.membershipId }, customer: "cus_LIVECLIENTE001" });
+  const inv = S.addInvoice({ subscription: sub.id, customer: sub.customer });
+  assert.equal((await sendEvent(event("invoice.paid", inv, { livemode: true }))).status, 200);
+  const s = row("SELECT livemode FROM billing_subscriptions WHERE stripe_subscription_id = ?", sub.id);
+  assert.equal(s.livemode, 1);
+  assert.equal(row("SELECT livemode FROM billing_customers WHERE membership_id = ?", link.membershipId).livemode, 1);
+  const antes = row("SELECT COUNT(*) AS n FROM billing_events").n;
+  assert.equal((await sendEvent(event("invoice.paid", inv, { livemode: false }))).status, 400, "evento de prueba en producción");
+  assert.equal(row("SELECT COUNT(*) AS n FROM billing_events").n, antes);
+  /* Una clave de prueba en un entorno live nunca llega a Stripe */
+  const llamadas = S.calls.length;
+  await assert.rejects(stripeRequest(baseEnv({ PAGOS_MODO: "live" }), "GET", "/v1/balance", {}), (err) => err.code === "modo_cruzado");
+  await assert.rejects(stripeRequest(baseEnv({ STRIPE_SECRET_KEY: LIVE_SK }), "GET", "/v1/balance", {}), (err) => err.code === "modo_cruzado");
+  await assert.rejects(stripeRequest(baseEnv({ STRIPE_SECRET_KEY: LIVE_SK, PAGOS_MODO: undefined }), "GET", "/v1/balance", {}), (err) => err.code === "modo_cruzado", "sin PAGOS_MODO, una clave real se rechaza");
+  assert.equal(S.calls.length, llamadas);
 });

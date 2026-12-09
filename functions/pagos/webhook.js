@@ -2,8 +2,11 @@
   POST /pagos/webhook — Eventos de Stripe (endpoint de PRUEBA).
   1. Lee el cuerpo CRUDO y verifica la firma (Stripe-Signature, HMAC-SHA256,
      tolerancia de 5 minutos). Sin firma válida: 400 y no se toca nada.
-  2. Rechaza eventos de modo real (livemode) mientras los cobros reales estén
-     desactivados.
+  2. Rechaza los eventos de otro modo (un evento real con PAGOS_MODO="test"
+     o uno de prueba con PAGOS_MODO="live").
+  NO depende de PAGOS_ABIERTOS: con las ventas cerradas siguen procesándose
+  renovaciones, pagos fallidos, devoluciones, disputas y cancelaciones de las
+  suscripciones existentes. Solo exige la configuración completa.
   3. Idempotencia: cada evento se registra una vez (billing_events); un
      duplicado responde 200 sin volver a aplicarse.
   4. Orden: el estado de la suscripción se lee de la API de Stripe, no del
@@ -12,14 +15,14 @@
   Los registros solo contienen identificadores y tipos de evento.
 */
 import { pagosStatus, closedResponse, jsonResponse } from "../_lib/pagos-env.js";
-import { verifyWebhook, LIVE_MODE_ALLOWED } from "../_lib/stripe.js";
+import { verifyWebhook } from "../_lib/stripe.js";
 import { procesarEvento, limpiarError, schemaReady } from "../_lib/pagos.js";
 
 const MAX_BODY = 512 * 1024;
 
 export async function onRequestPost({ request, env }) {
   const status = pagosStatus(env);
-  if (!status.open) return closedResponse(status);
+  if (!status.ready) return closedResponse(status);
   const len = Number(request.headers.get("Content-Length") || 0);
   if (len > MAX_BODY) return jsonResponse({ ok: false }, 413);
   const raw = await request.text();
@@ -32,8 +35,8 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ ok: false }, 400);
   }
   if (!event || typeof event.id !== "string" || typeof event.type !== "string") return jsonResponse({ ok: false }, 400);
-  if (event.livemode && !LIVE_MODE_ALLOWED) {
-    console.log("Webhook de modo real rechazado", event.id);
+  if (Boolean(event.livemode) !== (status.modo === "live")) {
+    console.log("Webhook de otro modo rechazado", event.id, event.livemode ? "real" : "prueba");
     return jsonResponse({ ok: false }, 400);
   }
   if (!(await schemaReady(env.PAGOS_DB))) return jsonResponse({ ok: false }, 503);
