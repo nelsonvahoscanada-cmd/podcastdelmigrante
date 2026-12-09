@@ -377,7 +377,7 @@ test("detalle y auditoría: historia editorial y financiera con el actor de cada
 test("página y navegación: /facturacion existe con el enlace en todas las secciones; sin estilos ni scripts en línea", () => {
   const html = readFileSync(new URL("../public/facturacion.html", import.meta.url), "utf8");
   assert.ok(!/<script>(?!<)/.test(html) && !/ style=/.test(html));
-  assert.match(html, /MODO DE PRUEBA/);
+  assert.match(html, /id="mode">Comprobando el modo de Stripe…</, "la página no afirma un modo antes de que responda el servidor");
   for (const f of ["index.html", "solicitudes.html", "invitaciones.html", "facturacion.html"]) {
     assert.match(readFileSync(new URL("../public/" + f, import.meta.url), "utf8"), /href="\/facturacion"/, f);
   }
@@ -493,4 +493,15 @@ test("wrangler.toml de producción: PAGOS_DB es la base del directorio, modo rea
   assert.match(pruebas, /PAGOS_MODO = "test"/);
   assert.match(pruebas, /b5dc23a4-7c79-4e96-99a7-abf97456d92d/);
   assert.doesNotMatch(pruebas, /de6b6950/, "el panel de pruebas nunca toca la base de producción");
+});
+
+test("banner del modo: lo decide el servidor; ningún texto de modo fijo en el panel (producción mostraba «MODO DE PRUEBA» con PAGOS_MODO=live)", async () => {
+  const js = readFileSync(new URL("../public/js/facturacion.js", import.meta.url), "utf8");
+  assert.equal(js.match(/MODO DE PRUEBA/g).length, 1, "un único texto de modo de prueba, dentro de textoModo()");
+  assert.equal(js.match(/MODO REAL/g).length, 1, "un único texto de modo real, dentro de textoModo()");
+  const asignaciones = js.match(/\$\("#mode"\)\.textContent = [^;]+;/g);
+  assert.ok(asignaciones.length >= 2);
+  for (const a of asignaciones) assert.match(a, /textoModo\(/, `el banner siempre pasa por textoModo(): ${a}`);
+  assert.equal((await get("/api/facturacion/resumen")).body.modo, "prueba");
+  assert.equal((await call(req("/api/facturacion/resumen"), baseEnv({ PAGOS_MODO: "live" }))).body.modo, "real");
 });
