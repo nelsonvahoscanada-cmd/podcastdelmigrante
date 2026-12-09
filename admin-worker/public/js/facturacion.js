@@ -1,5 +1,6 @@
 /*
-  facturacion.js — Suscripciones y Facturación (panel privado, modo de PRUEBA).
+  facturacion.js — Suscripciones y Facturación (panel privado). El modo (real o
+  de prueba) lo decide el servidor (PAGOS_MODO) y solo lo escribe textoModo().
   Sin librerías ni estilos en línea (CSP del panel). El enlace de pago se
   muestra una sola vez y nunca se guarda en el navegador ni en la URL.
 */
@@ -21,6 +22,9 @@
   const SIT = { sin_enlace: "Sin enlace", enlace_enviado: "Enlace enviado", enlace_vencido: "Enlace vencido", pagado: "Pagado", revocado: "Revocado", vencido: "Vencido" };
   const EDIT = { en_revision: "En revisión", aprobada: "Aprobada", publicada: "Publicada", rechazada: "Rechazada", pendiente: "Pendiente" };
   const INV = { paid: "Pagada", open: "Abierta", draft: "Borrador", void: "Anulada", uncollectible: "Incobrable" };
+  const textoModo = (real) => (real
+    ? "MODO REAL · Stripe en modo real · las acciones mueven dinero real"
+    : "MODO DE PRUEBA · Stripe simulado o en Test Mode · no se realizan cobros reales");
   let puedeGestionar = false;
   let ultimoResumen = null;
 
@@ -88,7 +92,7 @@
     const note = $("#feeNote");
     note.hidden = !r.facturas_sin_comision;
     note.textContent = r.facturas_sin_comision ? `${r.facturas_sin_comision} factura(s) todavía sin comisión conciliada: el neto se completará en la próxima conciliación.` : "";
-    $("#mode").textContent = `MODO DE PRUEBA · período ${r.periodo.desde} a ${r.periodo.hasta} · no se realizan cobros reales`;
+    $("#mode").textContent = `${textoModo(r.modo === "real")} · período ${r.periodo.desde} a ${r.periodo.hasta}`;
   }
 
   function renderCats(k) {
@@ -223,9 +227,7 @@
       puedeGestionar = !!r.puedeGestionar;
       ultimoResumen = r;
       modoReal = r.modo === "real";
-      $("#mode").textContent = modoReal
-        ? "MODO REAL · Stripe en modo real · las acciones mueven dinero real"
-        : "MODO DE PRUEBA · Stripe simulado o en Test Mode · no se realizan cobros reales";
+      $("#mode").textContent = textoModo(modoReal);
       $("#mode").classList.toggle("fac-mode--real", modoReal);
       renderTiles(r);
       renderCats(r.clasificacion);
