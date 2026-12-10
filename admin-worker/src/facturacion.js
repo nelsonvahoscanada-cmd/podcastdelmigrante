@@ -107,10 +107,22 @@ const like = (q) => {
 export async function clasificacion(db) {
   const prot = (await db.prepare("SELECT p.business_id, p.reason, m.id AS membership_id, m.business_name, m.plan, m.status FROM billing_protected p LEFT JOIN business_memberships m ON m.business_id = p.business_id ORDER BY p.business_id").all()).results || [];
   const gifts = (await db.prepare("SELECT id AS membership_id, business_name, business_id, status FROM business_memberships WHERE plan = 'PREMIUM_GIFT' ORDER BY created_at").all()).results || [];
-  const pago = await db.prepare("SELECT COUNT(*) AS n FROM business_memberships WHERE plan = 'PREMIUM_PAID' AND status <> 'retirada'").first();
+  /* Premium de pago: solo las suscripciones vigentes; las canceladas, aparte
+     (historial conservado; no cuentan como clientes de pago). */
+  const VIGENTE = `EXISTS (SELECT 1 FROM billing_subscriptions s WHERE s.membership_id = m.id AND s.status IN (${P.SUSCRIPCION_CONTRATADA.map(() => "?").join(",")}))`;
+  const pago = await db
+    .prepare(
+      `SELECT COALESCE(SUM(CASE WHEN ${VIGENTE} THEN 1 ELSE 0 END), 0) AS vigentes,
+              COALESCE(SUM(CASE WHEN NOT ${VIGENTE} AND EXISTS (SELECT 1 FROM billing_subscriptions s WHERE s.membership_id = m.id AND s.status = 'canceled') THEN 1 ELSE 0 END), 0) AS canceladas
+         FROM business_memberships m
+        WHERE m.plan = 'PREMIUM_PAID' AND m.status <> 'retirada' AND NOT EXISTS (SELECT 1 FROM billing_protected p WHERE p.business_id = m.business_id)`
+    )
+    .bind(...P.SUSCRIPCION_CONTRATADA, ...P.SUSCRIPCION_CONTRATADA)
+    .first();
   const giftIds = new Set(gifts.map((g) => g.business_id).filter(Boolean));
   return {
-    pago: pago ? pago.n : 0,
+    pago: pago ? pago.vigentes : 0,
+    pago_canceladas: pago ? pago.canceladas : 0,
     cortesias: [...gifts.map((g) => ({ ...g, fuente: "membresia" })), ...prot.filter((p) => p.reason === "cortesia" && !giftIds.has(p.business_id)).map((p) => ({ business_id: p.business_id, membership_id: p.membership_id, business_name: p.business_name, status: p.status, fuente: "lista_protegida" }))],
     fundadores: prot.filter((p) => p.reason === "fundador"),
     institucionales: prot.filter((p) => p.reason === "institucional"),
@@ -163,6 +175,13 @@ async function suscripcionesBase(db, f = {}, now = new Date()) {
       `SELECT m.id AS membership_id, m.business_name, m.business_id, m.status AS membresia, m.application_id, a.status AS editorial,
               s.stripe_subscription_id, s.status, s.cancel_at_period_end, s.current_period_start, s.current_period_end, s.first_failed_at, s.amount, s.canceled_at,
               (SELECT MAX(paid_at) FROM billing_invoices i WHERE i.membership_id = m.id AND i.status = 'paid') AS ultimo_pago,
+              /* Mismo primer pago y mismas barreras que devolverPrimerPago: el botón
+                 solo aparece si queda algo por devolver (el servidor sigue bloqueando). */
+              (SELECT CASE WHEN COALESCE(i.amount_refunded, 0) < COALESCE(i.amount_paid, 0)
+                            AND NOT EXISTS (SELECT 1 FROM billing_refunds r WHERE r.stripe_invoice_id = i.stripe_invoice_id AND COALESCE(r.status, '') NOT IN ('failed', 'canceled'))
+                           THEN 1 ELSE 0 END
+                 FROM billing_invoices i WHERE i.membership_id = m.id AND i.billing_reason = 'subscription_create' AND i.status = 'paid'
+                ORDER BY i.stripe_created ASC LIMIT 1) AS devolucion_disponible,
               (SELECT status FROM billing_payment_links l WHERE l.membership_id = m.id ORDER BY l.created_at DESC LIMIT 1) AS enlace,
               (SELECT expires_at FROM billing_payment_links l WHERE l.membership_id = m.id ORDER BY l.created_at DESC LIMIT 1) AS enlace_vence
          FROM business_memberships m
