@@ -271,3 +271,14 @@ test("Premium en inglés (/en/premium-terms): mismas condiciones que la sección
   assert.doesNotMatch(html, /LEGAL REVIEW|TAX REVIEW|Internal note|\[/);
   assert.match(read("terminos.html"), /href="\/en\/premium-terms" hreflang="en"/);
 });
+
+test("Plazo de entrega en los términos ES/EN: 10 días hábiles desde el pago y la recepción de los materiales, igual que el valor de la página de pago", () => {
+  const dias = Number((read("functions/_lib/pagos.js").match(/delivery_business_days: (\d+)/) || [])[1]);
+  assert.equal(dias, 10, "valor por defecto de las condiciones de la página de pago");
+  const premium = read("terminos.html").split('<h2 id="premium">')[1].split("<h2>7. ")[0];
+  assert.match(premium, /<strong>Plazo de entrega:<\/strong> preparamos tu miniweb y te enviamos una vista previa en un plazo máximo de <strong>10 días hábiles<\/strong>, contados a partir de la confirmación del primer pago y de la recepción completa de todos los materiales necesarios para su elaboración\./);
+  assert.match(premium, /se publicará únicamente después de recibir tu aprobación de la vista previa/);
+  const en = read("en/premium-terms.html");
+  assert.match(en, /<strong>Delivery time:<\/strong> we prepare your mini-website and send you a preview within <strong>10 business days<\/strong> at most, counted from the confirmation of your first payment and the receipt of all the materials needed to build it\./);
+  assert.match(en, /published only after you approve the preview/);
+});
