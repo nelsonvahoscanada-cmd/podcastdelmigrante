@@ -99,12 +99,31 @@
     $("#mode").textContent = `${textoModo(r.modo === "real")} · período ${r.periodo.desde} a ${r.periodo.hasta}`;
   }
 
+  /* Fundadores: protegidos (con «Convertir a Premium de pago») y convertidos,
+     que conservan su historial de fundador. */
+  function fundadores(k) {
+    const conv = k.conversiones || [];
+    const pendiente = (biz) => conv.find((c) => c.business_id === biz && !c.confirmada);
+    const items = k.fundadores.map((f) => {
+      const p = pendiente(f.business_id);
+      const nombre = `${esc(f.business_name || (p && p.business_name) || f.business_id)} <small>${esc(f.business_id)}</small>`;
+      /* Mientras espera el primer pago sigue protegido y con todos sus beneficios */
+      return p
+        ? `<li>${nombre} <small>· sigue protegido · conversión pendiente de pago · enlace ${esc(p.enlace || "—")}${p.enlace_vence ? ` (vence ${esc(fmtDate(p.enlace_vence))})` : ""}</small>
+      ${btn(`data-act="anular-conversion" data-biz="${esc(f.business_id)}" data-name="${esc(p.business_name)}"`, "Anular conversión")}</li>`
+        : `<li>${nombre}
+      ${btn(`data-act="convertir" data-biz="${esc(f.business_id)}"`, "Convertir a Premium de pago")}</li>`;
+    });
+    const convertidos = conv.filter((c) => c.confirmada).map((c) => `<li>${esc(c.business_name)} <small>${esc(c.business_id)} · Premium de pago desde ${esc(fmtDate(c.confirmada))} · antes fundador</small></li>`);
+    return (items.length ? `<ul>${items.join("")}</ul>` : '<p class="empty">Ninguno</p>') + (convertidos.length ? `<p class="card__hint">Convertidos a Premium de pago</p><ul>${convertidos.join("")}</ul>` : "");
+  }
+
   function renderCats(k) {
     const list = (items) => (items.length ? `<ul>${items.map((i) => `<li>${esc(i.business_name || i.business_id || i.membership_id)}${i.business_name && i.business_id ? ` <small>${esc(i.business_id)}</small>` : ""}</li>`).join("")}</ul>` : '<p class="empty">Ninguno</p>');
     $("#cats").innerHTML = [
       `<div class="fac-cat"><h3>Premium de pago</h3><span class="fac-cat__n">${k.pago}</span><p class="card__hint">Suscripciones vigentes con cobro mensual.${k.pago_canceladas ? ` Canceladas: ${k.pago_canceladas}.` : ""}</p></div>`,
       `<div class="fac-cat"><h3>Cortesías permanentes</h3><span class="fac-cat__n">${k.cortesias.length}</span>${list(k.cortesias)}</div>`,
-      `<div class="fac-cat"><h3>Fundadores</h3><span class="fac-cat__n">${k.fundadores.length}</span>${list(k.fundadores)}</div>`,
+      `<div class="fac-cat"><h3>Fundadores</h3><span class="fac-cat__n">${k.fundadores.length}</span>${fundadores(k)}</div>`,
       `<div class="fac-cat"><h3>Institucionales</h3><span class="fac-cat__n">${k.institucionales.length}</span>${list(k.institucionales)}</div>`,
     ].join("");
   }
@@ -280,6 +299,30 @@
         const out = await postJson("/api/facturacion/enlaces", { applicationId: el.dataset.sol, confirm: true });
         showLink(`Enlace de pago de ${name} · vence ${fmtDate(out.expiresAt, true)}`, out.url);
         return await load("Enlace generado. Cópialo y envíalo tú mismo: el panel no envía nada.");
+      } else if (a === "convertir") {
+        const biz = el.dataset.biz;
+        if (!window.confirm(`Convertir el perfil fundador ${biz} a Premium de pago ($24.99 CAD al mes).\n\nRequiere la autorización individual de la Dirección y el consentimiento del empresario. La miniweb publicada no cambia y la protección de fundador sigue intacta hasta el primer pago. Se genera un enlace individual de un solo uso; mientras no haya pago, la conversión puede anularse.`)) return;
+        const businessName = window.prompt("Nombre del negocio tal como se verá en la página de pago:");
+        if (businessName == null) return;
+        const email = window.prompt("Correo del empresario (recibirá los recibos de Stripe):");
+        if (email == null) return;
+        const consentimiento = window.prompt("Referencia del consentimiento del empresario (p. ej., «correo del 12-12-2026»):");
+        if (consentimiento == null) return;
+        const autorizacion = window.prompt("Referencia de la autorización de la Dirección:");
+        if (autorizacion == null) return;
+        const conf = window.prompt(`Para confirmar, escribe el BIZ-id: ${biz}`);
+        if (conf == null) return;
+        const out = await postJson(`/api/facturacion/fundadores/${encodeURIComponent(biz)}/convertir`, { confirm: true, confirmText: conf.trim(), businessName, email, consentimiento, autorizacion });
+        showLink(`Enlace de pago de ${businessName} (${biz}) · vence ${fmtDate(out.expiresAt, true)}`, out.url);
+        return await load("Conversión iniciada. Copia el enlace y envíalo tú mismo: el panel no envía nada.");
+      } else if (a === "anular-conversion") {
+        const biz = el.dataset.biz;
+        const motivo = window.prompt(`Anular la conversión de «${name}» (${biz}). El enlace deja de funcionar; la protección de fundador nunca se retiró. Solo es posible si todavía no hay ningún pago.\n\nMotivo:`);
+        if (motivo == null) return;
+        const conf = window.prompt(`Para confirmar, escribe el BIZ-id: ${biz}`);
+        if (conf == null) return;
+        await postJson(`/api/facturacion/fundadores/${encodeURIComponent(biz)}/anular`, { confirm: true, confirmText: conf.trim(), motivo });
+        return await load("Conversión anulada: el enlace ya no funciona y el perfil sigue protegido como fundador.");
       } else if (a === "revocar") {
         if (!window.confirm(`¿Revocar el enlace de pago pendiente de «${name}»? Dejará de funcionar de inmediato.`)) return;
         await postJson(`/api/facturacion/enlaces/${encodeURIComponent(el.dataset.link)}/revocar`, { confirm: true });

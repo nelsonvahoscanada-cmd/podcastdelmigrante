@@ -102,6 +102,12 @@ const like = (q) => {
   return "%" + t + "%";
 };
 
+/* Membresía de pago a efectos del panel. Un perfil protegido se excluye solo
+   si su membresía nunca tuvo facturas: los cobros, devoluciones y comisiones
+   históricos se conservan SIEMPRE en los informes, aunque más adelante se
+   vuelva a proteger el perfil (p. ej., un fundador que deja de pagar). */
+const SIN_PROTECCION_O_CON_HISTORIAL = "(NOT EXISTS (SELECT 1 FROM billing_protected p WHERE p.business_id = m.business_id) OR EXISTS (SELECT 1 FROM billing_invoices hi WHERE hi.membership_id = m.id))";
+
 /* ---------- Clasificación de membresías ---------- */
 /* Premium de pago, cortesías permanentes, fundadores e institucionales, por separado */
 export async function clasificacion(db) {
@@ -115,12 +121,25 @@ export async function clasificacion(db) {
       `SELECT COALESCE(SUM(CASE WHEN ${VIGENTE} THEN 1 ELSE 0 END), 0) AS vigentes,
               COALESCE(SUM(CASE WHEN NOT ${VIGENTE} AND EXISTS (SELECT 1 FROM billing_subscriptions s WHERE s.membership_id = m.id AND s.status = 'canceled') THEN 1 ELSE 0 END), 0) AS canceladas
          FROM business_memberships m
-        WHERE m.plan = 'PREMIUM_PAID' AND m.status <> 'retirada' AND NOT EXISTS (SELECT 1 FROM billing_protected p WHERE p.business_id = m.business_id)`
+        WHERE m.plan = 'PREMIUM_PAID' AND m.status <> 'retirada' AND ${SIN_PROTECCION_O_CON_HISTORIAL}`
     )
     .bind(...P.SUSCRIPCION_CONTRATADA, ...P.SUSCRIPCION_CONTRATADA)
     .first();
   const giftIds = new Set(gifts.map((g) => g.business_id).filter(Boolean));
+  /* Fundadores convertidos (o en conversión): su historial como fundador se conserva */
+  const conversiones = ((await db
+    .prepare(
+      `SELECT a.object_id AS business_id, m.id AS membership_id, m.business_name, m.status, a.at AS iniciada,
+              (SELECT c.at FROM billing_audit c WHERE c.membership_id = m.id AND c.action = 'fundador_conversion_confirmada' LIMIT 1) AS confirmada,
+              (SELECT l.status FROM billing_payment_links l WHERE l.membership_id = m.id ORDER BY l.created_at DESC LIMIT 1) AS enlace,
+              (SELECT l.expires_at FROM billing_payment_links l WHERE l.membership_id = m.id ORDER BY l.created_at DESC LIMIT 1) AS enlace_vence
+         FROM billing_audit a JOIN business_memberships m ON m.id = a.membership_id
+        WHERE a.action = 'fundador_conversion_iniciada' AND m.status <> 'retirada'
+        ORDER BY a.at`
+    )
+    .all()).results || []);
   return {
+    conversiones,
     pago: pago ? pago.vigentes : 0,
     pago_canceladas: pago ? pago.canceladas : 0,
     cortesias: [...gifts.map((g) => ({ ...g, fuente: "membresia" })), ...prot.filter((p) => p.reason === "cortesia" && !giftIds.has(p.business_id)).map((p) => ({ business_id: p.business_id, membership_id: p.membership_id, business_name: p.business_name, status: p.status, fuente: "lista_protegida" }))],
@@ -188,7 +207,7 @@ async function suscripcionesBase(db, f = {}, now = new Date()) {
          LEFT JOIN business_applications a ON a.id = m.application_id
          LEFT JOIN billing_subscriptions s ON s.stripe_subscription_id = (SELECT stripe_subscription_id FROM billing_subscriptions x WHERE x.membership_id = m.id
                 ORDER BY (x.status IN ('trialing','active','past_due','unpaid','paused')) DESC, x.created_at DESC LIMIT 1)
-        WHERE m.plan = 'PREMIUM_PAID' AND NOT EXISTS (SELECT 1 FROM billing_protected p WHERE p.business_id = m.business_id)
+        WHERE m.plan = 'PREMIUM_PAID' AND ${SIN_PROTECCION_O_CON_HISTORIAL}
           ${f.empresa ? "AND (m.business_name LIKE ? OR m.business_id LIKE ? OR m.id LIKE ?)" : ""}
         ORDER BY m.created_at DESC`
     )
@@ -229,7 +248,7 @@ export async function resumen(db, f = {}, now = new Date()) {
   const cfg = await P.settings(db);
   const empresa = f.empresa ? " AND m.business_name LIKE ?" : "";
   const eb = f.empresa ? [like(f.empresa)] : [];
-  const PAGO = "m.plan = 'PREMIUM_PAID' AND NOT EXISTS (SELECT 1 FROM billing_protected p WHERE p.business_id = m.business_id)";
+  const PAGO = `m.plan = 'PREMIUM_PAID' AND ${SIN_PROTECCION_O_CON_HISTORIAL}`;
   const mrr = await db.prepare(`SELECT COALESCE(SUM(s.amount), 0) AS c, COUNT(*) AS n, COALESCE(SUM(CASE WHEN s.cancel_at_period_end = 1 THEN s.amount ELSE 0 END), 0) AS pc, SUM(CASE WHEN s.cancel_at_period_end = 1 THEN 1 ELSE 0 END) AS pn FROM billing_subscriptions s JOIN business_memberships m ON m.id = s.membership_id WHERE ${PAGO} AND s.status IN ('active','past_due','trialing')${empresa}`).bind(...eb).first();
   const criticas = await db.prepare(`SELECT COUNT(*) AS n FROM billing_audit a LEFT JOIN business_memberships m ON m.id = a.membership_id WHERE a.action LIKE 'alerta_critica%'${empresa}`).bind(...eb).first();
   const alertasCancel = await db.prepare(`SELECT COUNT(*) AS n FROM billing_audit a LEFT JOIN business_memberships m ON m.id = a.membership_id WHERE a.action IN ('alerta_cancelacion_programada','alerta_cancelacion_inesperada')${empresa}`).bind(...eb).first();
@@ -390,6 +409,18 @@ export async function accion(env, identity, ruta, input, siteOrigin) {
       const r = await P.crearEnlacePago(db, { applicationId: input.applicationId, actor, livemode: env.PAGOS_MODO === "live" ? 1 : 0 });
       return { ok: true, linkId: r.linkId, membershipId: r.membershipId, expiresAt: r.expiresAt, url: `${siteOrigin}/pago#t=${r.token}` };
     }
+    if (ruta.tipo === "convertir") {
+      /* Fundador → Premium de pago: autorización individual y consentimiento */
+      if (input.confirmText !== ruta.id) return fail(400, "Para convertir, escribe el BIZ-id exacto.");
+      if (!/^https:\/\/[a-z0-9.-]+$/.test(String(siteOrigin || ""))) return fail(503, "Falta configurar PAGOS_SITE_ORIGIN (dirección del sitio donde se paga).");
+      const r = await P.convertirFundador(db, { businessId: ruta.id, businessName: input.businessName, email: input.email, consentimiento: input.consentimiento, autorizacion: input.autorizacion, actor, livemode: env.PAGOS_MODO === "live" ? 1 : 0 });
+      return { ok: true, linkId: r.linkId, membershipId: r.membershipId, expiresAt: r.expiresAt, url: `${siteOrigin}/pago#t=${r.token}` };
+    }
+    if (ruta.tipo === "anular") {
+      if (input.confirmText !== ruta.id) return fail(400, "Para anular, escribe el BIZ-id exacto.");
+      if (String(input.motivo || "").trim().length < 5) return fail(400, "Indica el motivo de la anulación.");
+      return await P.anularConversion(env, db, { businessId: ruta.id, actor, motivo: input.motivo });
+    }
     if (ruta.tipo === "revocar") return { ...(await P.revocarEnlace(db, { linkId: ruta.id, actor })) };
     if (ruta.tipo === "cancelar" || ruta.tipo === "reactivar") return await P.cancelarAlFinal(env, db, { membershipId: ruta.id, actor, cancelar: ruta.tipo === "cancelar" });
     if (ruta.tipo === "devolver") {
@@ -407,6 +438,9 @@ export async function accion(env, identity, ruta, input, siteOrigin) {
       estado: "Solo se genera el enlace para solicitudes en revisión o aprobadas.", gratuito: "La solicitud es del plan Gratuito: no se cobra.", cortesia: "Cortesía: nunca se cobra.", protegido: "Perfil protegido: nunca se cobra.",
       perfil_protegido: "Perfil protegido: nunca se cobra.", ya_suscrita: "Ya tiene una suscripción vigente.", no_existe: "No existe.", no_pendiente: "El enlace ya no está pendiente.", sin_suscripcion: "No tiene una suscripción vigente.",
       sin_primer_pago: "No hay un primer pago para devolver.", fuera_de_plazo: "Fuera del plazo de devolución.", ya_devuelto: "Ya se devolvió.", ajuste_desconocido: "Ajuste desconocido.", concurrente: "Otra persona generó el enlace al mismo tiempo. Actualiza la página.", fuera_de_rango: "Valor fuera del rango permitido.",
+      biz_invalido: "BIZ-id no válido.", nombre_invalido: "Indica el nombre del negocio tal como debe verse en la página de pago.", correo_invalido: "Correo del empresario no válido.", referencias: "Indica la referencia del consentimiento del empresario y la de la autorización de la Dirección.",
+      no_fundador: "Solo un perfil fundador protegido puede convertirse. Las cortesías y los institucionales siguen protegidos.", duplicado: "Ese BIZ-id ya tiene una membresía o una conversión vigente: no se crea otra.",
+      sin_conversion: "Ese BIZ-id no tiene una conversión pendiente.", con_pagos: "La conversión ya tiene un pago o una suscripción: no se anula. Gestiona la cancelación o la devolución desde Suscripciones.", pago_en_proceso: "El empresario está pagando o acaba de pagar en Stripe: no se anula. Actualiza en unos minutos.",
       aprobacion_pendiente: "Stripe retuvo la devolución hasta que una persona la apruebe en su panel. Al aprobarla se ejecuta y queda registrada; después repite esta acción para cancelar la suscripción.",
     };
     if (msgs[code]) return fail(409, msgs[code]);
@@ -426,6 +460,8 @@ export function rutaAccion(pathname) {
   if (m) return { tipo: "revocar", id: m[1] };
   m = pathname.match(/^\/api\/facturacion\/membresias\/(MEM-\d{8}-[A-Z2-9]{6})\/(cancelar|reactivar|devolver)$/);
   if (m) return { tipo: m[2], id: m[1] };
+  m = pathname.match(/^\/api\/facturacion\/fundadores\/(BIZ-\d{3})\/(convertir|anular)$/);
+  if (m) return { tipo: m[2], id: m[1] };
   return null;
 }
-export const BILLING_POST_RE = /^\/api\/facturacion\/(?:enlaces|conciliar|ajustes|enlaces\/PAY-\d{8}-[A-Z2-9]{6}\/revocar|membresias\/MEM-\d{8}-[A-Z2-9]{6}\/(?:cancelar|reactivar|devolver))$/;
+export const BILLING_POST_RE = /^\/api\/facturacion\/(?:enlaces|conciliar|ajustes|enlaces\/PAY-\d{8}-[A-Z2-9]{6}\/revocar|membresias\/MEM-\d{8}-[A-Z2-9]{6}\/(?:cancelar|reactivar|devolver)|fundadores\/BIZ-\d{3}\/(?:convertir|anular))$/;

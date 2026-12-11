@@ -5,7 +5,7 @@
   El token llega en el cuerpo (no en la URL): en el navegador va después de «#».
 */
 import { pagosStatus, closedResponse, jsonResponse, ventaPermitida } from "../_lib/pagos-env.js";
-import { enlacePorToken, condiciones, settings, schemaReady } from "../_lib/pagos.js";
+import { enlacePorToken, condiciones, settings, schemaReady, conversionDeMembresia } from "../_lib/pagos.js";
 import { MENSAJES, CON_PORTAL, AVISO_INTENTO, portalDe } from "../_lib/pagos-mensajes.js";
 
 
@@ -23,8 +23,10 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ ok: false, estado: r.estado, error: MENSAJES[r.estado] || MENSAJES.invalido, ...(portal ? { portal } : {}) }, r.estado === "invalido" ? 404 : 409);
   }
   const cfg = await settings(env.PAGOS_DB);
+  /* Fundador convertido: su miniweb ya está publicada (no se promete elaborarla) */
+  const miniwebPublicada = !r.link.application_id && !!(await conversionDeMembresia(env.PAGOS_DB, r.link.membership_id));
   const aviso = (r.intentoAnterior && AVISO_INTENTO[r.intentoAnterior]) || null;
-  return jsonResponse({ ok: true, negocio: r.link.business_name, vence: r.link.expires_at, condiciones: condiciones(cfg), modoPrueba: status.modo !== "live", ...(aviso ? { aviso } : {}) });
+  return jsonResponse({ ok: true, negocio: r.link.business_name, vence: r.link.expires_at, condiciones: condiciones(cfg, { miniwebPublicada }), modoPrueba: status.modo !== "live", ...(aviso ? { aviso } : {}) });
 }
 
 export function onRequest() {
