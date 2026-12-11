@@ -37,6 +37,7 @@
     POST /api/facturacion/enlaces              enlace individual de pago (se muestra UNA vez)
     POST /api/facturacion/enlaces/PAY-…/revocar
     POST /api/facturacion/membresias/MEM-…/cancelar|reactivar|devolver
+    POST /api/facturacion/fundadores/BIZ-…/convertir|anular   fundador → Premium de pago (individual)
     POST /api/facturacion/conciliar            conciliación manual (también diaria, programada)
     POST /api/facturacion/ajustes              plazo de entrega, gracia y vigencia del enlace
     Facturación: solo con PAGOS_DB y PAGOS_MODO ("test" o "live", con clave del mismo modo); las
@@ -241,7 +242,7 @@ export default {
         if (!canManageBilling(identity, env)) return deny(403, "Sin permiso de facturación (BILLING_ADMIN_EMAILS)");
         const ruta = F.rutaAccion(url.pathname);
         if (!ruta) return deny(404, "No encontrado");
-        const necesitaStripe = ["cancelar", "reactivar", "devolver", "conciliar"].includes(ruta.tipo);
+        const necesitaStripe = ["cancelar", "reactivar", "devolver", "conciliar", "anular"].includes(ruta.tipo);
         const faltaStripe = F.billingConfig(env, { necesitaStripe });
         if (faltaStripe.length) return json({ error: "Falta configuración de Stripe", faltan: faltaStripe }, 503);
         const { input, error } = await readJson(request, url);
