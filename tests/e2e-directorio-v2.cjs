@@ -55,10 +55,22 @@ async function abrir(browser, perfil, js, url) {
         const mod = page.locator(".dir-promo");
         await mod.scrollIntoViewIfNeeded();
         assert.equal(await mod.getAttribute("lang"), lang, donde);
-        for (const sel of [".dir-promo__logo", ".dir-promo__badge", ".dir-promo__title", ".dir-promo__eco-list", ".dir-promo__price", ".dir-promo__plans", ".dir-promo__cta", ".dir-promo__alt", ".dir-promo__free", ".dp-laptop", ".dp-phone"]) {
+        for (const sel of [".dir-promo__logo", ".dir-promo__badge", ".dir-promo__title", ".dir-promo__eco-list", ".dir-promo__price", ".dir-promo__plans", ".dir-promo__cta", ".dir-promo__alt", ".dir-promo__free", ".dir-promo__img", ".dir-promo__benefits", ".dir-promo__eco-more summary"]) {
           assert.ok(await page.locator(sel).isVisible(), `${donde}: ${sel} visible`);
         }
         assert.match(await page.locator(".dir-promo__price").innerText(), new RegExp(t.precio.replace(/[$.]/g, "\\$&")));
+        /* La imagen de los dispositivos carga (WebP) y conserva su proporción */
+        await page.waitForFunction(() => { const i = document.querySelector(".dir-promo__img"); return i.complete && i.naturalWidth > 0; });
+        const prop = await page.locator(".dir-promo__img").evaluate((i) => i.getBoundingClientRect().width / i.getBoundingClientRect().height);
+        assert.ok(Math.abs(prop - 878 / 381) < 0.05, `${donde}: proporción de la imagen ${prop}`);
+        const alto = await mod.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+        /* El aviso completo de marcas queda cerrado y se abre con el teclado */
+        const det = page.locator(".dir-promo__eco-more");
+        assert.equal(await page.locator(".dir-promo__eco-note").isVisible(), false, `${donde}: aviso completo plegado`);
+        await det.locator("summary").focus();
+        await page.keyboard.press("Enter");
+        assert.ok(await page.locator(".dir-promo__eco-note").isVisible(), `${donde}: aviso completo desplegado`);
+        assert.match(await page.locator(".dir-promo__eco-note").innerText(), /Google LLC/);
         /* Sin desbordes: ni la página ni el módulo */
         const desborde = await page.evaluate(() => {
           const m = document.querySelector(".dir-promo");
@@ -70,9 +82,9 @@ async function abrir(browser, perfil, js, url) {
             const r = e.getBoundingClientRect();
             return r.width && (r.right > c.right - pd + 1 || r.left < c.left + pd - 1);
           }).map((e) => (e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className) || e.tagName);
-          /* Los dispositivos sí deben quedar dentro del módulo */
-          const d = m.querySelector(".dp-phone").getBoundingClientRect();
-          if (d.right > c.right || d.left < c.left) fuera.push("dp-phone fuera del módulo");
+          /* La imagen sí debe quedar dentro del módulo */
+          const d = m.querySelector(".dir-promo__img").getBoundingClientRect();
+          if (d.right > c.right || d.left < c.left) fuera.push("imagen fuera del módulo");
           return { pagina: document.documentElement.scrollWidth - innerWidth, fuera };
         });
         assert.equal(desborde.pagina, 0, `${donde}: desborde horizontal`);
@@ -90,13 +102,15 @@ async function abrir(browser, perfil, js, url) {
             const m = document.querySelector(".dir-promo").getBoundingClientRect().top;
             return Math.round(document.querySelector(".dir-promo__cta").getBoundingClientRect().bottom - m);
           });
-          assert.ok(arriba < 1150, `${donde}: botón principal a ${arriba} px del inicio del módulo`);
+          assert.ok(arriba < 720, `${donde}: botón principal a ${arriba} px del inicio del módulo`);
+          /* Ajustes V3: módulo compacto en celular (antes ≈ 1715–1899 px), medido con el aviso plegado */
+          assert.ok(alto <= 1250, `${donde}: alto del módulo ${alto} px`);
         }
         if (SHOTS && js && (perfil === "computador" || perfil === "celular")) {
           await page.addStyleTag({ content: "header, .site-header, .main-nav { position: static !important; }" });
           await mod.screenshot({ path: path.join(SHOTS, `directorio-v2-${lang}-${perfil === "computador" ? "escritorio" : "movil"}.png`) });
         }
-        /* Ni imágenes ni llamadas al sistema de pagos por el módulo */
+        /* Ninguna llamada al sistema de pagos desde el módulo */
         assert.equal(pedidos.filter((u) => /\/pagos\//.test(u)).length, 0, `${donde}: sin /pagos/`);
         assert.deepEqual(errores, [], donde);
 
