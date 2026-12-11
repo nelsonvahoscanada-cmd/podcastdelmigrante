@@ -377,7 +377,7 @@ test("detalle y auditoría: historia editorial y financiera con el actor de cada
 test("página y navegación: /facturacion existe con el enlace en todas las secciones; sin estilos ni scripts en línea", () => {
   const html = readFileSync(new URL("../public/facturacion.html", import.meta.url), "utf8");
   assert.ok(!/<script>(?!<)/.test(html) && !/ style=/.test(html));
-  assert.match(html, /MODO DE PRUEBA/);
+  assert.match(html, /id="mode">Comprobando el modo de Stripe…</, "la página no afirma un modo antes de que responda el servidor");
   for (const f of ["index.html", "solicitudes.html", "invitaciones.html", "facturacion.html"]) {
     assert.match(readFileSync(new URL("../public/" + f, import.meta.url), "utf8"), /href="\/facturacion"/, f);
   }
@@ -464,4 +464,44 @@ test("modo real (PAGOS_MODO=live + clave real): el panel lo indica, el enlace se
   } finally {
     globalThis.fetch = prevFetch;
   }
+});
+
+test("panel de producción antes de las migraciones: facturación 503 «sin migrar» y crons omitidos, sin llamar a Stripe", async () => {
+  const sinMigrar = fakeD1({ skip: ["0006_facturacion.sql", "0007_suscripcion_contratada.sql", "0008_fidelidad_mes13.sql", "0009_suspension_impago.sql"] });
+  const prod = baseEnv({ PAGOS_DB: sinMigrar, DIRECTORIO_DB: sinMigrar });
+  const r = await call(req("/api/facturacion/resumen"), prod);
+  assert.equal(r.res.status, 503);
+  assert.match(r.body.faltan.join(" "), /migraciones 0006, 0007 y 0008/);
+  const antes = S.calls.length;
+  for (const cron of ["17 9 * * *", "47 * * * *"]) {
+    const waits = [];
+    await worker.scheduled({ cron }, prod, { waitUntil: (p) => waits.push(p) });
+    await Promise.all(waits);
+  }
+  assert.equal(S.calls.length, antes, "ninguna llamada a Stripe");
+});
+
+test("wrangler.toml de producción: PAGOS_DB es la base del directorio, modo real, origen del sitio y los dos crons", () => {
+  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const prod = toml.split("[env.pruebas]")[0];
+  assert.match(prod, /\n\[triggers\]\ncrons = \["17 9 \* \* \*", "47 \* \* \* \*"\]/);
+  assert.match(prod, /binding = "PAGOS_DB"\ndatabase_name = "podcastdelmigrante-directorio"\ndatabase_id = "de6b6950-eab9-4cba-827a-599b76156084"/);
+  assert.match(prod, /\nPAGOS_MODO = "live"\n/);
+  assert.match(prod, /\nPAGOS_SITE_ORIGIN = "https:\/\/podcastdelmigrante\.com"\n/);
+  assert.doesNotMatch(prod, /STRIPE_SECRET_KEY\s*=|BILLING_ADMIN_EMAILS\s*=/, "los secretos nunca van en el archivo");
+  const pruebas = toml.split("[env.pruebas]")[1];
+  assert.match(pruebas, /PAGOS_MODO = "test"/);
+  assert.match(pruebas, /b5dc23a4-7c79-4e96-99a7-abf97456d92d/);
+  assert.doesNotMatch(pruebas, /de6b6950/, "el panel de pruebas nunca toca la base de producción");
+});
+
+test("banner del modo: lo decide el servidor; ningún texto de modo fijo en el panel (producción mostraba «MODO DE PRUEBA» con PAGOS_MODO=live)", async () => {
+  const js = readFileSync(new URL("../public/js/facturacion.js", import.meta.url), "utf8");
+  assert.equal(js.match(/MODO DE PRUEBA/g).length, 1, "un único texto de modo de prueba, dentro de textoModo()");
+  assert.equal(js.match(/MODO REAL/g).length, 1, "un único texto de modo real, dentro de textoModo()");
+  const asignaciones = js.match(/\$\("#mode"\)\.textContent = [^;]+;/g);
+  assert.ok(asignaciones.length >= 2);
+  for (const a of asignaciones) assert.match(a, /textoModo\(/, `el banner siempre pasa por textoModo(): ${a}`);
+  assert.equal((await get("/api/facturacion/resumen")).body.modo, "prueba");
+  assert.equal((await call(req("/api/facturacion/resumen"), baseEnv({ PAGOS_MODO: "live" }))).body.modo, "real");
 });
