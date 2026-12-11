@@ -98,10 +98,12 @@ test("botones: enlaces HTML reales hacia las rutas existentes (sin flujo de cont
 });
 
 test("imágenes: logotipo oficial + dispositivos en WebP optimizado; plataformas solo en texto", () => {
-  for (const [h, p] of [[ES, ""], [EN, "/"]]) {
-    assert.deepEqual([...h.matchAll(/<img [^>]*src="([^"]+)"/g)].map((m) => m[1]), [`${p}assets/logo.png`, `${p}assets/directorio/miniweb-dispositivos-878.webp`]);
+  /* Imagen independiente por idioma: la inglesa mostrará «Your Business» */
+  for (const [h, p, s] of [[ES, "", ""], [EN, "/", "en-"]]) {
+    const d = `${p}assets/directorio/miniweb-dispositivos-${s}`;
+    assert.deepEqual([...h.matchAll(/<img [^>]*src="([^"]+)"/g)].map((m) => m[1]), [`${p}assets/logo.png`, `${d}878.webp`]);
     const img = h.match(/<img class="dir-promo__img"[^>]*>/)[0];
-    assert.match(img, new RegExp(`srcset="${p}assets/directorio/miniweb-dispositivos-560\\.webp 560w, ${p}assets/directorio/miniweb-dispositivos-878\\.webp 878w"`));
+    assert.ok(img.includes(`srcset="${d}560.webp 560w, ${d}878.webp 878w"`), img);
     assert.match(img, /width="878" height="381"/);
     assert.match(img, /alt="[^"]{30,}"/, "texto alternativo descriptivo");
     assert.match(img, /loading="lazy" decoding="async"/);
@@ -138,12 +140,12 @@ test("hoja de estilos con versión en / y /en/ (no se mezcla HTML nuevo con una 
   assert.doesNotMatch(css.slice(css.indexOf(".dir-promo {"), css.indexOf("/* .section { padding: 44px 0 }")), /@keyframes|animation:/, "sin animaciones");
 });
 
-test("recurso de los dispositivos: WebP real y menor de 100 KB", () => {
-  for (const w of [560, 878]) {
-    const f = new URL(`assets/directorio/miniweb-dispositivos-${w}.webp`, ROOT);
+test("recursos de los dispositivos (ES y EN): WebP real y menor de 100 KB", () => {
+  for (const n of ["560", "878", "en-560", "en-878"]) {
+    const f = new URL(`assets/directorio/miniweb-dispositivos-${n}.webp`, ROOT);
     const b = readFileSync(f);
     assert.equal(b.toString("latin1", 0, 4), "RIFF");
     assert.equal(b.toString("latin1", 8, 12), "WEBP");
-    assert.ok(statSync(f).size < 100 * 1024, `${w}: ${statSync(f).size} bytes`);
+    assert.ok(statSync(f).size < 100 * 1024, `${n}: ${statSync(f).size} bytes`);
   }
 });

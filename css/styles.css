@@ -1674,11 +1674,14 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
   filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.55));
 }
 
-/* ---------- Oferta: el precio conserva su protagonismo ---------- */
+/* ---------- Oferta: el precio conserva su protagonismo ----------
+   Celular: el nombre del producto va encima del precio (en una fila no caben
+   sin superponerse). Desde 600 px: nombre y precio en una fila; desde 740 px,
+   además las condiciones en una tercera columna. */
 .dir-promo__offer {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: "plan price" "terms terms";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "plan" "price" "terms";
   align-items: center;
   gap: 6px 12px;
   padding: 10px 14px;
@@ -1689,16 +1692,17 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
 }
 .dir-promo__plan { grid-area: plan; display: flex; align-items: center; gap: 8px; margin: 0; }
 .dir-promo__crown { width: 34px; height: 28px; flex: none; fill: var(--dp-verde-vivo); }
-.dir-promo__plan-name { display: flex; flex-direction: column; line-height: 1.05; }
+.dir-promo__plan-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; line-height: 1.1; }
 .dir-promo__plan-a { font-size: 0.86rem; font-weight: 800; }
 .dir-promo__plan-b { font-size: 1.2rem; font-weight: 800; color: var(--dp-verde-vivo); }
 .dir-promo__price {
   grid-area: price;
-  justify-self: end;
+  justify-self: start;
   margin: 0;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
   white-space: nowrap;
 }
 .dir-promo__price strong { font-size: clamp(2.1rem, 1.7rem + 1.8vw, 3.2rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
@@ -1852,14 +1856,20 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
   .dir-promo__copy { font-size: 1.02rem; }
   .dir-promo__eco-list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .dir-promo__benefits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dir-promo__offer { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "plan price terms"; padding: 14px 20px; gap: 12px 22px; }
-  .dir-promo__price { justify-self: start; align-items: flex-start; padding: 0 22px; border-left: 1px solid rgba(255, 255, 255, 0.2); border-right: 1px solid rgba(255, 255, 255, 0.2); }
-  .dir-promo__terms { padding: 0; border-top: 0; }
+  .dir-promo__offer { grid-template-columns: auto auto; grid-template-areas: "plan price" "terms terms"; justify-content: start; padding: 14px 20px; gap: 12px 22px; }
+  .dir-promo__plan-name { flex-direction: column; align-items: flex-start; line-height: 1.05; }
+  .dir-promo__price { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; padding-left: 22px; border-left: 1px solid rgba(255, 255, 255, 0.2); }
   .dir-promo__actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
   .dir-promo__cta { flex: 1 1 240px; }
   .dir-promo__alt { flex: 1 1 200px; }
   .dir-promo__links { flex-basis: 100%; }
   .dir-promo__note { flex-basis: 100%; }
+}
+/* Tableta ancha y escritorio: nombre, precio y condiciones en tres columnas */
+@media (min-width: 740px) {
+  .dir-promo__offer { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "plan price terms"; }
+  .dir-promo__price { padding-right: 22px; border-right: 1px solid rgba(255, 255, 255, 0.2); }
+  .dir-promo__terms { padding: 0; border-top: 0; }
 }
 /* Escritorio: texto y beneficios a la izquierda, imagen a la derecha */
 @media (min-width: 1024px) {

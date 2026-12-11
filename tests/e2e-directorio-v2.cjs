@@ -6,7 +6,9 @@
   - «Registra tu empresa gratis» → formulario con el plan Gratuito.
   - «Explorar empresas» → directorio (ES) o Business directory (EN).
   - El selector ES/EN lleva de una portada a la otra y el módulo cambia de idioma.
-  - El módulo no pide nada a /pagos/* ni descarga imágenes.
+  - Sin superposiciones internas entre textos e iconos (16 anchos, ES/EN).
+  - Cada idioma carga su propia imagen de los dispositivos.
+  - El módulo no pide nada a /pagos/*.
   Las estadísticas no se tocan: /api/* y sendBeacon se responden localmente.
   1. node scripts/build-public.mjs --out=/tmp/dist
   2. npx wrangler pages dev /tmp/dist --port 8890
@@ -143,6 +145,68 @@ async function abrir(browser, perfil, js, url) {
       }
     }
     console.log(`ok  ${perfil}`);
+  }
+
+  /* Sin superposiciones internas (no solo desbordes): ninguna línea de texto
+     ni icono del módulo pisa a otra, en 16 anchos de pantalla, en ES y EN,
+     con la tipografía del sitio y con una tipografía más ancha de reserva
+     (simula fuentes del sistema o una carga tardía de las fuentes web).
+     Caso detectado en un iPhone: «Perfil Empresarial» encima de «$24.99». */
+  const solapes = () => {
+    const m = document.querySelector(".dir-promo");
+    const cajas = [];
+    const tw = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
+    for (let n; (n = tw.nextNode());) {
+      if (!n.textContent.trim()) continue;
+      if (n.parentElement.closest(".sr-only, details:not([open]) > p")) continue;
+      const rg = document.createRange();
+      rg.selectNodeContents(n);
+      for (const r of rg.getClientRects()) if (r.width > 1) cajas.push({ t: n.textContent.trim().slice(0, 24), r });
+    }
+    for (const s of m.querySelectorAll("svg:not(.dir-promo__skyline)")) {
+      const r = s.getBoundingClientRect();
+      if (r.width) cajas.push({ t: `[${s.getAttribute("class")}]`, r });
+    }
+    /* Se recorta el interlineado (18 % arriba y abajo) para no contar como solape el espacio de las letras */
+    const caja = (r) => ({ l: r.left + 1, d: r.right - 1, a: r.top + r.height * 0.18, b: r.bottom - r.height * 0.18 });
+    const pisa = (x, y) => Math.min(x.d, y.d) - Math.max(x.l, y.l) > 1 && Math.min(x.b, y.b) - Math.max(x.a, y.a) > 1;
+    const out = [];
+    for (let i = 0; i < cajas.length; i++) for (let j = i + 1; j < cajas.length; j++) {
+      if (pisa(caja(cajas[i].r), caja(cajas[j].r))) out.push(`«${cajas[i].t}» × «${cajas[j].t}»`);
+    }
+    return out;
+  };
+  {
+    const ctx = await browser.newContext({ reducedMotion: "reduce" });
+    await ctx.route((u) => !u.href.startsWith(BASE), (r) => r.abort());
+    const page = await ctx.newPage();
+    for (const fuente of ["sitio", "ancha"]) {
+      for (const ancho of [320, 360, 375, 390, 414, 430, 480, 540, 600, 680, 740, 768, 820, 1024, 1280, 1440]) {
+        await page.setViewportSize({ width: ancho, height: 900 });
+        for (const url of ["/", "/en/"]) {
+          await page.goto(BASE + url, { waitUntil: "load" });
+          if (fuente === "ancha") await page.addStyleTag({ content: '.dir-promo, .dir-promo * { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
+          const s = await page.evaluate(solapes);
+          assert.deepEqual(s, [], `${ancho} px ${url} (tipografía ${fuente}): elementos superpuestos`);
+        }
+      }
+    }
+    /* Celular: el nombre del producto queda encima del precio */
+    await page.setViewportSize({ width: 390, height: 900 });
+    for (const url of ["/", "/en/"]) {
+      await page.goto(BASE + url, { waitUntil: "load" });
+      const [plan, precio] = await page.evaluate(() => [".dir-promo__plan", ".dir-promo__price"].map((s) => document.querySelector(s).getBoundingClientRect()));
+      assert.ok(plan.bottom <= precio.top + 1, `${url}: el nombre del producto va encima del precio en celular`);
+    }
+    /* Imagen independiente por idioma */
+    for (const [url, re] of [["/", /\/miniweb-dispositivos-(560|878)\.webp$/], ["/en/", /\/miniweb-dispositivos-en-(560|878)\.webp$/]]) {
+      await page.goto(BASE + url, { waitUntil: "load" });
+      await page.locator(".dir-promo__img").scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => document.querySelector(".dir-promo__img").currentSrc);
+      assert.match(await page.locator(".dir-promo__img").evaluate((i) => i.currentSrc), re, url);
+    }
+    await ctx.close();
+    console.log("ok  sin superposiciones internas (16 anchos × ES/EN × 2 tipografías) e imagen por idioma");
   }
 
   /* Selector de idioma: de la portada en español a la inglesa y vuelta */
