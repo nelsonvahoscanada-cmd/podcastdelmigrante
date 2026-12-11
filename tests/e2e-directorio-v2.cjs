@@ -25,8 +25,8 @@ const PERFILES = {
   "celular pequeño": { ...devices["iPhone SE"] },
 };
 const IDIOMAS = {
-  es: { url: "/", cta: "Quiero mi miniweb", alt: "Explorar empresas", free: "Registra tu empresa gratis", explora: /\/quien-puede-ayudarte$/, precio: "$24.99" },
-  en: { url: "/en/", cta: "Get my mini website", alt: "Explore businesses", free: "Register your business for free", explora: /\/en\/business-directory$/, precio: "$24.99" },
+  es: { url: "/", planes: "Ver planes y condiciones", cta: "Quiero mi miniweb", alt: "Explorar empresas", free: "Registra tu empresa gratis", explora: /\/quien-puede-ayudarte$/, precio: "$24.99" },
+  en: { url: "/en/", planes: "View plans and terms", cta: "Get my mini website", alt: "Explore businesses", free: "Register your business for free", explora: /\/en\/business-directory$/, precio: "$24.99" },
 };
 
 async function abrir(browser, perfil, js, url) {
@@ -55,18 +55,24 @@ async function abrir(browser, perfil, js, url) {
         const mod = page.locator(".dir-promo");
         await mod.scrollIntoViewIfNeeded();
         assert.equal(await mod.getAttribute("lang"), lang, donde);
-        for (const sel of [".dir-promo__title", ".dir-promo__price", ".dir-promo__cta", ".dir-promo__alt", ".dir-promo__free", ".dp-laptop", ".dp-phone"]) {
+        for (const sel of [".dir-promo__logo", ".dir-promo__badge", ".dir-promo__title", ".dir-promo__eco-list", ".dir-promo__price", ".dir-promo__plans", ".dir-promo__cta", ".dir-promo__alt", ".dir-promo__free", ".dp-laptop", ".dp-phone"]) {
           assert.ok(await page.locator(sel).isVisible(), `${donde}: ${sel} visible`);
         }
         assert.match(await page.locator(".dir-promo__price").innerText(), new RegExp(t.precio.replace(/[$.]/g, "\\$&")));
         /* Sin desbordes: ni la página ni el módulo */
         const desborde = await page.evaluate(() => {
           const m = document.querySelector(".dir-promo");
-          const fuera = [...m.querySelectorAll(".dir-promo__offer *, .dir-promo__actions *, .dir-promo__intro *")].filter((e) => {
+          /* Nada invade el margen interior del módulo (salvo los dispositivos y el horizonte decorativos) */
+          const c = m.getBoundingClientRect();
+          const pd = parseFloat(getComputedStyle(m).paddingRight);
+          const fuera = [...m.querySelectorAll("*")].filter((e) => {
+            if (e.closest(".dir-promo__devices, .dir-promo__skyline")) return false;
             const r = e.getBoundingClientRect();
-            const c = m.getBoundingClientRect();
-            return r.width && (r.right > c.right + 1 || r.left < c.left - 1);
-          }).map((e) => e.className || e.tagName);
+            return r.width && (r.right > c.right - pd + 1 || r.left < c.left + pd - 1);
+          }).map((e) => (e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className) || e.tagName);
+          /* Los dispositivos sí deben quedar dentro del módulo */
+          const d = m.querySelector(".dp-phone").getBoundingClientRect();
+          if (d.right > c.right || d.left < c.left) fuera.push("dp-phone fuera del módulo");
           return { pagina: document.documentElement.scrollWidth - innerWidth, fuera };
         });
         assert.equal(desborde.pagina, 0, `${donde}: desborde horizontal`);
@@ -94,6 +100,10 @@ async function abrir(browser, perfil, js, url) {
         assert.equal(pedidos.filter((u) => /\/pagos\//.test(u)).length, 0, `${donde}: sin /pagos/`);
         assert.deepEqual(errores, [], donde);
 
+        /* Enlace a planes y condiciones → página existente */
+        await page.locator(".dir-promo__plans", { hasText: t.planes }).click();
+        await page.waitForURL(/\/planes-directorio$/);
+        await page.goto(BASE + t.url, { waitUntil: "load" });
         /* Botones → rutas existentes */
         await page.locator(".dir-promo__cta", { hasText: t.cta }).click();
         await page.waitForURL(/\/registra-tu-empresa/);
