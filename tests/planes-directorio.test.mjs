@@ -1,7 +1,7 @@
 /*
   Planes del Directorio Empresarial (Gratuito y Premium): página comercial,
   formulario, reglas compartidas, Function /registro/enviar y ficha gratuita
-  en el directorio. Precio Premium: $24.99 CAD al mes + impuestos aplicables.
+  en el directorio. Precio Premium: $24.99 CAD al mes, precio final (opción A).
   Hoy NO hay cobro en línea: nada debe anunciar un pago habilitado.
 */
 import { test } from "node:test";
@@ -48,7 +48,7 @@ test("página de planes: título, subtítulo, dos planes, precios exactos y boto
   assert.match(planes, /<h1 class="reg-hero__title">Haz crecer tu negocio en Canadá<\/h1>/);
   assert.ok(t.includes("Únete al Directorio Empresarial de El Podcast del Migrante. Comienza gratis o destaca tu negocio con un Perfil Premium."));
   assert.match(t, /Gratis .*\$0 CAD/);
-  assert.match(t, /Premium .*\$24\.99 CAD\/mes \+ impuestos aplicables/);
+  assert.match(t, /Premium .*\$24\.99 CAD\/mes Precio final · mes 13 gratis/);
   assert.doesNotMatch(planes, /\$25\b|"price": "25"/, "el precio anterior ($25) ya no aparece");
   for (const c of ["Registrar mi empresa GRATIS", "Conoce Premium"]) assert.ok(t.includes(c), c);
   assert.ok((planes.match(/href="registra-tu-empresa\?plan=gratuito#solicitud"/g) || []).length >= 2);
@@ -64,13 +64,16 @@ test("página de planes: contenido de cada plan sin prometer funciones inexisten
   for (const p of ["perfil-tomas-velazquez", "perfil-carlos-d-castillo"]) { assert.ok(planes.includes(`href="${p}"`)); assert.ok(existsSync(new URL(`${p}.html`, ROOT))); }
 });
 
-test("pagos: se dice con claridad que hoy es una solicitud y no un pago; sin checkout, tarjetas ni políticas inventadas", () => {
+test("pagos: la solicitud no es un pago; se contrata con un enlace individual de Stripe; precio final sin presentarlo como exento", () => {
   const t = texto(planes) + " " + texto(registro);
-  assert.match(t, /Todavía no hay pago en línea/);
   assert.match(t, /es una solicitud, no un pago/);
-  assert.doesNotMatch(t, /paga ahora|pagar ahora|pago seguro|tarjeta de crédito|checkout|suscríbete ya/i);
-  assert.doesNotMatch(planes + registro, /stripe|paypal|<input[^>]+(card|cc-number)/i);
-  assert.doesNotMatch(t, /reembolso|cancela cuando quieras|sin permanencia|garantiza(mos)? (resultados|clientes)/i, "sin políticas de cancelación, reembolso o garantías no aprobadas");
+  assert.match(t, /enlace individual y seguro para contratar con tarjeta a través de Stripe/);
+  assert.match(t, /hoy no se cobran impuestos adicionales/);
+  assert.doesNotMatch(t, /impuestos aplicables|más impuestos|\+ impuestos/i, "opción A: sin «+ impuestos aplicables»");
+  assert.doesNotMatch(t, /exent[oa]|libre de impuestos|nunca (se )?cobra(re)?mos impuestos/i, "nunca se presenta como exento de forma permanente");
+  assert.doesNotMatch(t, /paga ahora|pagar ahora|suscríbete ya|checkout/i);
+  assert.doesNotMatch(planes + registro, /paypal|<input[^>]+(card|cc-number)/i, "nunca se piden datos de tarjeta en el sitio");
+  assert.doesNotMatch(t, /garantiza(mos)? (resultados|clientes)/i);
 });
 
 test("preguntas frecuentes: las seis preguntas y el canal oficial de ayuda", () => {
@@ -107,7 +110,7 @@ test("formulario: selector de plan; los campos exclusivos de Premium se marcan y
   }
   assert.match(registro, /<fieldset class="intake-fieldset" data-plan-only="premium">\s*<legend class="intake-legend"><span class="intake-step">04<\/span> Información adicional/);
   assert.match(registro, /<span class="intake-req" data-plan-text="gratuito" hidden>\*<\/span>/);
-  assert.match(registro, /\$24\.99 CAD al mes más impuestos aplicables/);
+  assert.match(registro, /\$24\.99 CAD al mes, precio final \(hoy no se cobran impuestos adicionales\)/);
   assert.doesNotMatch(registro, /se informa de forma personalizada/, "el precio ya no es «personalizado»");
   const js = read("js/directorio/solicitud-form.js");
   assert.match(js, /new URLSearchParams\(location\.search\)\.get\("plan"\)/);
@@ -129,7 +132,7 @@ test("reglas: plan Gratuito con teléfono obligatorio, descripción ≤ 200 y si
   const legacy = core.validate(core.normalize({ ...FREE, plan: "" }));
   assert.equal(legacy.data.plan, "premium");
   assert.ok(legacy.errors.services && legacy.errors.representative);
-  assert.equal(core.PLANS.premium.price, "$24.99 CAD al mes + impuestos aplicables");
+  assert.equal(core.PLANS.premium.price, "$24.99 CAD al mes, precio final");
 });
 
 /* ---------- Function /registro/enviar ---------- */
@@ -178,11 +181,12 @@ test("Function: una solicitud Premium muestra el precio y deja claro que no hubo
     const premium = { ...FREE, plan: "premium", representative: "Ana Pérez", services: "Pan dulce y tortas.", imageKind: "foto" };
     const { res } = await send(env, premium, PHOTO, [], "203.0.113.51");
     assert.equal(res.status, 201);
-    assert.match(rows(env)[0].notes, /^Plan solicitado: Plan Premium \(\$24\.99 CAD al mes \+ impuestos aplicables\)\.$/);
+    assert.match(rows(env)[0].notes, /^Plan solicitado: Plan Premium \(\$24\.99 CAD al mes, precio final\)\.$/);
     const [internal, confirm] = net.sent.map((s) => s.body);
     assert.match(internal.subject, /\[PREMIUM\]/);
     assert.match(confirm.text, /Enviar esta solicitud no implica contratar ni pagar ningún servicio\./);
-    assert.match(confirm.text, /\$24\.99 CAD al mes más impuestos aplicables\. Por ahora no realizamos cobros en línea/);
+    assert.match(confirm.text, /\$24\.99 CAD al mes, precio final \(hoy no se cobran impuestos adicionales\)\. Cuando revisemos tu solicitud, te enviaremos un enlace individual y seguro/);
+    assert.match(confirm.text, /No se realiza ningún cobro antes\./);
   } finally { net.restore(); }
 });
 
@@ -233,13 +237,13 @@ test("«Haz visible tu negocio en Canadá»: solo dos opciones públicas, sin co
   assert.match(sec, /<h2 class="reg-h2" id="planesTitle">Haz visible tu negocio en Canadá<\/h2>/);
   assert.equal((sec.match(/<article class="pl-card/g) || []).length, 2);
   assert.match(t, /Gratis .*\$0 CAD .*Registrar mi empresa GRATIS/);
-  assert.match(t, /Premium .*\$24\.99 CAD\/mes \+ impuestos aplicables .*Conoce Premium/);
+  assert.match(t, /Premium .*\$24\.99 CAD\/mes Precio final · mes 13 gratis .*Conoce Premium/);
   assert.match(sec, /href="registra-tu-empresa\?plan=gratuito#solicitud">Registrar mi empresa GRATIS<\/a>/);
   /* Sin pasarela de pagos: «Conoce Premium» (no «Elegir/Pagar»), y lleva a la comparación */
   assert.match(sec, /href="#comparar">Conoce Premium<\/a>/);
   assert.match(planes, /<section class="reg-section" id="comparar"/);
-  assert.doesNotMatch(sec, /Elegir Premium|Pagar|Suscribirme|checkout|stripe/i);
-  assert.match(t, /Todavía no hay pago en línea/);
+  assert.doesNotMatch(sec, /Elegir Premium|Pagar|Suscribirme|checkout/i);
+  assert.match(t, /Enviar el formulario es una solicitud, no un pago\./);
   /* La cortesía nunca aparece en público */
   for (const html of [planes, read("registra-tu-empresa.html"), read("quien-puede-ayudarte.html")]) assert.doesNotMatch(html, /cortes[íi]a|PREMIUM_GIFT|regalo/i);
 });

@@ -310,10 +310,10 @@ test("portada: css/styles.css con versión (?v=<huella>) para que la tarjeta del
 test("video comercial del Perfil Empresarial Premium: tras la propuesta comercial, reproductor de YouTube con portada local, título, precio y enlace alternativo", () => {
   assert.equal(N.youtubeVideoId, "ZlUEYjQpEpE");
   assert.equal(N.videoTitle, "Conoce el Perfil Empresarial Premium de El Podcast del Migrante");
-  assert.match(N.videoText, /miniweb empresarial Premium por \$24\.99 CAD al mes más impuestos aplicables\./);
+  assert.match(N.videoText, /miniweb empresarial Premium por \$24\.99 CAD al mes, precio final\./);
   assert.equal(N.videoLinkLabel, "Ver en YouTube");
   /* Mismo precio que la página de registro */
-  assert.match(read("registra-tu-empresa.html"), /\$24\.99 CAD al mes más impuestos aplicables/);
+  assert.match(read("registra-tu-empresa.html"), /\$24\.99 CAD al mes, precio final/);
   /* HTML sin JavaScript: sección de video con portada local (no se pide nada a YouTube al abrir) */
   assert.match(MAIN, /<section class="biz-section biz-video">\s*<h2 class="biz-h2">Conoce el Perfil Empresarial Premium de El Podcast del Migrante<\/h2>/);
   assert.match(MAIN, /data-video-id="ZlUEYjQpEpE"/);
@@ -338,15 +338,15 @@ test("Perfil Empresarial Premium bajo el video: beneficios, precio, botón verde
   assert.equal(o.whatsappMessage, MSG);
   assert.equal(o.ctaLabel, "Quiero mi Perfil Empresarial Premium");
   assert.equal(o.price, "$24.99 CAD al mes");
-  assert.equal(o.priceDetail, "+ impuestos aplicables");
+  assert.equal(o.priceDetail, "precio final");
   assert.equal(o.note, "El servicio facilita tu presencia digital, pero no garantiza clientes, visitas ni posicionamiento en buscadores.");
   /* Mismo precio que la página oficial de registro y de planes */
-  assert.match(read("registra-tu-empresa.html"), /\$24\.99 CAD al mes más impuestos aplicables/);
+  assert.match(read("registra-tu-empresa.html"), /\$24\.99 CAD al mes, precio final/);
   /* Dentro de la sección del video (ubicación aprobada), después del reproductor */
   const video = MAIN.slice(MAIN.indexOf('<section class="biz-section biz-video">'), MAIN.indexOf('<section class="biz-section biz-about"'));
   assert.ok(video.indexOf("bizVideoFrame") < video.indexOf("biz-premium"), "debajo del video");
   for (const t of ["Miniweb personalizada", "Fotografías", "video de presentación", "WhatsApp", "redes sociales", "códigos QR", "vCard", "Estadísticas"]) assert.ok(video.includes(t), t);
-  assert.match(video, /<strong class="biz-premium__monto">\$24\.99 CAD al mes<\/strong> <span class="biz-premium__periodo">\+ impuestos aplicables<\/span>/);
+  assert.match(video, /<strong class="biz-premium__monto">\$24\.99 CAD al mes<\/strong> <span class="biz-premium__periodo">precio final<\/span>/);
   const href = `https://wa.me/14024272741?text=${encodeURIComponent(MSG)}`.replace(/&/g, "&amp;");
   assert.ok(video.includes(`<div class="biz-actions biz-premium__accion"><a class="biz-btn biz-btn--primary biz-premium__btn" href="${href}" target="_blank" rel="noopener" data-track="whatsapp_click" data-track-target="premium-cta">Quiero mi Perfil Empresarial Premium</a></div>`), "botón verde con el mensaje y la medición");
   assert.ok(video.includes('<p class="biz-premium__nota">El servicio facilita tu presencia digital, pero no garantiza clientes, visitas ni posicionamiento en buscadores.</p>'));

@@ -26,7 +26,7 @@ export const CURRENCY = "cad";
 export const PRICE_LABEL = "$24.99 CAD al mes";
 /* Versión de las condiciones que se muestran y aceptan antes del pago.
    Cambiarla cada vez que cambie el texto de pago.html / condiciones(). */
-export const TERMS_VERSION = "pagos-premium-2026-12-v3";
+export const TERMS_VERSION = "pagos-premium-2026-12-v4";
 /* Historial de versiones (lo aceptado queda en billing_payment_links.terms_version):
    v1 — entrega «…en un plazo de hasta N días hábiles desde la confirmación del
         pago. Se publica solo cuando tú apruebas la vista previa.»
@@ -37,7 +37,7 @@ export const TERMS_VERSION = "pagos-premium-2026-12-v3";
 export const TERMS_V1_ENTREGA = (n) => `Preparamos tu miniweb y te enviamos la vista previa en un plazo de hasta ${n} días hábiles desde la confirmación del pago. Se publica solo cuando tú apruebas la vista previa.`;
 
 /* Beneficio de fidelidad (mes 13). Redacción PENDIENTE DE REVISIÓN LEGAL. */
-export const FIDELIDAD_TEXTO = "Al completar 12 mensualidades pagadas, tu mensualidad número 13 es gratuita: se emite una factura de $0 y tu Perfil Premium sigue activo. Se concede una sola vez por suscripción. No cuentan las mensualidades devueltas, impagas o en disputa.";
+export const FIDELIDAD_TEXTO = "Al completar 12 mensualidades pagadas, tu mensualidad número 13 es gratuita: se emite una factura de $0, que puedes consultar en el portal seguro de Stripe, y tu Perfil Premium sigue activo. Se concede una sola vez por suscripción. No cuentan las mensualidades devueltas, impagas o en disputa.";
 
 export const LINK_ID_RE = /^PAY-\d{8}-[A-Z2-9]{6}$/;
 export const TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;
@@ -111,8 +111,10 @@ export function condiciones(cfg, { miniwebPublicada = false } = {}) {
     precio: PRICE_LABEL,
     precioCentavos: PRICE_CENTS,
     moneda: "CAD",
-    impuestos: "Más los impuestos que correspondan por ley según tu dirección de facturación. El total, con impuestos, se muestra en la página de pago de Stripe antes de confirmar.",
-    renovacion: "La suscripción se renueva automáticamente cada mes, en la misma fecha del primer pago, hasta que la canceles.",
+    /* Opción A (condición 9, 08-12-2026): eRadio Global Corp. no está registrada en GST/HST
+       (por debajo del umbral). Nunca se presenta como exención permanente. */
+    impuestos: "Precio final: $24.99 CAD al mes. Hoy no se cobran impuestos adicionales. Si en el futuro la ley nos obliga a cobrarlos, se añadirán al precio: te avisaremos antes y el total se mostrará en la página de pago antes de confirmar.",
+    renovacion: "La suscripción se renueva automáticamente cada mes, en la misma fecha del primer pago, hasta que la canceles. Si ese día no existe en un mes (29, 30 o 31), se cobra el último día de ese mes y después vuelve a la fecha original.",
     permanencia: "Sin permanencia mínima.",
     fidelidad: FIDELIDAD_TEXTO,
     cancelacion: "Puedes cancelar cuando quieras desde el portal seguro de Stripe: la cancelación se aplica al final del período ya pagado y no se cobra la siguiente renovación.",
@@ -120,7 +122,7 @@ export function condiciones(cfg, { miniwebPublicada = false } = {}) {
     entrega: miniwebPublicada
       ? "Tu miniweb ya está publicada: sigue activa, con la misma dirección y contenidos, y no hay que elaborarla de nuevo. La membresía Premium de pago empieza con tu primer pago."
       : `Preparamos tu miniweb y te enviamos una vista previa en un plazo máximo de ${diasHabiles(cfg.delivery_business_days)}, contados a partir de la confirmación del primer pago y de la recepción completa de todos los materiales necesarios para su elaboración. Tu miniweb se publicará únicamente después de recibir tu aprobación de la vista previa.`,
-    devolucion: `Si tu empresa no puede aprobarse para el Directorio, te devolvemos el 100 % del primer pago dentro de los ${cfg.refund_window_days} días siguientes y cancelamos la suscripción para que no haya renovaciones.`,
+    devolucion: `Si tu empresa no puede aprobarse para el Directorio o no podemos prestarte el servicio, te devolvemos el 100 % del primer pago y cancelamos la suscripción para que no haya renovaciones. Emitimos la devolución dentro de los ${cfg.refund_window_days} días siguientes a la confirmación del primer pago; tu banco suele reflejarla en 5 a 10 días hábiles.`,
     impago: `Si un cobro mensual es rechazado, Stripe vuelve a intentarlo y te avisa por correo. Tienes ${cfg.grace_days} días de gracia para actualizar tu tarjeta; un impago nunca borra tu perfil ni tus estadísticas.`,
   };
 }

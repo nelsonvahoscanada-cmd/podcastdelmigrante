@@ -33,13 +33,13 @@ export const PROVINCES = [
 /* Planes del Directorio Empresarial (ver planes-directorio.html).
    - gratuito: ficha en el directorio (sin miniweb): imagen, nombre,
      categoría, ciudad y provincia, descripción ≤ 200 y teléfono.
-   - premium: miniweb completa. Precio: $24.99 CAD al mes más impuestos
+   - premium: miniweb completa. Precio: $24.99 CAD al mes, precio final (opción A)
      aplicables. Hoy NO hay cobro en línea: la solicitud no es un pago.
    Una solicitud sin plan (formulario anterior en caché) se trata como
    premium, que era el único plan antes de existir este campo. */
 export const PLANS = {
   gratuito: { id: "gratuito", label: "Plan Gratuito", price: "$0 CAD" },
-  premium: { id: "premium", label: "Plan Premium", price: "$24.99 CAD al mes + impuestos aplicables" },
+  premium: { id: "premium", label: "Plan Premium", price: "$24.99 CAD al mes, precio final" },
 };
 export const PREMIUM_PRICE = "$24.99 CAD";
 

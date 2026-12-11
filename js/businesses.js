@@ -630,7 +630,7 @@ const BUSINESSES = [
     id: "BIZ-005",
     slug: "nelson-vahos",
     published: true,
-    updatedAt: "2026-11-15",       /* fecha real de publicación del registro */
+    updatedAt: "2026-12-11",       /* precio «precio final» (opción A); ajustar a la fecha real de publicación */
     featured: false,
     foundingProfile: false,
     directory: false,              /* no aparece en «Quién puede ayudarte» ni en «Planes del Directorio» */
@@ -758,10 +758,10 @@ const BUSINESSES = [
        solo se carga al pulsar reproducir. */
     youtubeVideoId: "ZlUEYjQpEpE",
     videoTitle: "Conoce el Perfil Empresarial Premium de El Podcast del Migrante",
-    videoText: "Descubre las ventajas de tener tu propia miniweb empresarial Premium por $24.99 CAD al mes más impuestos aplicables.",
+    videoText: "Descubre las ventajas de tener tu propia miniweb empresarial Premium por $24.99 CAD al mes, precio final.",
     videoLinkLabel: "Ver en YouTube",
     videoPlacement: "after-cta",   /* justo después de «Patrocinios, publicidad y alianzas comerciales», antes de «Sobre Nelson» */
-    /* Oferta del Perfil Empresarial Premium bajo el video (solo informativa: sin pagos en línea).
+    /* Oferta del Perfil Empresarial Premium bajo el video (informativa: la contratación se hace con un enlace individual de pago).
        Beneficios según la página oficial de planes; precio igual al de registra-tu-empresa. */
     premiumOffer: {
       title: "Lo que incluye el Perfil Empresarial Premium",
@@ -777,7 +777,7 @@ const BUSINESSES = [
         "Estadísticas de las visitas y los clics de tu perfil",
       ],
       price: "$24.99 CAD al mes",
-      priceDetail: "+ impuestos aplicables",
+      priceDetail: "precio final",
       ctaLabel: "Quiero mi Perfil Empresarial Premium",
       whatsappMessage: "Hola, vi el Perfil Empresarial Premium de El Podcast del Migrante y quiero información para registrar mi negocio por $24.99 CAD mensuales.",
       note: "El servicio facilita tu presencia digital, pero no garantiza clientes, visitas ni posicionamiento en buscadores.",

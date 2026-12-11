@@ -3,7 +3,7 @@
   video de la miniweb de Nelson Vahos (/perfil-nelson-vahos), en iPhone SE,
   iPhone 13, iPhone 14 Pro Max, tableta y computador:
   - el bloque está dentro de la sección del video, después del reproductor;
-  - beneficios, precio ($24.99 CAD al mes + impuestos aplicables) y aclaración;
+  - beneficios, precio ($24.99 CAD al mes, precio final) y aclaración;
   - botón verde «Quiero mi Perfil Empresarial Premium», fácil de tocar, que
     abre WhatsApp (+1 402 427 2741) con su mensaje precargado;
   - el clic emite el evento whatsapp_click con target «premium-cta» (el mismo
@@ -52,7 +52,7 @@ const PERFILES = {
     assert.equal(await bloque.count(), 1, `${nombre}: un bloque Premium dentro del video`);
     assert.ok(await page.evaluate(() => { const v = document.querySelector("#bizVideoFrame"), p = document.querySelector(".biz-premium"); return !!(v.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING); }), "debajo del reproductor");
     const texto = (await bloque.textContent()).replace(/\s+/g, " ");
-    for (const t of ["Miniweb personalizada", "Fotografías", "video de presentación", "WhatsApp", "redes sociales", "Dos códigos QR", "vCard", "Estadísticas", "$24.99 CAD al mes", "+ impuestos aplicables", "no garantiza clientes, visitas ni posicionamiento en buscadores"]) assert.ok(texto.includes(t), `${nombre}: ${t}`);
+    for (const t of ["Miniweb personalizada", "Fotografías", "video de presentación", "WhatsApp", "redes sociales", "Dos códigos QR", "vCard", "Estadísticas", "$24.99 CAD al mes", "precio final", "no garantiza clientes, visitas ni posicionamiento en buscadores"]) assert.ok(texto.includes(t), `${nombre}: ${t}`);
     assert.equal(await bloque.locator(".biz-premium__beneficios li").count(), 8);
 
     /* Botón: verde, visible, fácil de tocar y con el enlace correcto */
