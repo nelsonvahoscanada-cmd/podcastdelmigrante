@@ -323,7 +323,11 @@ for (const f of EN_PAGINAS) {
   const html = readFileSync(join(ROOT, f), "utf8");
   const re = /(<!-- EN-ARTICULOS:INICIO[^>]*-->)[\s\S]*?(\s*<!-- EN-ARTICULOS:FIN -->)/;
   if (!re.test(html)) { problems.push(`${f}: faltan las marcas EN-ARTICULOS`); continue; }
-  expected.set(f, html.replace(re, (m, a, b) => `${a}\n      ${listaEn}${b}`));
+  /* Misma hoja con versión que la portada: el módulo del Directorio vive en
+     css/styles.css y no debe combinarse con una hoja anterior en caché */
+  const reCssEn = /<link rel="stylesheet" href="\/css\/styles\.css(\?v=[0-9a-f]+)?">/;
+  if (!reCssEn.test(html)) problems.push(`${f} no carga /css/styles.css`);
+  expected.set(f, html.replace(re, (m, a, b) => `${a}\n      ${listaEn}${b}`).replace(reCssEn, `<link rel="stylesheet" href="/css/styles.css?v=${huella("css/styles.css")}">`));
 }
 
 const stale = readdirSync(ROOT).filter(

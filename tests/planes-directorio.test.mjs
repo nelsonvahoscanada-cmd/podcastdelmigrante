@@ -94,8 +94,9 @@ test("SEO y accesibilidad básica de la página de planes", () => {
   assert.match(read("sitemap.xml"), /<loc>https:\/\/podcastdelmigrante\.com\/planes-directorio<\/loc>/);
 });
 
-test("navegación: la portada y el directorio llevan a la página de planes", () => {
-  assert.match(read("index.html"), /<a class="biz-showcase__link" href="planes-directorio">/);
+test("navegación: la portada lleva al formulario (Premium y gratuito) y el directorio, a la página de planes", () => {
+  assert.match(read("index.html"), /<a class="dir-promo__cta" href="registra-tu-empresa\?plan=premium#solicitud">/);
+  assert.match(read("index.html"), /<a class="dir-promo__free" href="registra-tu-empresa\?plan=gratuito#solicitud">/);
   const dir = read("quien-puede-ayudarte.html");
   assert.ok((dir.match(/href="planes-directorio"/g) || []).length >= 2);
   assert.match(registro, /href="planes-directorio"/);
