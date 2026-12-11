@@ -630,7 +630,7 @@ const BUSINESSES = [
     id: "BIZ-005",
     slug: "nelson-vahos",
     published: true,
-    updatedAt: "2026-12-08",       /* precio «precio final» (opción A); ajustar a la fecha real de publicación */
+    updatedAt: "2026-12-11",       /* precio «precio final» (opción A); ajustar a la fecha real de publicación */
     featured: false,
     foundingProfile: false,
     directory: false,              /* no aparece en «Quién puede ayudarte» ni en «Planes del Directorio» */

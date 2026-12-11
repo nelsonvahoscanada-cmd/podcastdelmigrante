@@ -172,7 +172,7 @@ test("/pagos/enlace: muestra las condiciones antes del pago (plazo de entrega e 
   assert.match(d.condiciones.renovacion, /automáticamente cada mes/);
   assert.match(d.condiciones.permanencia, /Sin permanencia mínima/);
   assert.match(d.condiciones.cancelacion, /al final del período ya pagado/);
-  assert.match(d.condiciones.devolucion, /100 %.*30 días.*cancelamos la suscripción/);
+  assert.match(d.condiciones.devolucion, /100 % del primer pago y cancelamos la suscripción.*dentro de los 30 días siguientes a la confirmación del primer pago; tu banco suele reflejarla en 5 a 10 días hábiles/);
   assert.match(d.condiciones.impago, /7 días de gracia.*nunca borra tu perfil ni tus estadísticas/);
   assert.equal(JSON.stringify(d).includes("cliente@example.com"), false, "no expone el correo");
   /* Token inválido, vencido y método no permitido */

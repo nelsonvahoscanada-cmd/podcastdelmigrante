@@ -114,13 +114,13 @@ export function condiciones(cfg) {
     /* Opción A (condición 9, 08-12-2026): eRadio Global Corp. no está registrada en GST/HST
        (por debajo del umbral). Nunca se presenta como exención permanente. */
     impuestos: "Precio final: $24.99 CAD al mes. Hoy no se cobran impuestos adicionales. Si en el futuro la ley nos obliga a cobrarlos, se añadirán al precio: te avisaremos antes y el total se mostrará en la página de pago antes de confirmar.",
-    renovacion: "La suscripción se renueva automáticamente cada mes, en la misma fecha del primer pago, hasta que la canceles.",
+    renovacion: "La suscripción se renueva automáticamente cada mes, en la misma fecha del primer pago, hasta que la canceles. Si ese día no existe en un mes (29, 30 o 31), se cobra el último día de ese mes y después vuelve a la fecha original.",
     permanencia: "Sin permanencia mínima.",
     fidelidad: FIDELIDAD_TEXTO,
     cancelacion: "Puedes cancelar cuando quieras desde el portal seguro de Stripe: la cancelación se aplica al final del período ya pagado y no se cobra la siguiente renovación.",
     inicio: "El período contratado empieza el día en que se confirma tu primer pago.",
     entrega: `Preparamos tu miniweb y te enviamos una vista previa en un plazo máximo de ${diasHabiles(cfg.delivery_business_days)}, contados a partir de la confirmación del primer pago y de la recepción completa de todos los materiales necesarios para su elaboración. Tu miniweb se publicará únicamente después de recibir tu aprobación de la vista previa.`,
-    devolucion: `Si tu empresa no puede aprobarse para el Directorio o no podemos prestarte el servicio, te devolvemos el 100 % del primer pago dentro de los ${cfg.refund_window_days} días siguientes y cancelamos la suscripción para que no haya renovaciones.`,
+    devolucion: `Si tu empresa no puede aprobarse para el Directorio o no podemos prestarte el servicio, te devolvemos el 100 % del primer pago y cancelamos la suscripción para que no haya renovaciones. Emitimos la devolución dentro de los ${cfg.refund_window_days} días siguientes a la confirmación del primer pago; tu banco suele reflejarla en 5 a 10 días hábiles.`,
     impago: `Si un cobro mensual es rechazado, Stripe vuelve a intentarlo y te avisa por correo. Tienes ${cfg.grace_days} días de gracia para actualizar tu tarjeta; un impago nunca borra tu perfil ni tus estadísticas.`,
   };
 }

@@ -272,6 +272,40 @@ test("Premium en inglés (/en/premium-terms): mismas condiciones que la sección
   assert.match(read("terminos.html"), /href="\/en\/premium-terms" hreflang="en"/);
 });
 
+test("Precisiones finales ES/EN (autorización 8): plazo de devolución, días de cobro, conservación, gracia y medios de pago, según el sistema real", () => {
+  const es = read("terminos.html").split('<h2 id="premium">')[1].split("<h2>7. ")[0];
+  const en = read("en/premium-terms.html");
+  const pagos = read("functions/_lib/pagos.js");
+  // Devolución: 30 días desde la confirmación del primer pago (= refund_window_days sobre paid_at) y tiempo bancario aparte
+  assert.equal(Number(pagos.match(/refund_window_days: (\d+)/)[1]), 30);
+  assert.match(pagos, /now - pagado > cfg\.refund_window_days \* 86400000/);
+  assert.match(es, /dentro de los <strong>30 días<\/strong> siguientes a la <strong>fecha de confirmación del primer pago<\/strong>/);
+  assert.match(es, /<strong>5 a 10 días hábiles<\/strong>, según tu banco/);
+  assert.match(en, /within <strong>30 days<\/strong> of the <strong>date your first payment was confirmed<\/strong>/);
+  assert.match(en, /<strong>5 to 10 business days<\/strong>, depending on your bank/);
+  // Renovación en meses más cortos (comportamiento de Stripe sin billing_cycle_anchor propio)
+  assert.doesNotMatch(pagos, /billing_cycle_anchor/);
+  assert.match(es, /el 29, 30 o 31\), la renovación de ese mes se cobra el <strong>último día del mes<\/strong>, y en los meses siguientes vuelve a la fecha original/);
+  assert.match(en, /the 29th, 30th or 31st\), that month's renewal is charged on the <strong>last day of the month<\/strong>, and the following months return to the original date/);
+  // Gracia: la suspensión nunca es automática (estadoFinanciero solo la marca como posible)
+  assert.match(pagos, /la suspensión real de\s+beneficios es una decisión comercial posterior \(nunca automática\)/);
+  assert.match(es, /<strong>podemos desactivar los beneficios Premium<\/strong>/);
+  assert.doesNotMatch(es, /se <strong>desactivan los beneficios/);
+  assert.match(en, /<strong>we may deactivate the Premium features<\/strong>/);
+  // Medios de pago: la sesión no fija payment_method_types (los decide Stripe)
+  assert.doesNotMatch(pagos, /payment_method_types/);
+  assert.match(es, /tarjetas de crédito y de débito habilitadas para compras en línea\. Según tu dispositivo, la página de pago de Stripe puede ofrecerte además otros medios compatibles, como Apple Pay o Link\./);
+  assert.match(en, /credit and debit cards enabled for online purchases\. Depending on your device, Stripe's payment page may also offer other supported methods, such as Apple Pay or Link\./);
+  // Impuestos: no se recaudan salvo que se active STRIPE_AUTOMATIC_TAX
+  assert.match(pagos, /if \(env\.STRIPE_AUTOMATIC_TAX === "1"\)/);
+  // Conservación: mínimo de seis años, o más si la ley lo exige
+  assert.match(read("privacidad.html"), /un <strong>mínimo de seis años<\/strong>[^<]*registros contables, o durante un plazo superior cuando la ley lo exija/);
+  assert.match(en, /<strong>at least six years<\/strong>[^<]*accounting records, or longer when the law requires it/);
+  // Avisos de revisión jurídica: se conservan
+  assert.match(read("terminos.html"), /pendiente de revisión jurídica/);
+  assert.match(en, /Pending legal review/);
+});
+
 test("Plazo de entrega en los términos ES/EN: 10 días hábiles desde el pago y la recepción de los materiales, igual que el valor de la página de pago", () => {
   const dias = Number((read("functions/_lib/pagos.js").match(/delivery_business_days: (\d+)/) || [])[1]);
   assert.equal(dias, 10, "valor por defecto de las condiciones de la página de pago");
