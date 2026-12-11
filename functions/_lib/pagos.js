@@ -105,7 +105,7 @@ export async function schemaReady(db) {
 }
 
 /* Condiciones que se muestran ANTES del pago (y se repiten en la confirmación). */
-export function condiciones(cfg) {
+export function condiciones(cfg, { miniwebPublicada = false } = {}) {
   return {
     version: TERMS_VERSION,
     precio: PRICE_LABEL,
@@ -119,7 +119,9 @@ export function condiciones(cfg) {
     fidelidad: FIDELIDAD_TEXTO,
     cancelacion: "Puedes cancelar cuando quieras desde el portal seguro de Stripe: la cancelación se aplica al final del período ya pagado y no se cobra la siguiente renovación.",
     inicio: "El período contratado empieza el día en que se confirma tu primer pago.",
-    entrega: `Preparamos tu miniweb y te enviamos una vista previa en un plazo máximo de ${diasHabiles(cfg.delivery_business_days)}, contados a partir de la confirmación del primer pago y de la recepción completa de todos los materiales necesarios para su elaboración. Tu miniweb se publicará únicamente después de recibir tu aprobación de la vista previa.`,
+    entrega: miniwebPublicada
+      ? "Tu miniweb ya está publicada: sigue activa, con la misma dirección y contenidos, y no hay que elaborarla de nuevo. La membresía Premium de pago empieza con tu primer pago."
+      : `Preparamos tu miniweb y te enviamos una vista previa en un plazo máximo de ${diasHabiles(cfg.delivery_business_days)}, contados a partir de la confirmación del primer pago y de la recepción completa de todos los materiales necesarios para su elaboración. Tu miniweb se publicará únicamente después de recibir tu aprobación de la vista previa.`,
     devolucion: `Si tu empresa no puede aprobarse para el Directorio o no podemos prestarte el servicio, te devolvemos el 100 % del primer pago y cancelamos la suscripción para que no haya renovaciones. Emitimos la devolución dentro de los ${cfg.refund_window_days} días siguientes a la confirmación del primer pago; tu banco suele reflejarla en 5 a 10 días hábiles.`,
     impago: `Si un cobro mensual es rechazado, Stripe vuelve a intentarlo y te avisa por correo. Tienes ${cfg.grace_days} días de gracia para actualizar tu tarjeta; un impago nunca borra tu perfil ni tus estadísticas.`,
   };
@@ -221,12 +223,17 @@ export async function crearEnlacePago(db, { applicationId, actor, livemode = 0, 
   if (/^Plan solicitado: Plan Gratuito/.test(app.notes || "")) throw fail("gratuito", "La solicitud es del plan Gratuito: no se cobra.");
   let m = await db.prepare("SELECT id, plan FROM business_memberships WHERE application_id = ? AND status <> 'retirada' ORDER BY created_at DESC LIMIT 1").bind(app.id).first();
   if (m && m.plan !== "PREMIUM_PAID") throw fail("cortesia", "La solicitud tiene una membresía que no es de pago (cortesía o gratuita): no se cobra.");
+  /* Un mismo BIZ-id nunca tiene dos membresías vigentes (p. ej., un fundador
+     convertido y además una solicitud con su BIZ-id): evita cobros duplicados. */
+  if (app.business_id && ((await db.prepare("SELECT 1 AS x FROM business_memberships WHERE business_id = ? AND status <> 'retirada' AND plan IN ('PREMIUM_PAID','PREMIUM_GIFT') AND COALESCE(application_id, '') <> ? LIMIT 1").bind(app.business_id, app.id).first()) || (await conversionDe(db, app.business_id)))) {
+    throw fail("duplicado", "Ese BIZ-id ya tiene otra membresía vigente.");
+  }
   const stmts = [];
   if (!m) {
     m = { id: newMembershipId(now), plan: "PREMIUM_PAID" };
     /* Dentro de la transacción: solo si nadie creó otra membresía para la
        misma solicitud entre la lectura y la escritura (dos clics a la vez). */
-    stmts.push(db.prepare("INSERT INTO business_memberships (id, plan, status, business_name, application_id, business_id, created_at, updated_at, updated_by) SELECT ?, 'PREMIUM_PAID', 'en_revision', ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM business_memberships WHERE application_id = ? AND status <> 'retirada')").bind(m.id, app.name, app.id, app.business_id || null, now.toISOString(), now.toISOString(), actor, app.id));
+    stmts.push(db.prepare("INSERT INTO business_memberships (id, plan, status, business_name, application_id, business_id, created_at, updated_at, updated_by) SELECT ?, 'PREMIUM_PAID', 'en_revision', ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM business_memberships WHERE application_id = ? AND status <> 'retirada') AND NOT EXISTS (SELECT 1 FROM business_memberships WHERE ? IS NOT NULL AND business_id = ? AND status <> 'retirada' AND plan IN ('PREMIUM_PAID','PREMIUM_GIFT'))").bind(m.id, app.name, app.id, app.business_id || null, now.toISOString(), now.toISOString(), actor, app.id, app.business_id || null, app.business_id || null));
     stmts.push(db.prepare("INSERT INTO membership_events (membership_id, at, actor, action, to_status, detail) SELECT ?, ?, ?, 'crear', 'en_revision', ? WHERE EXISTS (SELECT 1 FROM business_memberships WHERE id = ?)").bind(m.id, now.toISOString(), actor, `Membresía Premium de pago creada para el enlace de pago de ${app.id}`, m.id));
   } else {
     const ok = await puedeCobrar(db, m.id);
@@ -252,6 +259,156 @@ export async function crearEnlacePago(db, { applicationId, actor, livemode = 0, 
   }
   await applicationNote(db, app.id, `Enlace de pago ${link.id} generado (vence ${link.expires_at.slice(0, 10)}).`);
   return { linkId: link.id, membershipId: m.id, token, expiresAt: link.expires_at };
+}
+
+/* ---------- Conversión de un fundador a Premium de pago ---------- */
+/* Autorización individual de la Dirección y consentimiento del empresario.
+   - Solo perfiles con motivo «fundador»: cortesías e institucionales siguen
+     protegidos (no hay ninguna vía para convertirlos).
+   - La miniweb publicada (BIZ-id, slug, URL, fotos, videos, estadísticas,
+     vCard, QR, SEO) no se toca.
+   - La PROTECCIÓN DE FUNDADOR SIGUE INTACTA hasta el primer pago: mientras
+     espera, el fundador conserva todo. La membresía se crea sin BIZ-id (el
+     BIZ-id destino queda en el historial) y se vincula al pagar; solo entonces
+     se retira la protección de ESE BIZ-id. Un enlace vencido o una anulación
+     no tienen nada que restaurar.
+   - Todo en UNA transacción (D1 batch); dos conversiones simultáneas → una. */
+export const BIZ_RE = /^BIZ-\d{3}$/;
+const CORREO_RE = /^[^\s@<>(),;:"\[\]\\]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+const texto = (t, max = 200) => String(t == null ? "" : t).trim().slice(0, max);
+/* Conversión vigente (no anulada) hacia un BIZ-id, por su historial */
+const CONVERSION_VIGENTE = `EXISTS (SELECT 1 FROM billing_audit a JOIN business_memberships cm ON cm.id = a.membership_id
+                                     WHERE a.action = 'fundador_conversion_iniciada' AND a.object_id = ? AND cm.status <> 'retirada')`;
+
+/* ¿Es la membresía de una conversión de fundador? (página de pago, webhooks) */
+export async function conversionDeMembresia(db, membershipId) {
+  return db.prepare("SELECT object_id AS business_id, detail FROM billing_audit WHERE membership_id = ? AND action = 'fundador_conversion_iniciada' ORDER BY id DESC LIMIT 1").bind(membershipId).first();
+}
+
+/* Conversión vigente de un BIZ-id, con su estado. */
+export async function conversionDe(db, businessId) {
+  return db
+    .prepare(
+      `SELECT m.id AS membership_id, m.status, m.business_name, m.created_at,
+              EXISTS (SELECT 1 FROM billing_audit c WHERE c.membership_id = m.id AND c.action = 'fundador_conversion_confirmada') AS confirmada
+         FROM billing_audit a JOIN business_memberships m ON m.id = a.membership_id
+        WHERE a.action = 'fundador_conversion_iniciada' AND a.object_id = ? AND m.status <> 'retirada'
+        ORDER BY a.id DESC LIMIT 1`
+    )
+    .bind(businessId)
+    .first();
+}
+
+export async function convertirFundador(db, { businessId, businessName, email, consentimiento, autorizacion, actor, livemode = 0, now = new Date() }) {
+  const fail = (code) => Object.assign(new Error(code), { code });
+  const biz = String(businessId || "");
+  const nombre = texto(businessName, 120);
+  const correo = String(email || "").trim().toLowerCase();
+  const consent = texto(consentimiento);
+  const autoriz = texto(autorizacion);
+  if (!BIZ_RE.test(biz)) throw fail("biz_invalido");
+  if (nombre.length < 2) throw fail("nombre_invalido");
+  if (!CORREO_RE.test(correo) || correo.length > 254) throw fail("correo_invalido");
+  if (consent.length < 3 || autoriz.length < 3) throw fail("referencias");
+  const p = await db.prepare("SELECT reason, added_at, added_by FROM billing_protected WHERE business_id = ?").bind(biz).first();
+  if (!p || p.reason !== "fundador") throw fail("no_fundador");
+  if (await conversionDe(db, biz)) throw fail("duplicado");
+  const cfg = await settings(db);
+  const mid = newMembershipId(now);
+  const token = newToken();
+  const link = { id: newLinkId(now), expires_at: new Date(now.getTime() + cfg.link_ttl_days * 86400000).toISOString() };
+  const at = now.toISOString();
+  const previo = JSON.stringify({ motivo: p.reason, desde: p.added_at, por: p.added_by, correo, consentimiento: consent, autorizacion: autoriz });
+  const iniciada = "EXISTS (SELECT 1 FROM billing_audit WHERE membership_id = ? AND action = 'fundador_conversion_iniciada')";
+  const out = await db.batch([
+    /* 1) Historial y cerrojo: solo si sigue siendo fundador, sin otra conversión
+          vigente ni otra membresía vigente con ese BIZ-id */
+    db.prepare(
+      `INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail)
+       SELECT ?, ?, 'fundador_conversion_iniciada', ?, ?, ?
+        WHERE EXISTS (SELECT 1 FROM billing_protected WHERE business_id = ? AND reason = 'fundador')
+          AND NOT ${CONVERSION_VIGENTE}
+          AND NOT EXISTS (SELECT 1 FROM business_memberships WHERE business_id = ? AND status <> 'retirada' AND plan IN ('PREMIUM_PAID','PREMIUM_GIFT'))`
+    ).bind(at, actor, mid, biz, previo, biz, biz, biz),
+    /* 2) Membresía de pago SIN BIZ-id todavía: la protección sigue intacta */
+    db.prepare(`INSERT INTO business_memberships (id, plan, status, business_name, application_id, business_id, created_at, updated_at, updated_by) SELECT ?, 'PREMIUM_PAID', 'en_revision', ?, NULL, NULL, ?, ?, ? WHERE ${iniciada}`).bind(mid, nombre, at, at, actor, mid),
+    /* 3) Enlace individual (un solo uso, vence según el ajuste) */
+    db.prepare(`INSERT INTO billing_payment_links (id, membership_id, application_id, business_name, email, token_sha256, livemode, created_at, created_by, expires_at) SELECT ?, ?, NULL, ?, ?, ?, ?, ?, ?, ? WHERE ${iniciada}`).bind(link.id, mid, nombre, correo, await hashToken(token), livemode ? 1 : 0, at, actor, link.expires_at, mid),
+    db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) SELECT ?, ?, 'enlace_creado', ?, ?, ? WHERE EXISTS (SELECT 1 FROM billing_payment_links WHERE id = ?)").bind(at, actor, mid, link.id, `Vence ${link.expires_at.slice(0, 10)}`, link.id),
+    db.prepare(`INSERT INTO membership_events (membership_id, at, actor, action, to_status, detail) SELECT ?, ?, ?, 'crear', 'en_revision', ? WHERE ${iniciada}`).bind(mid, at, actor, `Conversión del fundador ${biz} a Premium de pago (consentimiento: ${consent}; autorización: ${autoriz}). La miniweb publicada y la protección de fundador siguen igual hasta el primer pago.`, mid),
+  ]);
+  if (!cambios(out[0])) throw fail("duplicado");
+  return { membershipId: mid, linkId: link.id, token, expiresAt: link.expires_at };
+}
+
+/* Primer pago de una conversión: vincula el BIZ-id, retira su protección
+   (sus datos ya están en el historial) y activa la membresía, en una
+   transacción. Si la conversión se anuló antes, el pago queda registrado y
+   en alerta crítica para devolverlo: nunca se reactiva la conversión. */
+async function confirmarConversion(db, membershipId, inv) {
+  const c = await conversionDeMembresia(db, membershipId);
+  if (!c) return null;
+  const m = await db.prepare("SELECT status FROM business_memberships WHERE id = ?").bind(membershipId).first();
+  if (!m || m.status === "retirada") {
+    await auditUnaVez(db, "alerta_critica_pago_tras_anulacion", membershipId, inv.id, `Pago ${inv.number || inv.id} recibido después de anular la conversión de ${c.business_id}: devolverlo desde el panel. La protección de fundador sigue intacta.`);
+    return { anulada: true, businessId: c.business_id };
+  }
+  const at = nowIso();
+  const vinculada = "EXISTS (SELECT 1 FROM business_memberships WHERE id = ? AND business_id = ?)";
+  await db.batch([
+    db.prepare("UPDATE business_memberships SET business_id = ?, status = 'activa', updated_at = ?, updated_by = 'stripe' WHERE id = ? AND status = 'en_revision' AND business_id IS NULL").bind(c.business_id, at, membershipId),
+    db.prepare(`DELETE FROM billing_protected WHERE business_id = ? AND reason = 'fundador' AND ${vinculada}`).bind(c.business_id, membershipId, c.business_id),
+    db.prepare(`INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) SELECT ?, 'stripe', 'fundador_conversion_confirmada', ?, ?, ? WHERE ${vinculada} AND NOT EXISTS (SELECT 1 FROM billing_audit WHERE membership_id = ? AND action = 'fundador_conversion_confirmada')`).bind(at, membershipId, c.business_id, `Primer pago ${inv.number || inv.id}: Premium de pago desde ahora. Historial de fundador conservado.`, membershipId, c.business_id, membershipId),
+  ]);
+  return { anulada: false, businessId: c.business_id };
+}
+
+/* Pago que llega para una conversión ANULADA (p. ej., un cobro que Stripe
+   procesó en el último instante): se registra igual —nunca se pierde un pago
+   real— y queda en alerta crítica para devolverlo. */
+async function pagoTrasAnulacion(db, membershipId, motivo) {
+  if (motivo !== "membresia_no_vigente") return false;
+  return !!(await conversionDeMembresia(db, membershipId));
+}
+
+/* Anula una conversión SIN pagos: vence la sesión de Stripe abierta (si el
+   cliente estuviera pagando, se rechaza), revoca el enlace y retira la
+   membresía (queda en el historial). La protección no se tocó nunca. */
+export async function anularConversion(env, db, { businessId, actor, motivo, now = new Date() }) {
+  const fail = (code) => Object.assign(new Error(code), { code });
+  const biz = String(businessId || "");
+  if (!BIZ_RE.test(biz)) throw fail("biz_invalido");
+  const c = await conversionDe(db, biz);
+  if (!c) throw fail("sin_conversion");
+  const conPagos = () =>
+    db.prepare("SELECT (EXISTS (SELECT 1 FROM billing_subscriptions WHERE membership_id = ?) OR EXISTS (SELECT 1 FROM billing_invoices WHERE membership_id = ? AND status = 'paid')) AS x").bind(c.membership_id, c.membership_id).first();
+  if (c.confirmada || (await conPagos()).x) throw fail("con_pagos");
+  /* Sesiones de pago: se vencen las abiertas; una completada impide anular */
+  const sesiones = (await db.prepare("SELECT DISTINCT checkout_session_id AS id FROM billing_payment_links WHERE membership_id = ? AND checkout_session_id IS NOT NULL").bind(c.membership_id).all()).results || [];
+  for (const { id } of sesiones) {
+    let ses = await stripeRequest(env, "GET", `/v1/checkout/sessions/${id}`, {});
+    if (ses.status === "open") {
+      ses = await stripeRequest(env, "POST", `/v1/checkout/sessions/${id}/expire`, {}, { idempotencyKey: `anular-conversion-${id}` }).catch(async () => stripeRequest(env, "GET", `/v1/checkout/sessions/${id}`, {}));
+    }
+    if (ses.status !== "expired") throw fail("pago_en_proceso");
+  }
+  if ((await conPagos()).x) throw fail("con_pagos");
+  const at = now.toISOString();
+  const why = texto(motivo);
+  const retirada = "EXISTS (SELECT 1 FROM business_memberships WHERE id = ? AND status = 'retirada')";
+  const out = await db.batch([
+    db.prepare(
+      `UPDATE business_memberships SET status = 'retirada', updated_at = ?, updated_by = ?
+        WHERE id = ? AND status <> 'retirada' AND business_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM billing_subscriptions WHERE membership_id = ?)
+          AND NOT EXISTS (SELECT 1 FROM billing_invoices WHERE membership_id = ? AND status = 'paid')`
+    ).bind(at, actor, c.membership_id, c.membership_id, c.membership_id),
+    db.prepare(`UPDATE billing_payment_links SET status = 'revocado', revoked_at = ?, revoked_by = ? WHERE membership_id = ? AND status = 'pendiente' AND ${retirada}`).bind(at, actor, c.membership_id, c.membership_id),
+    db.prepare(`INSERT INTO billing_audit (at, actor, action, membership_id, object_id, detail) SELECT ?, ?, 'fundador_conversion_anulada', ?, ?, ? WHERE ${retirada}`).bind(at, actor, c.membership_id, biz, `Conversión anulada sin pagos; la protección de fundador nunca se retiró. Motivo: ${why}`, c.membership_id),
+    db.prepare(`INSERT INTO membership_events (membership_id, at, actor, action, to_status, detail) SELECT ?, ?, ?, 'retirar', 'retirada', ? WHERE ${retirada}`).bind(c.membership_id, at, actor, `Conversión anulada sin pagos; ${biz} sigue protegido como fundador. Motivo: ${why}`, c.membership_id),
+  ]);
+  if (!cambios(out[0])) throw fail("concurrente");
+  return { ok: true, membershipId: c.membership_id };
 }
 
 /* Estado de un enlace a partir de su token (página /pago). Nunca revela más
@@ -490,7 +647,7 @@ async function aplicar(env, db, event, obj) {
       const linkId = obj.metadata && obj.metadata.payment_link_id;
       if (!membershipId) return { result: "rechazado", detail: "sin membresía" };
       const ok = await puedeCobrar(db, membershipId);
-      if (!ok.ok) {
+      if (!ok.ok && !(await pagoTrasAnulacion(db, membershipId, ok.motivo))) {
         await audit(db, "sistema", "alerta_cobro_no_permitido", membershipId, obj.subscription, ok.motivo);
         return { result: "rechazado", detail: "cobro no permitido: " + ok.motivo };
       }
@@ -635,7 +792,7 @@ export async function sincronizarSuscripcion(env, db, subscriptionId, _eventCrea
   }
   if (!known) {
     const ok = await puedeCobrar(db, mid);
-    if (!ok.ok && s.status !== "canceled") {
+    if (!ok.ok && s.status !== "canceled" && !(await pagoTrasAnulacion(db, mid, ok.motivo))) {
       await audit(db, "sistema", "alerta_cobro_no_permitido", mid, s.id, ok.motivo);
       return { result: "rechazado", detail: "cobro no permitido: " + ok.motivo };
     }
@@ -758,12 +915,24 @@ async function primerPagoConfirmado(env, db, membershipId, inv) {
     .run();
   if (!cambios(r)) return;
   const m = await db.prepare("SELECT application_id FROM business_memberships WHERE id = ?").bind(membershipId).first();
-  await membershipNote(db, membershipId, "pago_confirmado", `Primer pago confirmado (${inv.number || inv.id}). La miniweb se prepara y se publica tras la aprobación de la vista previa.`);
+  /* Fundador convertido: la transición a Premium de pago se hace efectiva
+     ahora, con el primer pago; su miniweb ya está publicada. */
+  const conv = await confirmarConversion(db, membershipId, inv);
+  const conversion = conv && !conv.anulada;
+  if (conv && conv.anulada) {
+    await membershipNote(db, membershipId, "pago_confirmado", `Pago recibido (${inv.number || inv.id}) después de anular la conversión de ${conv.businessId}: devolverlo desde el panel.`);
+    return;
+  }
+  if (conversion) {
+    await membershipNote(db, membershipId, "pago_confirmado", `Primer pago confirmado (${inv.number || inv.id}). Conversión del fundador ${conv.businessId} confirmada: la miniweb publicada sigue igual.`);
+  } else {
+    await membershipNote(db, membershipId, "pago_confirmado", `Primer pago confirmado (${inv.number || inv.id}). La miniweb se prepara y se publica tras la aprobación de la vista previa.`);
+  }
   if (m && m.application_id) await applicationNote(db, m.application_id, `Solicitud pagada: primer pago confirmado por Stripe (${inv.number || inv.id}). Preparar la miniweb.`);
-  await correoConfirmacion(env, db, membershipId, inv).catch((e) => console.error("Correo de confirmación de pago no enviado", membershipId, e && e.message));
+  await correoConfirmacion(env, db, membershipId, inv, { conversion }).catch((e) => console.error("Correo de confirmación de pago no enviado", membershipId, e && e.message));
 }
 
-async function correoConfirmacion(env, db, membershipId, inv) {
+async function correoConfirmacion(env, db, membershipId, inv, { conversion = false } = {}) {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) return;
   const link = await db.prepare("SELECT email, business_name FROM billing_payment_links WHERE membership_id = ? AND email IS NOT NULL ORDER BY created_at DESC LIMIT 1").bind(membershipId).first();
   if (!link || !link.email) return;
@@ -774,7 +943,7 @@ async function correoConfirmacion(env, db, membershipId, inv) {
   const html = `<div style="font-family:Arial,sans-serif;color:#111;max-width:560px">
 <h2 style="color:#111">¡Gracias! Confirmamos tu pago</h2>
 <p>Hola, recibimos el primer pago del <strong>Perfil Empresarial Premium</strong> de <strong>${esc(link.business_name)}</strong>.</p>
-<p>${esc(c.inicio)} ${esc(c.entrega)}</p>
+<p>${esc(c.inicio)} ${conversion ? "Tu miniweb ya publicada sigue activa, sin cambios." : esc(c.entrega)}</p>
 <p>${esc(c.renovacion)} ${esc(c.cancelacion)}</p>
 ${inv.hosted_invoice_url ? `<p>Tu factura y recibo: <a href="${esc(inv.hosted_invoice_url)}">ver factura</a>. También puedes consultarlos en el portal seguro de Stripe.</p>` : ""}
 ${portal}

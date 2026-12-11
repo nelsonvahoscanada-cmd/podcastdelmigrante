@@ -22,6 +22,10 @@
   const SIT = { sin_enlace: "Sin enlace", enlace_enviado: "Enlace enviado", enlace_vencido: "Enlace vencido", pagado: "Pagado", revocado: "Revocado", vencido: "Vencido" };
   const EDIT = { en_revision: "En revisión", aprobada: "Aprobada", publicada: "Publicada", rechazada: "Rechazada", pendiente: "Pendiente" };
   const INV = { paid: "Pagada", open: "Abierta", draft: "Borrador", void: "Anulada", uncollectible: "Incobrable" };
+  /* Texto del estado de una factura. Stripe la deja en «paid» aunque se devuelva
+     (la devolución va sobre el cargo): se conserva ese estado y solo se precisa
+     en pantalla cuando se devolvió el importe íntegro. */
+  const estadoFactura = (i) => (i.status === "paid" && i.amount_paid > 0 && (i.amount_refunded || 0) >= i.amount_paid ? "Pagada · devuelta" : INV[i.status] || i.status);
   const textoModo = (real) => (real
     ? "MODO REAL · Stripe en modo real · las acciones mueven dinero real"
     : "MODO DE PRUEBA · Stripe simulado o en Test Mode · no se realizan cobros reales");
@@ -95,12 +99,31 @@
     $("#mode").textContent = `${textoModo(r.modo === "real")} · período ${r.periodo.desde} a ${r.periodo.hasta}`;
   }
 
+  /* Fundadores: protegidos (con «Convertir a Premium de pago») y convertidos,
+     que conservan su historial de fundador. */
+  function fundadores(k) {
+    const conv = k.conversiones || [];
+    const pendiente = (biz) => conv.find((c) => c.business_id === biz && !c.confirmada);
+    const items = k.fundadores.map((f) => {
+      const p = pendiente(f.business_id);
+      const nombre = `${esc(f.business_name || (p && p.business_name) || f.business_id)} <small>${esc(f.business_id)}</small>`;
+      /* Mientras espera el primer pago sigue protegido y con todos sus beneficios */
+      return p
+        ? `<li>${nombre} <small>· sigue protegido · conversión pendiente de pago · enlace ${esc(p.enlace || "—")}${p.enlace_vence ? ` (vence ${esc(fmtDate(p.enlace_vence))})` : ""}</small>
+      ${btn(`data-act="anular-conversion" data-biz="${esc(f.business_id)}" data-name="${esc(p.business_name)}"`, "Anular conversión")}</li>`
+        : `<li>${nombre}
+      ${btn(`data-act="convertir" data-biz="${esc(f.business_id)}"`, "Convertir a Premium de pago")}</li>`;
+    });
+    const convertidos = conv.filter((c) => c.confirmada).map((c) => `<li>${esc(c.business_name)} <small>${esc(c.business_id)} · Premium de pago desde ${esc(fmtDate(c.confirmada))} · antes fundador</small></li>`);
+    return (items.length ? `<ul>${items.join("")}</ul>` : '<p class="empty">Ninguno</p>') + (convertidos.length ? `<p class="card__hint">Convertidos a Premium de pago</p><ul>${convertidos.join("")}</ul>` : "");
+  }
+
   function renderCats(k) {
     const list = (items) => (items.length ? `<ul>${items.map((i) => `<li>${esc(i.business_name || i.business_id || i.membership_id)}${i.business_name && i.business_id ? ` <small>${esc(i.business_id)}</small>` : ""}</li>`).join("")}</ul>` : '<p class="empty">Ninguno</p>');
     $("#cats").innerHTML = [
-      `<div class="fac-cat"><h3>Premium de pago</h3><span class="fac-cat__n">${k.pago}</span><p class="card__hint">Membresías con cobro mensual.</p></div>`,
+      `<div class="fac-cat"><h3>Premium de pago</h3><span class="fac-cat__n">${k.pago}</span><p class="card__hint">Suscripciones vigentes con cobro mensual.${k.pago_canceladas ? ` Canceladas: ${k.pago_canceladas}.` : ""}</p></div>`,
       `<div class="fac-cat"><h3>Cortesías permanentes</h3><span class="fac-cat__n">${k.cortesias.length}</span>${list(k.cortesias)}</div>`,
-      `<div class="fac-cat"><h3>Fundadores</h3><span class="fac-cat__n">${k.fundadores.length}</span>${list(k.fundadores)}</div>`,
+      `<div class="fac-cat"><h3>Fundadores</h3><span class="fac-cat__n">${k.fundadores.length}</span>${fundadores(k)}</div>`,
       `<div class="fac-cat"><h3>Institucionales</h3><span class="fac-cat__n">${k.institucionales.length}</span>${list(k.institucionales)}</div>`,
     ].join("");
   }
@@ -156,7 +179,7 @@
           `<button class="btn btn--outline btn--small" type="button" data-act="detalle" data-mem="${esc(s.membership_id)}">Detalle</button>`,
           vigente && !s.cancel_at_period_end ? btn(`data-act="cancelar" data-mem="${esc(s.membership_id)}" data-name="${esc(s.business_name)}"`, "Cancelar al final del período") : "",
           vigente && s.cancel_at_period_end ? btn(`data-act="reactivar" data-mem="${esc(s.membership_id)}" data-name="${esc(s.business_name)}"`, "Anular cancelación", "btn--primary") : "",
-          s.ultimo_pago ? btn(`data-act="devolver" data-mem="${esc(s.membership_id)}" data-name="${esc(s.business_name)}"`, "Devolver primer pago", "btn--danger") : "",
+          s.devolucion_disponible ? btn(`data-act="devolver" data-mem="${esc(s.membership_id)}" data-name="${esc(s.business_name)}"`, "Devolver primer pago", "btn--danger") : "",
         ].join("");
         return `<tr><td><strong>${esc(s.business_name)}</strong><small>${esc(s.membership_id)}${s.business_id ? " · " + esc(s.business_id) : ""}</small></td>
           <td>${badge(s.editorial || "pendiente", EDIT[s.editorial] || "—")}</td><td>${badge(s.financiero, FIN[s.financiero])}${gracia}</td>
@@ -170,7 +193,7 @@
     $("#facturas").innerHTML = table(
       ["Factura", "Fecha", "Negocio", "Estado", "Prov.", { t: "Sin impuestos", num: true }, { t: "Impuestos", num: true }, { t: "Total", num: true }, { t: "Devuelto", num: true }, { t: "Comisión", num: true }, { t: "Neto antes de dev.", num: true }, { t: "Neto después de dev.", num: true }],
       items.map((i) => `<tr><td>${i.hosted_invoice_url && /^https:\/\//.test(i.hosted_invoice_url) ? `<a href="${esc(i.hosted_invoice_url)}" target="_blank" rel="noopener noreferrer">${esc(i.number || i.stripe_invoice_id)}</a>` : esc(i.number || i.stripe_invoice_id)}</td>
-        <td>${fmtDate(i.paid_at || i.created_at)}</td><td>${esc(i.business_name || "—")}</td><td>${badge(i.status === "paid" ? "al_dia" : i.status === "open" ? "pendiente_pago" : "sin_suscripcion", INV[i.status] || i.status)}</td><td>${esc(i.customer_province || "—")}</td>
+        <td>${fmtDate(i.paid_at || i.created_at)}</td><td>${esc(i.business_name || "—")}</td><td>${badge(estadoFactura(i) === "Pagada · devuelta" ? "sin_suscripcion" : i.status === "paid" ? "al_dia" : i.status === "open" ? "pendiente_pago" : "sin_suscripcion", estadoFactura(i))}</td><td>${esc(i.customer_province || "—")}</td>
         <td class="num">${cad(i.subtotal)}</td><td class="num">${cad(i.tax)}</td><td class="num">${cad(i.total)}</td><td class="num">${i.amount_refunded ? cad(i.amount_refunded) : "—"}</td>
         <td class="num">${i.stripe_fee == null ? (i.status === "paid" && !i.amount_paid ? "—" : "pendiente") : cad(i.stripe_fee)}</td>${(() => {
           if (i.status === "paid" && !i.total && !i.amount_paid) return '<td class="num">0.00 $</td><td class="num">0.00 $</td>'; /* mes 13 gratuito */
@@ -199,7 +222,7 @@
     $("#detTitle").textContent = `Detalle · ${m.business_name}`;
     $("#detalle").innerHTML = `
       <p><strong>${esc(m.id)}</strong>${m.business_id ? " · " + esc(m.business_id) : ""} · membresía ${esc(m.status)}${s ? ` · suscripción ${esc(s.status)}${s.cancel_at_period_end ? " (cancela al final del período)" : ""}` : ""}</p>
-      <h3>Facturas</h3>${table(["Factura", "Estado", { t: "Total", num: true }, { t: "Comisión", num: true }, "Pagada"], d.facturas.map((i) => `<tr><td>${esc(i.number || i.stripe_invoice_id)}</td><td>${esc(i.status)}</td><td class="num">${cad(i.total)}</td><td class="num">${i.stripe_fee == null ? "pendiente" : cad(i.stripe_fee)}</td><td>${fmtDate(i.paid_at)}</td></tr>`), "Sin facturas.")}
+      <h3>Facturas</h3>${table(["Factura", "Estado", { t: "Total", num: true }, { t: "Comisión", num: true }, "Pagada"], d.facturas.map((i) => `<tr><td>${esc(i.number || i.stripe_invoice_id)}</td><td>${esc(estadoFactura(i))}</td><td class="num">${cad(i.total)}</td><td class="num">${i.stripe_fee == null ? "pendiente" : cad(i.stripe_fee)}</td><td>${fmtDate(i.paid_at)}</td></tr>`), "Sin facturas.")}
       ${d.fidelidad && d.fidelidad.length ? `<h3>Mes 13 gratuito</h3>${table(["Suscripción", "Estado", { t: "Elegibles", num: true }, "Concedido", "Factura de $0", "Anulación"], d.fidelidad.map((l) => `<tr><td>${esc(l.stripe_subscription_id)}</td><td>${esc(FID[l.status] || l.status)}</td><td class="num">${l.eligible_count}</td><td>${fmtDate(l.granted_at)}</td><td>${esc(l.free_invoice_id || "—")}</td><td>${esc(l.void_reason || "—")}</td></tr>`), "")}` : ""}
       ${d.disputas && d.disputas.length ? `<h3>Disputas</h3>${table(["Disputa", "Factura", { t: "Importe", num: true }, "Estado"], d.disputas.map((x) => `<tr><td>${esc(x.stripe_dispute_id)}</td><td>${esc(x.stripe_invoice_id || "—")}</td><td class="num">${cad(x.amount)}</td><td>${esc(x.status)}</td></tr>`), "")}` : ""}
       <h3>Devoluciones</h3>${table(["Fecha", { t: "Importe", num: true }, "Motivo", "Solicitada por"], d.devoluciones.map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td class="num">${cad(r.amount)}</td><td>${esc(r.reason)}</td><td>${esc(r.requested_by)}</td></tr>`), "Sin devoluciones.")}
@@ -276,6 +299,30 @@
         const out = await postJson("/api/facturacion/enlaces", { applicationId: el.dataset.sol, confirm: true });
         showLink(`Enlace de pago de ${name} · vence ${fmtDate(out.expiresAt, true)}`, out.url);
         return await load("Enlace generado. Cópialo y envíalo tú mismo: el panel no envía nada.");
+      } else if (a === "convertir") {
+        const biz = el.dataset.biz;
+        if (!window.confirm(`Convertir el perfil fundador ${biz} a Premium de pago ($24.99 CAD al mes).\n\nRequiere la autorización individual de la Dirección y el consentimiento del empresario. La miniweb publicada no cambia y la protección de fundador sigue intacta hasta el primer pago. Se genera un enlace individual de un solo uso; mientras no haya pago, la conversión puede anularse.`)) return;
+        const businessName = window.prompt("Nombre del negocio tal como se verá en la página de pago:");
+        if (businessName == null) return;
+        const email = window.prompt("Correo del empresario (recibirá los recibos de Stripe):");
+        if (email == null) return;
+        const consentimiento = window.prompt("Referencia del consentimiento del empresario (p. ej., «correo del 12-12-2026»):");
+        if (consentimiento == null) return;
+        const autorizacion = window.prompt("Referencia de la autorización de la Dirección:");
+        if (autorizacion == null) return;
+        const conf = window.prompt(`Para confirmar, escribe el BIZ-id: ${biz}`);
+        if (conf == null) return;
+        const out = await postJson(`/api/facturacion/fundadores/${encodeURIComponent(biz)}/convertir`, { confirm: true, confirmText: conf.trim(), businessName, email, consentimiento, autorizacion });
+        showLink(`Enlace de pago de ${businessName} (${biz}) · vence ${fmtDate(out.expiresAt, true)}`, out.url);
+        return await load("Conversión iniciada. Copia el enlace y envíalo tú mismo: el panel no envía nada.");
+      } else if (a === "anular-conversion") {
+        const biz = el.dataset.biz;
+        const motivo = window.prompt(`Anular la conversión de «${name}» (${biz}). El enlace deja de funcionar; la protección de fundador nunca se retiró. Solo es posible si todavía no hay ningún pago.\n\nMotivo:`);
+        if (motivo == null) return;
+        const conf = window.prompt(`Para confirmar, escribe el BIZ-id: ${biz}`);
+        if (conf == null) return;
+        await postJson(`/api/facturacion/fundadores/${encodeURIComponent(biz)}/anular`, { confirm: true, confirmText: conf.trim(), motivo });
+        return await load("Conversión anulada: el enlace ya no funciona y el perfil sigue protegido como fundador.");
       } else if (a === "revocar") {
         if (!window.confirm(`¿Revocar el enlace de pago pendiente de «${name}»? Dejará de funcionar de inmediato.`)) return;
         await postJson(`/api/facturacion/enlaces/${encodeURIComponent(el.dataset.link)}/revocar`, { confirm: true });

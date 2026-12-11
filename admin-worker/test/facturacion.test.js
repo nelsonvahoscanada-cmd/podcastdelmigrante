@@ -276,6 +276,47 @@ test("devolución: exige motivo y escribir el identificador; 100 % del primer pa
   assert.equal(r.devoluciones_sin_impuestos, 2499);
 });
 
+test("tras la devolución íntegra: sin botón de devolver, factura «Pagada · devuelta» (estado de Stripe intacto) y Premium de pago solo vigentes", async () => {
+  const p = await pagar("SOL-20261127-FFFFF3");
+  const fila = async () => (await get("/api/facturacion/suscripciones")).body.suscripciones.find((x) => x.membership_id === p.membershipId);
+  let cls = (await get("/api/facturacion/resumen")).body.clasificacion;
+  assert.equal(cls.pago, 1, "una suscripción vigente");
+  assert.equal(cls.pago_canceladas, 0);
+  assert.equal((await fila()).devolucion_disponible, 1, "antes de devolver, el botón está disponible");
+  const url = `/api/facturacion/membresias/${p.membershipId}/devolver`;
+  assert.equal((await call(post(url, { confirm: true, confirmText: p.membershipId, motivo: "Piloto interno" }))).res.status, 200);
+  /* Antes del webhook charge.refunded: la devolución registrada ya oculta el botón */
+  assert.equal((await fila()).devolucion_disponible, 0);
+  /* Después del webhook (la factura recoge el importe devuelto) */
+  run("UPDATE billing_invoices SET amount_refunded = amount_paid WHERE membership_id = ?", p.membershipId);
+  assert.equal((await fila()).devolucion_disponible, 0);
+  assert.ok((await fila()).ultimo_pago, "el historial del pago se conserva");
+  /* Las barreras del servidor siguen: un intento directo se rechaza y no llega a Stripe */
+  const again = await call(post(url, { confirm: true, confirmText: p.membershipId, motivo: "Piloto interno" }));
+  assert.equal(again.res.status, 409);
+  assert.equal(S.refunds.length, 1);
+  const lista = (await get("/api/facturacion/facturas")).body.facturas;
+  assert.equal(lista.length, 1);
+  const inv = lista[0];
+  assert.equal(inv.status, "paid", "el estado de Stripe no se cambia");
+  assert.equal(inv.amount_refunded, inv.amount_paid);
+  cls = (await get("/api/facturacion/resumen")).body.clasificacion;
+  assert.equal(cls.pago, 0, "una cancelada no cuenta como Premium de pago");
+  assert.equal(cls.pago_canceladas, 1, "se muestra aparte");
+  assert.ok(row("SELECT 1 AS x FROM business_memberships WHERE id = ?", p.membershipId), "la membresía se conserva");
+  /* Texto en pantalla: la misma regla que usa el panel */
+  const js = readFileSync(new URL("../public/js/facturacion.js", import.meta.url), "utf8");
+  const INV = { paid: "Pagada", open: "Abierta" };
+  const estadoFactura = eval(js.match(/const estadoFactura = (\(i\) => [^\n]+);/)[1]);
+  assert.equal(estadoFactura({ status: "paid", amount_paid: 2624, amount_refunded: 2624 }), "Pagada · devuelta");
+  assert.equal(estadoFactura({ status: "paid", amount_paid: 2624, amount_refunded: 1000 }), "Pagada", "devolución parcial: sigue «Pagada» (importe devuelto en su columna)");
+  assert.equal(estadoFactura({ status: "paid", amount_paid: 0, amount_refunded: 0 }), "Pagada", "factura de $0 del mes 13");
+  assert.equal(estadoFactura({ status: "open", amount_paid: 0 }), "Abierta");
+  assert.match(js, /s\.devolucion_disponible \? btn\(`data-act="devolver"/);
+  assert.doesNotMatch(js, /s\.ultimo_pago \? btn\(`data-act="devolver"/);
+  assert.match(js, /Canceladas: \$\{k\.pago_canceladas\}/);
+});
+
 test("devolución retenida por Stripe hasta una aprobación humana: aviso claro, sin registro ni cancelación", async () => {
   const p = await pagar("SOL-20261127-FFFFF2");
   S.fallar = { metodo: "POST", ruta: "/v1/refunds", veces: 1, status: 403, tipo: "invalid_request_error", code: "approval_required", mensaje: "This action requires human approval" };
