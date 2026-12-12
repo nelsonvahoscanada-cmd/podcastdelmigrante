@@ -40,6 +40,9 @@
     POST /api/facturacion/fundadores/BIZ-…/convertir|anular   fundador → Premium de pago (individual)
     POST /api/facturacion/conciliar            conciliación manual (también diaria, programada)
     POST /api/facturacion/ajustes              plazo de entrega, gracia y vigencia del enlace
+    GET  /herramientas/demo                    Miniweb Live Demo (public/herramientas/demo.html, OT-004):
+                                               herramienta comercial 100 % en el navegador; no usa D1, R2,
+                                               Stripe ni secretos. CSP propia: DEMO_TOOL_CSP.
     Facturación: solo con PAGOS_DB y PAGOS_MODO ("test" o "live", con clave del mismo modo); las
     acciones exigen BILLING_ADMIN_EMAILS. Ver src/facturacion.js.
 */
@@ -77,9 +80,31 @@ const SECURITY_HEADERS = {
   ].join("; "),
 };
 
-function withSecurity(response) {
+/* Miniweb Live Demo (OT-004): la herramienta muestra en el propio navegador
+   las fotos y el video que carga el representante (URL blob:, nunca se
+   suben) y la maqueta usa estilos en atributos (style-src-attr). Los
+   scripts siguen limitados a 'self'. Solo para esta ruta; el resto del
+   panel conserva SECURITY_HEADERS sin cambios. */
+const DEMO_TOOL_PATH = /^\/herramientas\/demo(?:\.html)?\/?$/;
+const DEMO_TOOL_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "img-src 'self' data: blob:",
+  "media-src blob:",
+  "style-src 'self' https://fonts.googleapis.com",
+  "style-src-elem 'self' https://fonts.googleapis.com",
+  "style-src-attr 'unsafe-inline'",
+  "font-src https://fonts.gstatic.com",
+  "connect-src 'none'",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+
+function withSecurity(response, csp) {
   const res = new Response(response.body, response);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+  if (csp) res.headers.set("Content-Security-Policy", csp);
   return res;
 }
 
@@ -278,7 +303,7 @@ export default {
 
     /* Archivos del panel (public/). Pasan por aquí gracias a run_worker_first,
        así que ningún archivo se sirve sin identidad verificada. */
-    return withSecurity(await env.ASSETS.fetch(request));
+    return withSecurity(await env.ASSETS.fetch(request), DEMO_TOOL_PATH.test(url.pathname) ? DEMO_TOOL_CSP : undefined);
   },
 
   /* Tareas programadas (Cron Triggers; hoy solo en el entorno de pruebas:
