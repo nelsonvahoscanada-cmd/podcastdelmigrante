@@ -101,7 +101,9 @@ async function sinDesborde(page, ruta) {
 
     /* ---------- Navegación ---------- */
     ({ ctx, page, errores } = await abrir(browser, perfil, "/"));
-    assert.equal(await page.locator('#quien-puede-ayudarte a[href="planes-directorio"]').count(), 1, "la portada enlaza a los planes");
+    /* Portada (módulo V2): Premium y gratuito van directo al formulario con el plan elegido */
+    assert.equal(await page.locator('#quien-puede-ayudarte a[href="registra-tu-empresa?plan=premium#solicitud"]').count(), 1, "la portada enlaza al formulario Premium");
+    assert.equal(await page.locator('#quien-puede-ayudarte a[href="registra-tu-empresa?plan=gratuito#solicitud"]').count(), 1, "la portada enlaza al formulario gratuito");
     await ctx.close();
     ({ ctx, page, errores } = await abrir(browser, perfil, "/quien-puede-ayudarte"));
     assert.ok((await page.locator('a[href="planes-directorio"]').count()) >= 2, "el directorio enlaza a los planes");

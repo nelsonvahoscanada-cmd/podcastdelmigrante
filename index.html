@@ -32,7 +32,7 @@
 <link rel="preload" href="assets/fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css">
 
-<link rel="stylesheet" href="css/styles.css?v=0f2bce3108">
+<link rel="stylesheet" href="css/styles.css?v=a248d8951f">
 
 <script type="application/ld+json">
 {
@@ -185,22 +185,57 @@
 
   <!-- ================= DIRECTORIO EMPRESARIAL (vitrina) ================= -->
   <section class="section wrap help-section" id="quien-puede-ayudarte">
-    <div class="biz-showcase">
-      <div class="biz-showcase__text">
-        <p class="biz-showcase__kicker">Directorio empresarial</p>
-        <h2 class="biz-showcase__title">Conectamos personas con <span class="biz-showcase__accent">empresas</span> en Canadá</h2>
-        <p class="biz-showcase__copy">Descubre negocios, profesionales, productos y servicios en un solo lugar. Encuentra lo que necesitas y conecta directamente con quienes pueden ayudarte.</p>
-        <div class="biz-showcase__actions">
-          <a class="biz-showcase__btn" href="quien-puede-ayudarte">Explorar empresas</a>
-          <a class="biz-showcase__link" href="planes-directorio">Registra tu empresa: gratis o Premium <span aria-hidden="true">→</span></a>
+    <div class="dir-promo" lang="es">
+      <svg class="dir-promo__skyline" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">
+        <path fill="#0f1c29" d="M0 300V220h22v-30h18v-24h14v24h10v40h16V150h22v-20h6v20h14v80h12V182h20v48h14V120h28v110h10V170h18v60h12V96l4-6 4 6v134h14V200h18v30h22V160h16v70h20v70z"/>
+        <path fill="#0f1c29" d="M332 230V96l5-34h4l5 34v134z"/>
+        <ellipse cx="339" cy="112" rx="13" ry="5" fill="#13263a"/>
+        <path fill="#13263a" d="M338 62h2V6h-2z"/>
+        <circle cx="339" cy="6" r="2" fill="#f36b5c"/>
+        <path fill="#ffd38a" opacity=".6" d="M122 160h3v3h-3zM132 176h3v3h-3zM200 130h3v3h-3zM210 150h3v3h-3zM226 186h3v3h-3zM96 166h3v3h-3zM290 180h3v3h-3zM58 204h3v3h-3zM180 194h3v3h-3zM310 206h3v3h-3z"/>
+      </svg>
+      <div class="dir-promo__intro">
+        <div class="dir-promo__brand">
+          <img class="dir-promo__logo" src="assets/logo.png" width="500" height="500" alt="">
+          <div class="dir-promo__brandtxt">
+            <p class="dir-promo__kicker">Directorio empresarial</p>
+            <p class="dir-promo__badge"><svg class="dir-promo__ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><path d="M9.6 14.6l1.5-5.2h1.1l1.5 5.2M10.1 12.9h3.1M15.4 9.4v5.2"/></svg><span>Tecnología de nueva generación</span></p>
+          </div>
         </div>
+        <h2 class="dir-promo__title">Que tu negocio no solo exista. <span class="dir-promo__accent">Que también lo encuentren.</span></h2>
+        <p class="dir-promo__copy">Tu miniweb profesional, preparada para la nueva era de las búsquedas digitales y la inteligencia artificial.</p>
       </div>
-      <figure class="biz-showcase__photo">
-        <picture>
-          <source type="image/webp" srcset="assets/directorio/vitrina-720.webp 720w, assets/directorio/vitrina-1100.webp 1100w, assets/directorio/vitrina-1600.webp 1600w" sizes="(min-width: 1100px) 50vw, 100vw">
-          <img src="assets/directorio/vitrina-1100.jpg" width="1100" height="550" loading="lazy" decoding="async" alt="Emprendedores latinos revisan un perfil empresarial en una tableta dentro de un café con la bandera de Canadá y la torre CN al fondo">
-        </picture>
+      <figure class="dir-promo__devices">
+        <img class="dir-promo__img" src="assets/directorio/miniweb-dispositivos-878.webp" srcset="assets/directorio/miniweb-dispositivos-560.webp 560w, assets/directorio/miniweb-dispositivos-878.webp 878w" sizes="(min-width: 1024px) 560px, (min-width: 600px) 520px, calc(100vw - 80px)" width="878" height="381" alt="Ejemplo de miniweb empresarial en una computadora portátil y en un teléfono móvil" loading="lazy" decoding="async">
       </figure>
+      <div class="dir-promo__offer">
+        <p class="dir-promo__plan"><svg class="dir-promo__crown" viewBox="0 0 48 40" aria-hidden="true" focusable="false"><path d="M4 12l10 9 10-15 10 15 10-9-4 20H8z"/><rect x="8" y="34" width="32" height="4" rx="1.5"/><circle cx="4" cy="10" r="3"/><circle cx="24" cy="4" r="3"/><circle cx="44" cy="10" r="3"/></svg><span class="dir-promo__plan-name"><span class="dir-promo__plan-a">Perfil Empresarial</span> <span class="dir-promo__plan-b">Premium</span></span></p>
+        <p class="dir-promo__price"><strong>$24.99</strong> <span aria-hidden="true">CAD / mes</span><span class="sr-only">dólares canadienses al mes</span></p>
+        <ul class="dir-promo__terms"><li>Sin permanencia mínima.</li><li>Mes 13 gratis después de completar 12 mensualidades elegibles.</li></ul>
+      </div>
+      <div class="dir-promo__actions">
+        <a class="dir-promo__cta" href="registra-tu-empresa?plan=premium#solicitud"><svg class="dir-promo__ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4c3-1.5 5.5-1.5 6-1-.5.5-.5 3-2 6l-6.5 6.5-3-3z"/><path d="M8.5 12.5L5 12l3-4h4M11.5 15.5l.5 3.5 4-3v-4"/><path d="M6.5 15.5c-1.5.5-2.5 2.5-2.5 4.5 2 0 4-1 4.5-2.5"/></svg><span>Quiero mi miniweb</span><svg class="dir-promo__chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></a>
+        <a class="dir-promo__alt" href="quien-puede-ayudarte"><svg class="dir-promo__ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Explorar empresas</span></a>
+        <p class="dir-promo__links"><a class="dir-promo__plans" href="planes-directorio">Ver planes y condiciones</a><a class="dir-promo__free" href="registra-tu-empresa?plan=gratuito#solicitud"><span>Registra tu empresa gratis</span><svg class="dir-promo__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a></p>
+        
+      </div>
+      <ul class="dir-promo__benefits" aria-label="Beneficios del Perfil Empresarial Premium">
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg><span>Miniweb profesional</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Optimización SEO</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><path d="M9.6 14.6l1.5-5.2h1.1l1.5 5.2M10.1 12.9h3.1M15.4 9.4v5.2"/></svg><span>Preparación para búsquedas con IA</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2M14 18v2h2M18 18h2v2h-2z"/></svg><span>QR y vCard</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Contacto directo</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20v-6M10 20V10M15 20V6M20 20V3"/></svg><span>Estadísticas</span></li>
+      </ul>
+      <div class="dir-promo__eco">
+        <p class="dir-promo__eco-label">Pensada para el ecosistema de búsqueda digital</p>
+        <ul class="dir-promo__eco-list"><li>Google</li><li>ChatGPT</li><li>Gemini</li><li>Microsoft Copilot</li><li>Perplexity</li><li>Bing</li></ul>
+        <p class="dir-promo__eco-short">Plataformas citadas como referencia. No implica afiliación ni posicionamiento garantizado.</p>
+        <details class="dir-promo__eco-more">
+          <summary>Aviso de marcas y limitaciones</summary>
+          <p class="dir-promo__eco-note">Plataformas citadas solo como referencia del ecosistema de búsqueda digital; su mención no implica afiliación, integración, certificación, indexación comprobada ni posicionamiento garantizado. Google y Gemini son marcas de Google LLC; ChatGPT, de OpenAI; Microsoft, Microsoft Copilot y Bing, del grupo de empresas Microsoft; Perplexity, de Perplexity AI, Inc.</p>
+        </details>
+      </div>
     </div>
   </section>
 

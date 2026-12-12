@@ -1536,38 +1536,45 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
 .column-feature__text { font-size: 0.96rem; color: var(--gris-600); max-width: 60ch; margin-bottom: 14px; }
 
 /* =========================================================
-   HOME — Vitrina del Directorio Empresarial
-   Composición editorial: titular protagonista a la izquierda y un
-   recurso gráfico sutil (dos círculos que se cruzan: personas y
-   empresas) a la derecha, sobre una retícula muy tenue.
+   HOME — Directorio Empresarial (V3): módulo comercial del
+   Perfil Empresarial Premium. Negro, verde corporativo y blanco;
+   textos y botones HTML reales. Los dispositivos son una imagen
+   WebP independiente (sin textos comerciales, precios ni botones).
+   Orden en celular: propuesta → imagen → precio → botones →
+   beneficios → ecosistema. En escritorio: texto y beneficios a la
+   izquierda, imagen a la derecha y la oferta con los botones abajo.
 ========================================================= */
-.biz-showcase {
+.dir-promo {
+  --dp-verde-vivo: #8fc408; /* verde del logo sobre negro: solo acentos (8.9:1 sobre negro) */
   position: relative;
   display: grid;
-  grid-template-columns: 1fr;
-  align-items: stretch;
-  padding: 0;
-  background: var(--negro);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "intro" "devices" "offer" "actions" "more" "eco";
+  gap: 14px;
+  padding: 18px 16px 20px;
+  background:
+    radial-gradient(55% 40% at 80% 34%, rgba(143, 196, 8, 0.24), transparent 70%),
+    radial-gradient(40% 60% at 0% 100%, rgba(143, 196, 8, 0.2), transparent 70%),
+    var(--negro);
   color: var(--blanco);
   border-radius: var(--radius-s);
   overflow: hidden;
   isolation: isolate;
 }
-/* Retícula fina, desvanecida hacia la izquierda */
-.biz-showcase::before {
+/* Retícula tenue y filo verde inferior, como las portadillas del magazine */
+.dir-promo::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 44px 44px;
-  -webkit-mask-image: linear-gradient(105deg, transparent 0%, transparent 35%, #000 85%);
-  mask-image: linear-gradient(105deg, transparent 0%, transparent 35%, #000 85%);
+  -webkit-mask-image: linear-gradient(105deg, transparent 0%, transparent 40%, #000 90%);
+  mask-image: linear-gradient(105deg, transparent 0%, transparent 40%, #000 90%);
 }
-/* Filo verde inferior, como las portadillas de sección del magazine */
-.biz-showcase::after {
+.dir-promo::after {
   content: "";
   position: absolute;
   left: 0;
@@ -1576,99 +1583,313 @@ a.distro-card__social-item--link:hover { color: var(--verde-oscuro); }
   height: 3px;
   background: linear-gradient(90deg, var(--verde) 0%, var(--verde) 38%, transparent 38%);
 }
-.biz-showcase__kicker {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 18px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--verde);
+.dir-promo__intro { grid-area: intro; position: relative; }
+.dir-promo__devices { grid-area: devices; }
+.dir-promo__offer { grid-area: offer; }
+.dir-promo__actions { grid-area: actions; }
+.dir-promo__benefits { grid-area: more; }
+.dir-promo__eco { grid-area: eco; }
+/* Horizonte con la torre, muy tenue, en la esquina superior derecha */
+.dir-promo__skyline {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: -1;
+  width: min(70%, 520px);
+  height: 340px;
+  opacity: 0.35;
+  pointer-events: none;
 }
-.biz-showcase__kicker::before { content: ""; width: 28px; height: 2px; background: var(--verde); }
-.biz-showcase__title {
+/* Logotipo oficial (el mismo archivo del encabezado) + identificador y distintivo */
+.dir-promo__brand { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.dir-promo__logo {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--dp-verde-vivo), 0 0 18px rgba(143, 196, 8, 0.4);
+}
+.dir-promo__brandtxt { min-width: 0; padding-left: 10px; border-left: 2px solid var(--dp-verde-vivo); }
+.dir-promo__kicker {
+  margin: 0 0 4px;
+  font-size: clamp(0.85rem, 0.74rem + 0.6vw, 1.35rem);
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--blanco);
+}
+.dir-promo__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 10px 3px 7px;
+  border-radius: 999px;
+  background: var(--dp-verde-vivo);
+  color: var(--negro);
+  font-size: clamp(0.6rem, 0.55rem + 0.25vw, 0.82rem);
+  font-weight: 800;
+  line-height: 1.25;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.dir-promo__ico,
+.dir-promo__bico,
+.dir-promo__chev,
+.dir-promo__arrow {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dir-promo__ico { width: 20px; height: 20px; }
+.dir-promo__badge .dir-promo__ico { width: 16px; height: 16px; }
+.dir-promo__title {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: clamp(2rem, 1.35rem + 2.6vw, 3.5rem);
-  line-height: 1.04;
+  font-size: clamp(1.45rem, 1.1rem + 1.9vw, 2.9rem);
+  line-height: 1.08;
   letter-spacing: -0.02em;
-  margin: 0 0 18px;
-  max-width: 16ch;
+  margin: 0 0 6px;
   text-wrap: balance;
 }
-.biz-showcase__accent { color: var(--verde); }
-.biz-showcase__copy {
-  font-size: 1.02rem;
-  line-height: 1.6;
+.dir-promo__accent { display: block; color: var(--dp-verde-vivo); }
+.dir-promo__copy {
+  margin: 0;
+  max-width: 50ch;
+  font-size: 0.92rem;
+  line-height: 1.45;
   color: var(--gris-200);
-  max-width: 46ch;
-  margin: 0 0 28px;
 }
-.biz-showcase__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
-.biz-showcase__btn {
+
+/* ---------- Imagen de los dispositivos ---------- */
+.dir-promo__devices { margin: 0 auto; width: 100%; max-width: 420px; }
+.dir-promo__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.55));
+}
+
+/* ---------- Oferta: el precio conserva su protagonismo ----------
+   Celular: el nombre del producto va encima del precio (en una fila no caben
+   sin superponerse). Desde 600 px: nombre y precio en una fila; desde 740 px,
+   además las condiciones en una tercera columna. */
+.dir-promo__offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "plan" "price" "terms";
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 14px;
+  border: 2px solid var(--dp-verde-vivo);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: 0 0 24px rgba(143, 196, 8, 0.14);
+}
+.dir-promo__plan { grid-area: plan; display: flex; align-items: center; gap: 8px; margin: 0; }
+.dir-promo__crown { width: 34px; height: 28px; flex: none; fill: var(--dp-verde-vivo); }
+.dir-promo__plan-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; line-height: 1.1; }
+.dir-promo__plan-a { font-size: 0.86rem; font-weight: 800; }
+.dir-promo__plan-b { font-size: 1.2rem; font-weight: 800; color: var(--dp-verde-vivo); }
+.dir-promo__price {
+  grid-area: price;
+  justify-self: start;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  white-space: nowrap;
+}
+.dir-promo__price strong { font-size: clamp(2.1rem, 1.7rem + 1.8vw, 3.2rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+.dir-promo__price span { font-size: 0.95rem; font-weight: 700; }
+.dir-promo__terms {
+  grid-area: terms;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  list-style: none;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--gris-200);
+}
+.dir-promo__terms li { position: relative; padding-left: 14px; }
+.dir-promo__terms li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 6px; height: 6px; border-radius: 50%; background: var(--verde); }
+
+/* ---------- Botones y enlaces ---------- */
+.dir-promo__actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.dir-promo__cta,
+.dir-promo__alt {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 50px;
-  padding: 0 28px;
-  background: var(--verde);
-  color: var(--negro);
-  border-radius: var(--radius-s);
-  font-size: 0.86rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  transition: background-color 0.2s ease;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
-.biz-showcase__btn:hover, .biz-showcase__btn:focus-visible { background: #82b204; color: var(--negro); }
-.biz-showcase__link {
+.dir-promo__cta { background: var(--dp-verde-vivo); color: var(--negro); }
+.dir-promo__cta .dir-promo__ico { width: 22px; height: 22px; }
+.dir-promo__chev { width: 18px; height: 18px; stroke-width: 2.6; }
+.dir-promo__cta:hover { background: #a3d81a; color: var(--negro); }
+.dir-promo__alt { border: 2px solid rgba(255, 255, 255, 0.85); color: var(--blanco); background: transparent; font-weight: 700; }
+.dir-promo__alt:hover { border-color: var(--dp-verde-vivo); color: var(--dp-verde-vivo); }
+.dir-promo__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 20px;
+  margin: -4px 0 0;
+}
+.dir-promo__plans,
+.dir-promo__free {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 44px;
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: 0.9rem;
+  font-weight: 700;
   color: var(--blanco);
   text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.35);
-  text-underline-offset: 6px;
+  text-decoration-color: rgba(255, 255, 255, 0.45);
+  text-underline-offset: 5px;
   text-decoration-thickness: 1px;
-  transition: text-decoration-color 0.2s ease, color 0.2s ease;
 }
-.biz-showcase__link:hover, .biz-showcase__link:focus-visible { color: var(--verde); text-decoration-color: var(--verde); }
-.biz-showcase__btn:focus-visible, .biz-showcase__link:focus-visible { outline: 2px solid var(--blanco); outline-offset: 3px; }
+.dir-promo__plans { color: var(--dp-verde-vivo); text-decoration-color: rgba(143, 196, 8, 0.6); }
+.dir-promo__plans:hover,
+.dir-promo__free:hover { color: var(--blanco); text-decoration-color: var(--dp-verde-vivo); }
+.dir-promo__arrow { width: 18px; height: 18px; stroke-width: 2; }
+.dir-promo__cta:focus-visible,
+.dir-promo__alt:focus-visible,
+.dir-promo__plans:focus-visible,
+.dir-promo__free:focus-visible,
+.dir-promo__eco-more summary:focus-visible { outline: 3px solid var(--blanco); outline-offset: 3px; }
+.dir-promo__note { margin: 0; text-align: center; font-size: 0.78rem; color: var(--gris-400); }
 
-/* Fotografía: arriba en móvil (16:9), columna derecha a sangre en escritorio */
-.biz-showcase__text { padding: 30px 24px 36px; }
-.biz-showcase__photo { position: relative; margin: 0; order: -1; aspect-ratio: 16 / 9; overflow: hidden; background: #1a1a1a; }
-.biz-showcase__photo picture, .biz-showcase__photo img { display: block; width: 100%; height: 100%; }
-.biz-showcase__photo img { object-fit: cover; object-position: 42% 40%; }
-.biz-showcase__photo::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(11, 11, 11, 0) 55%, rgba(11, 11, 11, 0.85) 100%);
-  pointer-events: none;
+/* ---------- Beneficios: iconos compactos, dos columnas en celular ---------- */
+.dir-promo__benefits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dir-promo__benefits li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--gris-200);
+}
+.dir-promo__bico { width: 22px; height: 22px; color: var(--dp-verde-vivo); }
+
+/* ---------- Ecosistema de búsqueda (nombres en texto, sin logotipos) ---------- */
+.dir-promo__eco-label {
+  margin: 0 0 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gris-200);
+}
+.dir-promo__eco-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dir-promo__eco-list li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  background: var(--blanco);
+  color: var(--gris-950);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+.dir-promo__eco-short { margin: 8px 0 0; font-size: 0.72rem; line-height: 1.4; color: var(--gris-400); }
+.dir-promo__eco-more { font-size: 0.72rem; color: var(--gris-400); }
+.dir-promo__eco-more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--gris-200);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.dir-promo__eco-note { margin: 4px 0 0; line-height: 1.45; max-width: 120ch; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dir-promo__cta, .dir-promo__alt { transition: none; }
 }
 
-@media (max-width: 480px) {
-  .biz-showcase__actions { flex-direction: column; align-items: stretch; gap: 10px; }
-  .biz-showcase__link { justify-content: center; }
-}
+/* Tableta: oferta en una fila; botones lado a lado; seis plataformas en fila */
 @media (min-width: 600px) {
-  .biz-showcase__photo { aspect-ratio: 2 / 1; }
-  .biz-showcase__text { padding: 40px 48px 46px; }
+  .dir-promo { padding: 32px 36px 34px; gap: 20px; }
+  .dir-promo__devices { max-width: 520px; }
+  .dir-promo__logo { width: 64px; height: 64px; }
+  .dir-promo__kicker { letter-spacing: 0.1em; }
+  .dir-promo__badge { letter-spacing: 0.08em; padding: 4px 12px 4px 8px; }
+  .dir-promo__copy { font-size: 1.02rem; }
+  .dir-promo__eco-list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dir-promo__benefits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dir-promo__offer { grid-template-columns: auto auto; grid-template-areas: "plan price" "terms terms"; justify-content: start; padding: 14px 20px; gap: 12px 22px; }
+  .dir-promo__plan-name { flex-direction: column; align-items: flex-start; line-height: 1.05; }
+  .dir-promo__price { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; padding-left: 22px; border-left: 1px solid rgba(255, 255, 255, 0.2); }
+  .dir-promo__actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+  .dir-promo__cta { flex: 1 1 240px; }
+  .dir-promo__alt { flex: 1 1 200px; }
+  .dir-promo__links { flex-basis: 100%; }
+  .dir-promo__note { flex-basis: 100%; }
 }
-/* Dos columnas solo cuando la columna de la foto es lo bastante ancha
-   para mostrar a las tres personas sin recortarlas */
-@media (min-width: 1100px) {
-  .biz-showcase { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
-  .biz-showcase__text { padding: 68px 48px 66px 72px; align-self: center; }
-  .biz-showcase__photo { order: 0; aspect-ratio: auto; min-height: 100%; }
-  .biz-showcase__photo img { position: absolute; inset: 0; object-position: 38% 45%; }
-  .biz-showcase__photo::after { background: linear-gradient(90deg, var(--negro) 0%, rgba(11, 11, 11, 0.55) 14%, rgba(11, 11, 11, 0) 38%); }
+/* Tableta ancha y escritorio: nombre, precio y condiciones en tres columnas */
+@media (min-width: 740px) {
+  .dir-promo__offer { grid-template-columns: auto auto minmax(0, 1fr); grid-template-areas: "plan price terms"; }
+  .dir-promo__price { padding-right: 22px; border-right: 1px solid rgba(255, 255, 255, 0.2); }
+  .dir-promo__terms { padding: 0; border-top: 0; }
+}
+/* Escritorio: texto y beneficios a la izquierda, imagen a la derecha */
+@media (min-width: 1024px) {
+  .dir-promo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "intro devices" "more devices" "offer offer" "actions actions" "eco eco";
+    gap: 22px 44px;
+    padding: 44px 52px 40px 56px;
+  }
+  .dir-promo__devices { align-self: center; max-width: 560px; }
+  .dir-promo__logo { width: 76px; height: 76px; }
+  .dir-promo__benefits { align-self: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dir-promo__offer { grid-template-columns: auto auto minmax(0, 1fr); }
+  .dir-promo__cta { flex: 0 1 360px; }
+  .dir-promo__alt { flex: 0 1 300px; }
+  .dir-promo__links { flex-basis: auto; margin-left: auto; }
+  .dir-promo__note { text-align: left; }
+}
+@media (min-width: 1280px) {
+  .dir-promo__benefits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* .section { padding: 44px 0 } anula el margen lateral de .wrap: este módulo

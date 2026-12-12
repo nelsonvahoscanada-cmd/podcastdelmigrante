@@ -24,7 +24,7 @@
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="preload" href="/assets/fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/fonts.css">
-<link rel="stylesheet" href="/css/styles.css">
+<link rel="stylesheet" href="/css/styles.css?v=a248d8951f">
 <link rel="stylesheet" href="/css/article.css">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebPage","name":"El Podcast del Migrante Magazine","url":"https://podcastdelmigrante.com/en/","inLanguage":"en-CA","isPartOf":{"@type":"WebSite","name":"El Podcast del Migrante Magazine","url":"https://podcastdelmigrante.com/"},"publisher":{"@type":"NewsMediaOrganization","name":"El Podcast del Migrante Magazine","url":"https://podcastdelmigrante.com/","logo":"https://podcastdelmigrante.com/assets/logo.png","parentOrganization":{"@type":"Organization","name":"eRadio Global Corp."}}}
@@ -136,22 +136,57 @@
   </section>
 
   <section class="section wrap help-section">
-    <div class="biz-showcase">
-      <div class="biz-showcase__text">
-        <p class="biz-showcase__kicker">Business directory</p>
-        <h2 class="biz-showcase__title">Connecting people with <span class="biz-showcase__accent">businesses</span> in Canada</h2>
-        <p class="biz-showcase__copy">Discover businesses, professionals, products and services in one place. Find what you need and connect directly with the people who can help you.</p>
-        <div class="biz-showcase__actions">
-          <a class="biz-showcase__btn" href="/en/business-directory">Explore businesses</a>
-          <a class="biz-showcase__link" href="/planes-directorio" hreflang="es">Register your business: free or Premium (in Spanish) <span aria-hidden="true">→</span></a>
+    <div class="dir-promo" lang="en">
+      <svg class="dir-promo__skyline" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">
+        <path fill="#0f1c29" d="M0 300V220h22v-30h18v-24h14v24h10v40h16V150h22v-20h6v20h14v80h12V182h20v48h14V120h28v110h10V170h18v60h12V96l4-6 4 6v134h14V200h18v30h22V160h16v70h20v70z"/>
+        <path fill="#0f1c29" d="M332 230V96l5-34h4l5 34v134z"/>
+        <ellipse cx="339" cy="112" rx="13" ry="5" fill="#13263a"/>
+        <path fill="#13263a" d="M338 62h2V6h-2z"/>
+        <circle cx="339" cy="6" r="2" fill="#f36b5c"/>
+        <path fill="#ffd38a" opacity=".6" d="M122 160h3v3h-3zM132 176h3v3h-3zM200 130h3v3h-3zM210 150h3v3h-3zM226 186h3v3h-3zM96 166h3v3h-3zM290 180h3v3h-3zM58 204h3v3h-3zM180 194h3v3h-3zM310 206h3v3h-3z"/>
+      </svg>
+      <div class="dir-promo__intro">
+        <div class="dir-promo__brand">
+          <img class="dir-promo__logo" src="/assets/logo.png" width="500" height="500" alt="">
+          <div class="dir-promo__brandtxt">
+            <p class="dir-promo__kicker">Business directory</p>
+            <p class="dir-promo__badge"><svg class="dir-promo__ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><path d="M9.6 14.6l1.5-5.2h1.1l1.5 5.2M10.1 12.9h3.1M15.4 9.4v5.2"/></svg><span>Next-generation technology</span></p>
+          </div>
         </div>
+        <h2 class="dir-promo__title">Don’t just put your business online. <span class="dir-promo__accent">Make it easier to find.</span></h2>
+        <p class="dir-promo__copy">Your professional mini website, ready for the new era of digital search and artificial intelligence.</p>
       </div>
-      <figure class="biz-showcase__photo">
-        <picture>
-          <source type="image/webp" srcset="/assets/directorio/vitrina-720.webp 720w, /assets/directorio/vitrina-1100.webp 1100w, /assets/directorio/vitrina-1600.webp 1600w" sizes="(min-width: 1100px) 50vw, 100vw">
-          <img src="/assets/directorio/vitrina-1100.jpg" width="1100" height="550" loading="lazy" decoding="async" alt="Latino entrepreneurs review a business profile on a tablet in a café, with the Canadian flag and the CN Tower in the background">
-        </picture>
+      <figure class="dir-promo__devices">
+        <img class="dir-promo__img" src="/assets/directorio/miniweb-dispositivos-en-878.webp" srcset="/assets/directorio/miniweb-dispositivos-en-560.webp 560w, /assets/directorio/miniweb-dispositivos-en-878.webp 878w" sizes="(min-width: 1024px) 560px, (min-width: 600px) 520px, calc(100vw - 80px)" width="878" height="381" alt="Example of a business mini website on a laptop and a mobile phone" loading="lazy" decoding="async">
       </figure>
+      <div class="dir-promo__offer">
+        <p class="dir-promo__plan"><svg class="dir-promo__crown" viewBox="0 0 48 40" aria-hidden="true" focusable="false"><path d="M4 12l10 9 10-15 10 15 10-9-4 20H8z"/><rect x="8" y="34" width="32" height="4" rx="1.5"/><circle cx="4" cy="10" r="3"/><circle cx="24" cy="4" r="3"/><circle cx="44" cy="10" r="3"/></svg><span class="dir-promo__plan-name"><span class="dir-promo__plan-a">Premium</span> <span class="dir-promo__plan-b">Business Profile</span></span></p>
+        <p class="dir-promo__price"><strong>$24.99</strong> <span aria-hidden="true">CAD / month</span><span class="sr-only">Canadian dollars per month</span></p>
+        <ul class="dir-promo__terms"><li>No minimum commitment.</li><li>Get your 13th month free after completing 12 eligible monthly payments.</li></ul>
+      </div>
+      <div class="dir-promo__actions">
+        <a class="dir-promo__cta" href="/registra-tu-empresa?plan=premium#solicitud" hreflang="es"><svg class="dir-promo__ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4c3-1.5 5.5-1.5 6-1-.5.5-.5 3-2 6l-6.5 6.5-3-3z"/><path d="M8.5 12.5L5 12l3-4h4M11.5 15.5l.5 3.5 4-3v-4"/><path d="M6.5 15.5c-1.5.5-2.5 2.5-2.5 4.5 2 0 4-1 4.5-2.5"/></svg><span>Get my mini website</span><svg class="dir-promo__chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7"/></svg></a>
+        <a class="dir-promo__alt" href="/en/business-directory"><svg class="dir-promo__ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Explore businesses</span></a>
+        <p class="dir-promo__links"><a class="dir-promo__plans" href="/planes-directorio" hreflang="es">View plans and terms</a><a class="dir-promo__free" href="/registra-tu-empresa?plan=gratuito#solicitud" hreflang="es"><span>Register your business for free</span><svg class="dir-promo__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a></p>
+        <p class="dir-promo__note">The plans page and the registration form are currently available in Spanish only.</p>
+      </div>
+      <ul class="dir-promo__benefits" aria-label="Premium Business Profile benefits">
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg><span>Professional mini website</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>SEO optimization</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/><path d="M9.6 14.6l1.5-5.2h1.1l1.5 5.2M10.1 12.9h3.1M15.4 9.4v5.2"/></svg><span>AI search readiness</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2M14 18v2h2M18 18h2v2h-2z"/></svg><span>QR and vCard</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Direct contact</span></li>
+          <li><svg class="dir-promo__bico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20v-6M10 20V10M15 20V6M20 20V3"/></svg><span>Analytics</span></li>
+      </ul>
+      <div class="dir-promo__eco">
+        <p class="dir-promo__eco-label">Designed for the digital search ecosystem</p>
+        <ul class="dir-promo__eco-list"><li>Google</li><li>ChatGPT</li><li>Gemini</li><li>Microsoft Copilot</li><li>Perplexity</li><li>Bing</li></ul>
+        <p class="dir-promo__eco-short">Platforms listed for reference. No affiliation or guaranteed search placement is implied.</p>
+        <details class="dir-promo__eco-more">
+          <summary>Trademark notice and limitations</summary>
+          <p class="dir-promo__eco-note">Platforms are mentioned only as references of the digital search ecosystem; their mention does not imply affiliation, integration, certification, verified indexing or guaranteed ranking. Google and Gemini are trademarks of Google LLC; ChatGPT of OpenAI; Microsoft, Microsoft Copilot and Bing of the Microsoft group of companies; Perplexity of Perplexity AI, Inc.</p>
+        </details>
+      </div>
     </div>
   </section>
 

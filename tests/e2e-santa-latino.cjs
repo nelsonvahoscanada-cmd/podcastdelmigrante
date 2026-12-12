@@ -147,7 +147,7 @@ const jsonLd = (page) => page.evaluate(() => [...document.querySelectorAll('scri
 
     /* «Explorar empresas» (portada) → directorio: vista general con TODOS los Premium */
     ({ ctx, page, errores } = await abrir(browser, perfil, "/"));
-    await page.locator("a.biz-showcase__btn", { hasText: "Explorar empresas" }).click();
+    await page.locator("a.dir-promo__alt", { hasText: "Explorar empresas" }).click();
     await page.waitForURL(/quien-puede-ayudarte/);
     await page.waitForSelector(".biz-card");
     const nombres = () => page.$$eval(".biz-card__name", (n) => n.map((x) => x.textContent.trim()));
