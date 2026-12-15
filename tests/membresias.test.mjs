@@ -205,7 +205,7 @@ test("envíos simultáneos con el mismo código: solo uno canjea; el otro no dej
 test("canje: código inválido (404), revocado (409), plan distinto (400), tablas sin preparar (503); nada se guarda", async () => {
   const net = installFetch();
   try {
-    const env = fakeEnv();
+    const env = fakeEnv({ REGISTRO_GRATUITO_ABIERTO: "1" }) /* plan gratuito reabierto: comportamiento anterior al 14-12-2026 */;
     let r = await send(env, { ...PREMIUM, invitationCode: m.newCode() });
     assert.deepEqual([r.res.status, r.body.code], [404, "invitation_invalid"]);
     const revoked = await addInvitation(env, "PREMIUM_GIFT", "revocada");
@@ -228,7 +228,7 @@ test("canje: código inválido (404), revocado (409), plan distinto (400), tabla
 test("invitación gratuita y Premium pagada: membresía FREE / PREMIUM_PAID, sin ningún cobro", async () => {
   const net = installFetch();
   try {
-    const env = fakeEnv();
+    const env = fakeEnv({ REGISTRO_GRATUITO_ABIERTO: "1" }) /* plan gratuito reabierto: comportamiento anterior al 14-12-2026 */;
     const free = await addInvitation(env, "FREE", "pendiente", "Ficha Libre");
     assert.equal((await send(env, { ...FREE, invitationCode: free.code })).res.status, 201);
     const paid = await addInvitation(env, "PREMIUM_PAID", "pendiente", "Pagada");
@@ -264,7 +264,7 @@ test("reintento del mismo envío con invitación: mismo número, sin canjear dos
 test("registro sin invitación: igual que antes, no crea membresías (también sin la migración 0005)", async () => {
   const net = installFetch();
   try {
-    const env = fakeEnv();
+    const env = fakeEnv({ REGISTRO_GRATUITO_ABIERTO: "1" }) /* plan gratuito reabierto: comportamiento anterior al 14-12-2026 */;
     assert.equal((await send(env, FREE)).res.status, 201);
     assert.equal(all(env, "SELECT * FROM business_memberships").length, 0);
     const sin = fakeEnv({ DIRECTORIO_DB: fakeD1({ skip: ["0005_membresias.sql"] }) });

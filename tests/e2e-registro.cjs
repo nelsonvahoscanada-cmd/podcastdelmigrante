@@ -74,7 +74,6 @@ async function fill(pg, d) {
 const RUNS = [
   ["escritorio", { viewport: { width: 1366, height: 900 } }, { name: "Panadería La Esquina", category: "otra", categoryOther: "Panadería", city: "Edmonton", rep: "Ana María Pérez", summary: "Pan artesanal latino hecho a diario.", services: "Pan dulce, tortas por encargo y catering.", notes: "Atendemos en español e inglés.", email: "ana@example.com", whatsapp: "1 780 555 1234", kind: "foto", file: "assets/tomas-velazquez.jpg", extras: ["assets/carlos-d-castillo-card.jpg", "assets/directorio/vitrina-720.webp"] }],
   ["iphone", devices["iPhone 13"], { name: "Transportes Andes", category: "automoviles", city: "Calgary", rep: "Luis Rojas", summary: "Mudanzas en Alberta.", services: "Mudanzas locales y de larga distancia.", email: "luis@example.com", netFail: true, website: "transportesandes.ca", kind: "logo", file: "assets/logo.png" }],
-  ["gratuito-iphone", devices["iPhone 13"], { plan: "gratuito", name: "Taquería Don Pepe", category: "otra", categoryOther: "Restaurante", city: "Calgary", summary: "Tacos al pastor y comida mexicana casera en Calgary.", email: "pepe@example.com", phone: "+1 403 555 7788", kind: "logo", file: "assets/logo.png" }],
   ["android", devices["Pixel 7"], { name: "Salud Integral María", category: "salud", city: "Red Deer", rep: "María Gómez", summary: "Acompañamiento en salud.", services: "Consultas de bienestar a domicilio.", email: "maria@example.com", whatsapp: "14035550000", kind: "foto", file: "assets/carlos-d-castillo-card.jpg", extras: ["assets/tomas-velazquez.jpg"] }],
 ];
 
@@ -109,6 +108,22 @@ const RUNS = [
     if (SHOTS) await pg.locator("#intakeDone").screenshot({ path: path.join(SHOTS, `confirmacion-${name}.png`) });
     assert.deepEqual(pg.errors, []);
     console.log(`✓ ${name}: ${id}`);
+    await ctx.close();
+  }
+  /* Plan gratuito cerrado a nuevas inscripciones (14-12-2026): aunque alguien
+     envíe la solicitud directamente al servidor (sin el formulario), la
+     Function responde 410 antes de Turnstile, imágenes, D1, R2 o correos. */
+  {
+    const ctx = await browser.newContext();
+    const fields = { plan: "gratuito", name: "Taquería Don Pepe", category: "otra", categoryOther: "Restaurante", city: "Calgary", province: "Alberta", summary: "Tacos al pastor.", email: "pepe@example.com", phone: "+1 403 555 7788", imageKind: "logo", consentData: "on", consentRights: "on", consentPublish: "on", "cf-turnstile-response": "token-ok", idempotencyKey: "0123456789abcdef0123456789abcdef" };
+    const multipart = { ...fields, image: { name: "logo.png", mimeType: "image/png", buffer: require("node:fs").readFileSync(path.join(ROOT, "assets/logo.png")) } };
+    const r = await ctx.request.post(BASE + "/registro/enviar", { multipart });
+    assert.equal(r.status(), 410);
+    const j = await r.json();
+    assert.deepEqual([j.ok, j.code], [false, "plan_gratuito_cerrado"]);
+    const cfg = await (await ctx.request.get(BASE + "/registro/config")).json();
+    assert.deepEqual(cfg.planes, ["premium"]);
+    console.log("✓ plan gratuito enviado directamente al servidor: 410 plan_gratuito_cerrado");
     await ctx.close();
   }
   await browser.close();

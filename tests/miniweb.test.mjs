@@ -110,21 +110,21 @@ test("los tres pilares comerciales, en orden: que te guarden, que te conozcan, q
   orden(cuerpo(EN), ["Digital identity", "Business presence", "Digital visibility", "Get saved", "Get known", "Get found", "All three included for $24.99 CAD / month", "Solution 1 · Digital identity", "Solution 2 · Business presence", "Solution 3 · Digital visibility", "Three solutions. One monthly subscription."]);
 });
 
-test("botones de contratación: formulario existente con el plan correcto y medición", () => {
+test("botones de contratación: formulario existente con el plan Premium y medición (sin plan gratuito)", () => {
   for (const [l, h] of Object.entries(PAGES)) {
     const links = [...h.matchAll(/<a [^>]*href="\/registra-tu-empresa\?plan=([a-z]+)"[^>]*>/g)];
-    const premium = links.filter((m) => m[1] === "premium");
-    const gratis = links.filter((m) => m[1] === "gratuito");
-    assert.equal(links.length, premium.length + gratis.length, `${l}: solo premium o gratuito`);
-    assert.deepEqual(premium.map((m) => m[0].match(/data-track-target="([a-z]+)"/)[1]), ["portada", "precio", "cierre", "barra"], `${l}: Premium`);
-    assert.deepEqual(gratis.map((m) => m[0].match(/data-track-target="([a-z]+)"/)[1]), ["portada", "precio", "cierre"], `${l}: gratuito`);
-    for (const m of premium) assert.match(m[0], /data-track="miniweb_cta_premium"/);
-    for (const m of gratis) assert.match(m[0], /data-track="miniweb_cta_gratis"/);
+    assert.ok(links.every((m) => m[1] === "premium"), `${l}: solo Premium`);
+    assert.deepEqual(links.map((m) => m[0].match(/data-track-target="([a-z]+)"/)[1]), ["portada", "precio", "cierre", "barra"], `${l}: Premium`);
+    for (const m of links) assert.match(m[0], /data-track="miniweb_cta_premium"/);
+    /* Plan gratuito cerrado a nuevas inscripciones desde el 14-12-2026 */
+    assert.doesNotMatch(h, /plan=gratuito|miniweb_cta_gratis|lp-freebox/, `${l}: sin opción gratuita`);
     if (l === "en") for (const m of links) assert.match(m[0], /hreflang="es"/, "en: el formulario está en español");
     assert.equal((h.match(/href="\/planes-directorio"/g) || []).length, 2, `${l}: enlace a planes y condiciones`);
   }
+  assert.match(cuerpo(PAGES.es), /¿Sigue disponible el plan gratuito\? No para nuevas inscripciones/);
+  assert.match(cuerpo(PAGES.en), /Is the free plan still available\? Not for new sign-ups/);
   assert.ok(existsSync(new URL("registra-tu-empresa.html", ROOT)));
-  assert.match(read("js/directorio/solicitud-form.js"), /\?plan=gratuito\|premium/, "el formulario acepta ?plan=");
+  assert.match(read("js/directorio/solicitud-form.js"), /get\("plan"\)/, "el formulario lee ?plan=");
 });
 
 test("inglés: aviso de que planes y formulario están solo en español", () => {

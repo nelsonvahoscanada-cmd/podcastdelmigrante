@@ -29,7 +29,7 @@ test("español: textos oficiales, en este orden", () => {
     "Tu miniweb profesional, preparada para la nueva era de las búsquedas digitales y la inteligencia artificial.",
     "Perfil Empresarial Premium", "$24.99",
     "Sin permanencia mínima.", "Mes 13 gratis después de completar 12 mensualidades elegibles.",
-    "Quiero mi miniweb", "Explorar empresas", "Ver planes y condiciones", "Registra tu empresa gratis",
+    "Quiero mi miniweb", "Explorar empresas", "Ver planes y condiciones",
     "Miniweb profesional", "Optimización SEO", "Preparación para búsquedas con IA", "QR y vCard", "Contacto directo", "Estadísticas",
     "Pensada para el ecosistema de búsqueda digital",
     "Google", "ChatGPT", "Gemini", "Microsoft Copilot", "Perplexity", "Bing",
@@ -55,7 +55,7 @@ test("inglés: textos oficiales, en este orden", () => {
     "Your professional mini website, ready for the new era of digital search and artificial intelligence.",
     "Premium Business Profile", "$24.99",
     "No minimum commitment.", "Get your 13th month free after completing 12 eligible monthly payments.",
-    "Get my mini website", "Explore businesses", "View plans and terms", "Register your business for free",
+    "Get my mini website", "Explore businesses", "View plans and terms",
     "Professional mini website", "SEO optimization", "AI search readiness", "QR and vCard", "Direct contact", "Analytics",
     "Designed for the digital search ecosystem",
     "Google", "ChatGPT", "Gemini", "Microsoft Copilot", "Perplexity", "Bing",
@@ -80,20 +80,20 @@ test("botones: enlaces HTML reales hacia las rutas existentes (sin flujo de cont
     ["dir-promo__cta", "registra-tu-empresa?plan=premium#solicitud", ""],
     ["dir-promo__alt", "quien-puede-ayudarte", ""],
     ["dir-promo__plans", "planes-directorio", ""],
-    ["dir-promo__free", "registra-tu-empresa?plan=gratuito#solicitud", ""],
   ]);
   assert.deepEqual(enlaces(EN), [
     ["dir-promo__cta", "/registra-tu-empresa?plan=premium#solicitud", 'hreflang="es"'],
     ["dir-promo__alt", "/en/business-directory", ""],
     ["dir-promo__plans", "/planes-directorio", 'hreflang="es"'],
-    ["dir-promo__free", "/registra-tu-empresa?plan=gratuito#solicitud", 'hreflang="es"'],
   ]);
-  /* Los destinos existen y el formulario acepta ?plan=premium|gratuito */
+  /* Los destinos existen y el formulario lee ?plan=. Desde el 14-12-2026 no
+     hay enlace al plan gratuito (cerrado a nuevas inscripciones). */
   for (const f of ["registra-tu-empresa.html", "quien-puede-ayudarte.html", "en/business-directory.html", "planes-directorio.html"]) assert.ok(read(f).length > 0, f);
   assert.match(read("js/directorio/solicitud-form.js"), /get\("plan"\)/);
   for (const h of [ES, EN]) {
     assert.doesNotMatch(h, /<button|onclick|\/pagos\/|stripe|checkout/i, "sin llamadas al sistema de pagos");
-    assert.equal((h.match(/<a /g) || []).length, 4, "solo los cuatro enlaces del módulo");
+    assert.equal((h.match(/<a /g) || []).length, 3, "solo los tres enlaces del módulo");
+    assert.doesNotMatch(h, /dir-promo__free|plan=gratuito|gratis<\/|for free</i, "sin invitación al plan gratuito");
   }
 });
 

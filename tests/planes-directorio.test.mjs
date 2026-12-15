@@ -1,5 +1,8 @@
 /*
-  Planes del Directorio Empresarial (Gratuito y Premium): página comercial,
+  Planes del Directorio Empresarial: desde el 14-12-2026 solo Premium admite
+  nuevas inscripciones (el plan Gratuito se cerró; las fichas gratuitas ya
+  publicadas siguen visibles). Las pruebas del flujo gratuito anterior usan la
+  reapertura explícita REGISTRO_GRATUITO_ABIERTO="1". Página comercial,
   formulario, reglas compartidas, Function /registro/enviar y ficha gratuita
   en el directorio. Precio Premium: $24.99 CAD al mes, precio final (opción A).
   Hoy NO hay cobro en línea: nada debe anunciar un pago habilitado.
@@ -43,23 +46,24 @@ async function send(env, fields, image, extras, ip) {
 const rows = (env) => env.DIRECTORIO_DB._db.prepare("SELECT * FROM business_applications").all();
 
 /* ---------- Página comercial ---------- */
-test("página de planes: título, subtítulo, dos planes, precios exactos y botones al formulario", () => {
+test("página de planes: título, subtítulo, solo Premium, precio exacto y botones al formulario", () => {
   const t = texto(planes);
   assert.match(planes, /<h1 class="reg-hero__title">Haz crecer tu negocio en Canadá<\/h1>/);
-  assert.ok(t.includes("Únete al Directorio Empresarial de El Podcast del Migrante. Comienza gratis o destaca tu negocio con un Perfil Premium."));
-  assert.match(t, /Gratis .*\$0 CAD/);
+  assert.ok(t.includes("Únete al Directorio Empresarial de El Podcast del Migrante y destaca tu negocio con un Perfil Empresarial Premium."));
   assert.match(t, /Premium .*\$24\.99 CAD\/mes Precio final · mes 13 gratis/);
   assert.doesNotMatch(planes, /\$25\b|"price": "25"/, "el precio anterior ($25) ya no aparece");
-  for (const c of ["Registrar mi empresa GRATIS", "Conoce Premium"]) assert.ok(t.includes(c), c);
-  assert.ok((planes.match(/href="registra-tu-empresa\?plan=gratuito#solicitud"/g) || []).length >= 2);
-  assert.ok((planes.match(/href="registra-tu-empresa\?plan=premium#solicitud"/g) || []).length >= 2);
+  assert.doesNotMatch(t, /\$0 CAD|Registrar mi empresa GRATIS|Comienza gratis/, "sin oferta gratuita");
+  assert.doesNotMatch(planes, /plan=gratuito/);
+  assert.ok((planes.match(/href="registra-tu-empresa\?plan=premium#solicitud"/g) || []).length >= 3);
 });
 
-test("página de planes: contenido de cada plan sin prometer funciones inexistentes", () => {
+test("página de planes: contenido del Premium sin prometer funciones inexistentes", () => {
   const t = texto(planes);
-  for (const f of ["Una fotografía, imagen del negocio o logotipo", "Descripción de hasta 200 caracteres", "Teléfono visible en tu ficha", "Ficha básica en el directorio"]) assert.ok(t.includes(f), f);
-  for (const f of ["Miniweb individual personalizada", "Botones interactivos de contacto y redes sociales", "Tarjeta digital vCard y códigos QR", "Video, galería ampliada y estadísticas individuales"]) assert.ok(t.includes(f), `Gratuito no incluye: ${f}`);
   for (const f of ["Miniweb empresarial personalizada", "Botones interactivos de contacto: llamada, correo y WhatsApp, según los datos del negocio", "Tarjeta digital vCard", "Dos códigos QR: tu miniweb y tu contacto", "Video integrado, cuando nos lo proporcionas", "Enlaces comerciales y redes sociales", "Estadísticas de visitas e interacciones", "Aparece antes que las fichas gratuitas"]) assert.ok(t.includes(f), f);
+  /* Tabla de una sola columna de plan (Premium) */
+  const tabla = planes.match(/<table[\s\S]*?<\/table>/)[0];
+  assert.doesNotMatch(tabla, />Gratis<|\$0/);
+  assert.match(texto(tabla), /Orden en el directorio Aparece antes de las fichas gratuitas/);
   /* Ejemplos reales de Perfil Premium publicados */
   for (const p of ["perfil-tomas-velazquez", "perfil-carlos-d-castillo"]) { assert.ok(planes.includes(`href="${p}"`)); assert.ok(existsSync(new URL(`${p}.html`, ROOT))); }
 });
@@ -76,49 +80,52 @@ test("pagos: la solicitud no es un pago; se contrata con un enlace individual de
   assert.doesNotMatch(t, /garantiza(mos)? (resultados|clientes)/i);
 });
 
-test("preguntas frecuentes: las seis preguntas y el canal oficial de ayuda", () => {
-  for (const q of ["¿Puedo registrar mi negocio gratis?", "¿Qué diferencia existe entre Gratis y Premium?", "¿Puedo pasar del plan gratuito al Premium?", "¿Cuánto cuesta Premium?", "¿Cuándo aparece publicado mi negocio?", "¿Cómo solicito ayuda?"]) assert.ok(planes.includes(`<summary>${q}</summary>`), q);
+test("preguntas frecuentes: aviso del cierre del Gratuito, paso a Premium y canal oficial de ayuda", () => {
+  for (const q of ["¿Sigue disponible el plan Gratuito?", "Ya tengo una ficha gratuita: ¿puedo pasar a Premium?", "¿Cuánto cuesta Premium?", "¿Cuándo aparece publicado mi negocio?", "¿Cómo solicito ayuda?"]) assert.ok(planes.includes(`<summary>${q}</summary>`), q);
+  assert.doesNotMatch(planes, /<summary>¿Puedo registrar mi negocio gratis\?<\/summary>/);
+  assert.match(texto(planes), /Desde el 14 de diciembre de 2026 no aceptamos nuevas inscripciones del plan Gratuito\. Las fichas gratuitas ya publicadas siguen activas en el directorio\./);
   assert.match(planes, /mailto:podcastdelmigrante@gmail\.com/);
 });
 
 test("SEO y accesibilidad básica de la página de planes", () => {
   assert.match(planes, /<html lang="es"/);
-  assert.match(planes, /<title>Planes del Directorio Empresarial: Gratuito y Premium \| El Podcast del Migrante<\/title>/);
+  assert.match(planes, /<title>Perfil Empresarial Premium del Directorio Empresarial \| El Podcast del Migrante<\/title>/);
   assert.match(planes, /<link id="canonicalLink" rel="canonical" href="https:\/\/podcastdelmigrante\.com\/planes-directorio">/);
   assert.match(planes, /<meta id="metaDescription" name="description" content="[^"]{80,200}">/);
   assert.match(planes, /property="og:title"/);
   assert.equal((planes.match(/<h1[\s>]/g) || []).length, 1);
   assert.match(planes, /<caption class="sr-only">/);
   const ld = JSON.parse(planes.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
-  assert.deepEqual(ld.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Plan Gratuito", "0", "CAD"], ["Plan Premium", "24.99", "CAD"]]);
+  assert.deepEqual(ld.offers.map((o) => [o.name, o.price, o.priceCurrency]), [["Plan Premium", "24.99", "CAD"]]);
+  /* La URL se conserva (SEO y códigos QR existentes) */
   assert.match(read("sitemap.xml"), /<loc>https:\/\/podcastdelmigrante\.com\/planes-directorio<\/loc>/);
 });
 
-test("navegación: la portada lleva al formulario (Premium y gratuito) y el directorio, a la página de planes", () => {
+test("navegación: la portada lleva al formulario Premium (sin enlace gratuito) y el directorio, a la página de planes", () => {
   assert.match(read("index.html"), /<a class="dir-promo__cta" href="registra-tu-empresa\?plan=premium#solicitud">/);
-  assert.match(read("index.html"), /<a class="dir-promo__free" href="registra-tu-empresa\?plan=gratuito#solicitud">/);
+  for (const f of ["index.html", "en/index.html"]) assert.doesNotMatch(read(f), /dir-promo__free|plan=gratuito/, f);
   const dir = read("quien-puede-ayudarte.html");
   assert.ok((dir.match(/href="planes-directorio"/g) || []).length >= 2);
   assert.match(registro, /href="planes-directorio"/);
 });
 
-/* ---------- Formulario ---------- */
-test("formulario: selector de plan; los campos exclusivos de Premium se marcan y el teléfono es obligatorio en Gratuito", () => {
-  assert.match(registro, /<input type="radio" name="plan" value="gratuito">/);
-  assert.match(registro, /<input type="radio" name="plan" value="premium">/);
+test("formulario: solo el plan Premium (marcado); aviso de plan retirado; campos Premium intactos", () => {
+  assert.doesNotMatch(registro, /<input type="radio" name="plan" value="gratuito"/);
+  assert.match(registro, /<input type="radio" name="plan" value="premium" checked>/);
+  assert.match(registro, /<p class="intake-hint intake-plan-retired" id="planRetiredNote" role="status" hidden>El plan gratuito ya no está disponible para nuevas inscripciones\./);
   for (const id of ["fRepresentative", "fTitle", "fServices", "fWhatsapp", "fWebsite", "fAddress", "fInstagram", "fFacebook", "fTiktok", "fLinkedin", "fExtraImages"]) {
     assert.match(registro, new RegExp(`data-plan-only="premium">\\s*<label for="${id}"`), id);
   }
   assert.match(registro, /<fieldset class="intake-fieldset" data-plan-only="premium">\s*<legend class="intake-legend"><span class="intake-step">04<\/span> Información adicional/);
-  assert.match(registro, /<span class="intake-req" data-plan-text="gratuito" hidden>\*<\/span>/);
   assert.match(registro, /\$24\.99 CAD al mes, precio final \(hoy no se cobran impuestos adicionales\)/);
   assert.doesNotMatch(registro, /se informa de forma personalizada/, "el precio ya no es «personalizado»");
+  assert.doesNotMatch(texto(registro), /Plan Gratuito: \$0|¿Prefieres empezar sin costo\?/);
   const js = read("js/directorio/solicitud-form.js");
   assert.match(js, /new URLSearchParams\(location\.search\)\.get\("plan"\)/);
-  assert.match(js, /errors\.plan = "Elige el plan Gratuito o Premium\."/);
+  assert.match(js, /errors\.plan = "Elige el plan Premium\."/);
+  assert.match(js, /planRetiredNote/);
 });
 
-/* ---------- Reglas compartidas ---------- */
 test("reglas: plan Gratuito con teléfono obligatorio, descripción ≤ 200 y sin campos de Premium", () => {
   const ok = core.validate(core.normalize({ ...FREE, website: "minegocio.ca", instagram: "@x", services: "algo", notes: "privado", representative: "" }));
   assert.deepEqual(ok.errors, {});
@@ -137,10 +144,10 @@ test("reglas: plan Gratuito con teléfono obligatorio, descripción ≤ 200 y si
 });
 
 /* ---------- Function /registro/enviar ---------- */
-test("Function: una ficha gratuita se guarda pendiente, con el plan en la información privada y en el historial", async () => {
+test("Function (plan reabierto): una ficha gratuita se guarda pendiente, con el plan en la información privada y en el historial", async () => {
   const net = installFetch();
   try {
-    const env = fakeEnv();
+    const env = fakeEnv({ REGISTRO_GRATUITO_ABIERTO: "1" });
     const { res, body } = await send(env, { ...FREE, website: "https://otro.ca", notes: "no debe guardarse" });
     assert.equal(res.status, 201);
     assert.match(body.requestId, core.REQUEST_ID_RE);
@@ -163,10 +170,10 @@ test("Function: una ficha gratuita se guarda pendiente, con el plan en la inform
   } finally { net.restore(); }
 });
 
-test("Function: el plan Gratuito no acepta fotografías adicionales ni guarda nada en ese caso", async () => {
+test("Function (plan reabierto): el plan Gratuito no acepta fotografías adicionales ni guarda nada en ese caso", async () => {
   const net = installFetch();
   try {
-    const env = fakeEnv();
+    const env = fakeEnv({ REGISTRO_GRATUITO_ABIERTO: "1" });
     const { res, body } = await send(env, FREE, LOGO, [PHOTO]);
     assert.equal(res.status, 400);
     assert.match(body.errors.extraImages, /una sola imagen/);
@@ -232,16 +239,15 @@ test("generador de perfiles y plantilla: una ficha gratuita nunca crea ni abre u
   assert.match(read("js/business-profile.js"), /b\.published && b\.plan !== "gratuito"/);
 });
 
-test("«Haz visible tu negocio en Canadá»: solo dos opciones públicas, sin cortesía ni pago simulado", () => {
+test("«Haz visible tu negocio en Canadá»: una sola opción pública (Premium), sin cortesía ni pago simulado", () => {
   const sec = planes.match(/<section class="reg-section" aria-labelledby="planesTitle">[\s\S]*?<\/section>/)[0];
   const t = texto(sec);
   assert.match(sec, /<h2 class="reg-h2" id="planesTitle">Haz visible tu negocio en Canadá<\/h2>/);
-  assert.equal((sec.match(/<article class="pl-card/g) || []).length, 2);
-  assert.match(t, /Gratis .*\$0 CAD .*Registrar mi empresa GRATIS/);
-  assert.match(t, /Premium .*\$24\.99 CAD\/mes Precio final · mes 13 gratis .*Conoce Premium/);
-  assert.match(sec, /href="registra-tu-empresa\?plan=gratuito#solicitud">Registrar mi empresa GRATIS<\/a>/);
-  /* Sin pasarela de pagos: «Conoce Premium» (no «Elegir/Pagar»), y lleva a la comparación */
-  assert.match(sec, /href="#comparar">Conoce Premium<\/a>/);
+  assert.equal((sec.match(/<article class="pl-card/g) || []).length, 1);
+  assert.match(sec, /<div class="pl-grid pl-grid--single">/);
+  assert.match(t, /Premium .*\$24\.99 CAD\/mes Precio final · mes 13 gratis .*Solicitar mi Perfil Premium/);
+  assert.match(sec, /href="registra-tu-empresa\?plan=premium#solicitud">Solicitar mi Perfil Premium<\/a>/);
+  assert.doesNotMatch(sec, /plan=gratuito|GRATIS|\$0/);
   assert.match(planes, /<section class="reg-section" id="comparar"/);
   assert.doesNotMatch(sec, /Elegir Premium|Pagar|Suscribirme|checkout/i);
   assert.match(t, /Enviar el formulario es una solicitud, no un pago\./);

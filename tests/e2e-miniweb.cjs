@@ -7,7 +7,8 @@
   - barra fija móvil: oculta al cargar, visible tras la portada, oculta en precio,
     cierre y pie; fuera del tabulador cuando no se ve; inexistente desde 700 px;
     el final de la página queda accesible;
-  - botones: abren el formulario existente con el plan elegido (premium/gratuito);
+  - botones: abren el formulario existente con el plan Premium (el Gratuito
+    se cerró a nuevas inscripciones el 14-12-2026: sin botones gratuitos);
   - selector de idioma, preguntas frecuentes con teclado;
   - UTM: js/analytics.js guarda utm_* y los botones emiten su evento, sin
     enviar nada a /api/events.
@@ -158,7 +159,12 @@ async function irA(page, selector) {
 
   /* ---------- Botones de contratación → formulario existente con el plan elegido ---------- */
   for (const [l, ruta] of Object.entries(RUTAS)) {
-    for (const [selector, plan] of [[".lp-hero .lp-btn--pri", "premium"], [".lp-hero .lp-btn--sec", "gratuito"], ["#precio .lp-btn--pri", "premium"], [".lp-freebox .lp-btn", "gratuito"], ["#cierre .lp-btn--pri", "premium"], ["#cierre .lp-btn--sec", "gratuito"]]) {
+    {
+      const { ctx, page } = await abrir(browser, PERFILES.computador, ruta);
+      assert.equal(await page.locator('.lp-freebox, a[href*="plan=gratuito"], [data-track="miniweb_cta_gratis"]').count(), 0, `${ruta}: sin opción gratuita`);
+      await ctx.close();
+    }
+    for (const [selector, plan] of [[".lp-hero .lp-btn--pri", "premium"], ["#precio .lp-btn--pri", "premium"], ["#cierre .lp-btn--pri", "premium"]]) {
       const { ctx, page } = await abrir(browser, PERFILES.computador, ruta);
       await Promise.all([page.waitForURL(/\/registra-tu-empresa\?plan=/), page.click(selector)]);
       assert.equal(new URL(page.url()).search, `?plan=${plan}`, `${ruta} ${selector}`);

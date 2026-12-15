@@ -111,7 +111,7 @@ async function llenar(page) {
     assert.ok(await visible(page, "#invitationBanner"), `${perfil}: aviso de invitación`);
     assert.match(await page.textContent("#invitationBanner"), /Invitación: Premium de cortesía · Santa Latino[\s\S]*Tu membresía: \$0 CAD, sin mensualidad y sin vencimiento\. Sin cobros automáticos\./);
     assert.ok(await page.isChecked("input[name=plan][value=premium]"));
-    assert.ok(await page.isDisabled("input[name=plan][value=gratuito]"), "plan fijado por la invitación");
+    assert.equal(await page.locator("input[name=plan][value=gratuito]").count(), 0, "sin opción gratuita (plan cerrado)");
     assert.equal(await page.inputValue("#fName"), "Santa Latino");
     assert.ok(!(await visible(page, '[role=radiogroup] [data-plan-text="premium"]')), "sin la nota de forma de pago");
     await sinDesborde(page, `${perfil} formulario con invitación`);
@@ -135,7 +135,7 @@ async function llenar(page) {
     await page.click("#intakeForm [type=submit]");
     await page.waitForFunction(() => /ya fue utilizada/.test(document.querySelector("#intakeStatus").textContent));
     assert.ok(!(await visible(page, "#invitationBanner")), "aviso retirado");
-    assert.ok(!(await page.isDisabled("input[name=plan][value=gratuito]")), "plan desbloqueado");
+    assert.ok(!(await page.isDisabled("input[name=plan][value=premium]")), "plan desbloqueado");
     assert.equal(await page.inputValue("#fSummary"), "Reseña de prueba.", "los datos siguen en el formulario");
     assert.equal(await page.evaluate(() => sessionStorage.getItem("pdm-invitacion")), null);
     assert.deepEqual(s.errores, []);
@@ -146,13 +146,16 @@ async function llenar(page) {
       [410, { ok: false, code: "usada" }, "Esta invitación ya fue utilizada."],
       [404, { ok: false, code: "invalida" }, "Esta invitación no es válida."],
       [503, { ok: false, code: "no_disponible" }, "Las invitaciones no están disponibles en este momento."],
+      /* Invitación FREE emitida antes del cierre del plan gratuito (14-12-2026) */
+      [410, { ok: false, code: "plan_retirado" }, "El plan gratuito ya no está disponible para nuevas inscripciones, por lo que esta invitación ya no se puede usar."],
     ]) {
       s = await abrir(browser, perfil, [status, json]);
       await s.page.goto(`${BASE}/invitacion#c=${CODE}`, { waitUntil: "networkidle" });
       await s.page.waitForSelector('.inv-state[data-state="error"]:not([hidden])');
       assert.ok((await s.page.textContent("#invCard")).includes(frase), `${perfil}: ${frase}`);
       assert.ok(!(await visible(s.page, "#invActions")), "sin botón de activar");
-      if (SHOTS && status === 410) await s.page.screenshot({ path: path.join(SHOTS, `invitacion-usada-${perfil}.png`) });
+      if (json.code === "plan_retirado") assert.equal(await s.page.evaluate(() => sessionStorage.getItem("pdm-invitacion")), null, "el código se borra");
+      if (SHOTS && status === 410) await s.page.screenshot({ path: path.join(SHOTS, `invitacion-${json.code}-${perfil}.png`) });
       assert.deepEqual(s.errores, []);
       await s.ctx.close();
     }
@@ -179,13 +182,28 @@ async function llenar(page) {
     assert.equal(await s.page.textContent("#invActivate"), "Solicitar mi Perfil Premium");
     await s.ctx.close();
 
-    /* 6. Sin invitación, el formulario es el de siempre */
+    /* 6. Sin invitación, el formulario es el de siempre (solo Premium); un
+       enlace antiguo ?plan=gratuito muestra el aviso del plan retirado */
     s = await abrir(browser, perfil, [200, GIFT]);
     await s.page.goto(`${BASE}/registra-tu-empresa?plan=gratuito#solicitud`, { waitUntil: "networkidle" });
     assert.ok(!(await visible(s.page, "#invitationBanner")));
-    assert.ok(await s.page.isChecked("input[name=plan][value=gratuito]"));
+    assert.ok(await visible(s.page, "#planRetiredNote"));
+    assert.ok(await s.page.isChecked("input[name=plan][value=premium]"));
     assert.ok(!(await s.page.isDisabled("input[name=plan][value=premium]")));
     await sinDesborde(s.page, `${perfil} formulario sin invitación`);
+    assert.deepEqual(s.errores, []);
+    await s.ctx.close();
+
+    /* 7. Invitación FREE guardada antes del cierre (sessionStorage): se descarta,
+       aviso del plan retirado y el formulario queda como Premium normal */
+    s = await abrir(browser, perfil, [200, GIFT]);
+    await s.page.goto(`${BASE}/invitacion`, { waitUntil: "networkidle" });
+    await s.page.evaluate((c) => sessionStorage.setItem("pdm-invitacion", JSON.stringify({ code: c, kind: "FREE", plan: "gratuito", label: "Ficha gratuita", price: "$0 CAD", businessName: "Ficha Libre", contactName: "" })), CODE);
+    await s.page.goto(`${BASE}/registra-tu-empresa?plan=gratuito&invitacion=1#solicitud`, { waitUntil: "networkidle" });
+    assert.ok(await visible(s.page, "#planRetiredNote"));
+    assert.ok(!(await visible(s.page, "#invitationBanner")), "sin aviso de invitación");
+    assert.equal(await s.page.evaluate(() => sessionStorage.getItem("pdm-invitacion")), null, "invitación gratuita descartada");
+    assert.ok(await s.page.isChecked("input[name=plan][value=premium]"));
     assert.deepEqual(s.errores, []);
     await s.ctx.close();
     console.log(`✓ ${perfil}`);

@@ -1,6 +1,6 @@
 /*
   Prueba de extremo a extremo de la página comercial del Directorio
-  Empresarial (planes Gratuito y Premium) en computador, tableta y celular:
+  Empresarial (solo Premium: el Gratuito se cerró a nuevas inscripciones el 14-12-2026) en computador, tableta y celular:
   contenido y precios, botones hacia el formulario con el plan elegido,
   navegación desde la portada y el directorio, formulario adaptado al plan,
   y que las miniwebs Premium existentes sigan abriendo. Solo lee páginas
@@ -45,42 +45,46 @@ async function sinDesborde(page, ruta) {
     /* ---------- Página de planes ---------- */
     let { ctx, page, errores } = await abrir(browser, perfil, "/planes-directorio");
     assert.equal((await page.locator("h1").textContent()).trim(), "Haz crecer tu negocio en Canadá");
-    assert.match(await page.locator(".reg-hero__lead").textContent(), /Comienza gratis o destaca tu negocio con un Perfil Premium\./);
+    assert.match(await page.locator(".reg-hero__lead").textContent(), /destaca tu negocio con un Perfil Empresarial Premium\./);
+    /* Plan gratuito cerrado a nuevas inscripciones (14-12-2026): una sola tarjeta */
     const tarjetas = page.locator(".pl-card");
-    assert.equal(await tarjetas.count(), 2);
-    assert.match((await tarjetas.nth(0).textContent()).replace(/\s+/g, " "), /Gratis.*\$0 CAD.*Registrar mi empresa GRATIS/);
+    assert.equal(await tarjetas.count(), 1);
     assert.equal((await page.locator("#planesTitle").textContent()).trim(), "Haz visible tu negocio en Canadá");
-    /* «Conoce Premium» lleva a la comparación (sin pasarela de pagos no hay «Elegir Premium») */
-    assert.equal((await tarjetas.nth(1).locator("a.pl-card__cta").textContent()).trim(), "Conoce Premium");
-    await tarjetas.nth(1).locator("a.pl-card__cta").click();
-    await page.waitForFunction(() => location.hash === "#comparar");
-    assert.match((await tarjetas.nth(1).textContent()).replace(/\s+/g, " "), /Premium.*\$24\.99.*Precio final · mes 13 gratis/);
-    assert.match(await tarjetas.nth(1).textContent(), /una solicitud, no un pago/);
+    assert.match((await tarjetas.nth(0).textContent()).replace(/\s+/g, " "), /Premium.*\$24\.99.*Precio final · mes 13 gratis/);
+    assert.match(await tarjetas.nth(0).textContent(), /una solicitud, no un pago/);
+    assert.doesNotMatch(await page.locator("main").textContent(), /Registrar mi empresa GRATIS|\$0 CAD/);
+    assert.equal(await page.locator('a[href*="plan=gratuito"]').count(), 0);
     assert.equal(await page.locator("table.pl-table tbody tr").count(), 14);
-    /* Preguntas frecuentes: se abren y cierran */
+    assert.equal(await page.locator("table.pl-table thead th").count(), 2, "tabla de dos columnas (concepto y Premium)");
+    /* Preguntas frecuentes: se abren y cierran; la primera explica el cierre del Gratuito */
     const faq = page.locator(".pl-faq__item").first();
     await faq.locator("summary").click();
     assert.equal(await faq.evaluate((d) => d.open), true);
-    assert.equal(await page.locator(".pl-faq__item").count(), 6);
+    assert.match(await faq.textContent(), /no aceptamos nuevas inscripciones del plan Gratuito/);
+    assert.equal(await page.locator(".pl-faq__item").count(), 5);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `planes-${perfil}.png`), fullPage: true });
     await sinDesborde(page, "/planes-directorio");
     assert.deepEqual(errores, []);
 
-    /* Botón gratuito → formulario con el plan Gratuito elegido */
-    await page.locator(".pl-card").nth(0).locator("a.pl-card__cta").click();
-    await page.waitForURL(/registra-tu-empresa\?plan=gratuito#solicitud$/);
-    await page.waitForFunction(() => document.querySelector("[name=plan][value=gratuito]").checked);
-    for (const id of ["#fRepresentative", "#fServices", "#fWhatsapp", "#fWebsite", "#fInstagram", "#fExtraImages", "#fNotes"]) assert.ok(await page.isHidden(id), `${id} oculto en Gratuito`);
-    assert.ok(await page.isVisible("#fPhone"));
-    assert.equal(await page.getAttribute("#fSummary", "maxlength"), "200");
-    assert.equal((await page.locator("#summaryMax").textContent()).trim(), "200");
-    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `formulario-gratuito-${perfil}.png`), fullPage: true });
-    /* Cambiar a Premium muestra todos los campos */
-    await page.check("[name=plan][value=premium]");
+    /* Botón de la tarjeta Premium → formulario con Premium elegido y todos los campos */
+    await tarjetas.nth(0).locator("a.pl-card__cta").click();
+    await page.waitForURL(/registra-tu-empresa\?plan=premium#solicitud$/);
+    await page.waitForFunction(() => document.querySelector("[name=plan][value=premium]").checked);
+    assert.equal(await page.locator("[name=plan][value=gratuito]").count(), 0, "sin opción gratuita");
     for (const id of ["#fRepresentative", "#fServices", "#fWhatsapp", "#fExtraImages", "#fNotes"]) assert.ok(await page.isVisible(id), `${id} visible en Premium`);
     assert.equal(await page.getAttribute("#fSummary", "maxlength"), "300");
     assert.match(await page.locator("[data-plan-text=premium].intake-hint").first().textContent(), /enviarla no realiza ningún cobro.*enlace individual y seguro/);
+    assert.ok(await page.isHidden("#planRetiredNote"));
     await sinDesborde(page, "/registra-tu-empresa");
+    await ctx.close();
+
+    /* Enlace antiguo ?plan=gratuito (correos, QR o marcadores): aviso y Premium */
+    ({ ctx, page, errores } = await abrir(browser, perfil, "/registra-tu-empresa?plan=gratuito#solicitud"));
+    await page.waitForSelector("#planRetiredNote", { state: "visible" });
+    assert.match(await page.locator("#planRetiredNote").textContent(), /El plan gratuito ya no está disponible para nuevas inscripciones\./);
+    assert.ok(await page.isChecked("[name=plan][value=premium]"));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `formulario-enlace-gratuito-${perfil}.png`), fullPage: false });
+    assert.deepEqual(errores, []);
     await ctx.close();
 
     /* Botón Premium → formulario con Premium elegido */
@@ -90,25 +94,22 @@ async function sinDesborde(page, ruta) {
     await page.waitForFunction(() => document.querySelector("[name=plan][value=premium]").checked);
     await ctx.close();
 
-    /* Formulario sin plan: no deja enviar sin elegirlo */
+    /* Formulario sin parámetro: Premium ya viene elegido */
     ({ ctx, page, errores } = await abrir(browser, perfil, "/registra-tu-empresa"));
-    if (await page.locator("#intakeForm [type=submit]").isEnabled()) {
-      await page.click("#intakeForm [type=submit]");
-      await page.waitForSelector("#err-plan");
-      assert.equal((await page.locator("#err-plan").textContent()).trim(), "Elige el plan Gratuito o Premium.");
-    }
+    assert.ok(await page.isChecked("[name=plan][value=premium]"));
     await ctx.close();
 
     /* ---------- Navegación ---------- */
     ({ ctx, page, errores } = await abrir(browser, perfil, "/"));
-    /* Portada (módulo V2): Premium y gratuito van directo al formulario con el plan elegido */
+    /* Portada (módulo V2): Premium va directo al formulario; sin enlace gratuito */
     assert.equal(await page.locator('#quien-puede-ayudarte a[href="registra-tu-empresa?plan=premium#solicitud"]').count(), 1, "la portada enlaza al formulario Premium");
-    assert.equal(await page.locator('#quien-puede-ayudarte a[href="registra-tu-empresa?plan=gratuito#solicitud"]').count(), 1, "la portada enlaza al formulario gratuito");
+    assert.equal(await page.locator('a[href*="plan=gratuito"]').count(), 0, "la portada no enlaza al plan gratuito");
     await ctx.close();
     ({ ctx, page, errores } = await abrir(browser, perfil, "/quien-puede-ayudarte"));
     assert.ok((await page.locator('a[href="planes-directorio"]').count()) >= 2, "el directorio enlaza a los planes");
     assert.ok((await page.locator(".biz-card").count()) >= 2, "los perfiles publicados siguen en el directorio");
     assert.equal(await page.locator(".biz-card--free").count(), 0, "todavía no hay fichas gratuitas publicadas");
+    assert.doesNotMatch(await page.locator("main").textContent(), /Regístrala gratis|comienza gratis/);
     await sinDesborde(page, "/quien-puede-ayudarte");
     assert.deepEqual(errores, []);
     await ctx.close();
