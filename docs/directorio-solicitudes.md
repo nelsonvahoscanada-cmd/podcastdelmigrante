@@ -141,6 +141,7 @@ dirección mediante `reply_to`.
 | `PANEL_URL` | Texto (opcional) | `https://admin.podcastdelmigrante.com` |
 | `TURNSTILE_HOSTNAMES` | Texto (opcional) | dominios aceptados para el token de Turnstile, separados por comas. Por defecto `podcastdelmigrante.com,www.podcastdelmigrante.com`. Solo en **Preview**, para probar en una vista previa: añadir su dominio `….pages.dev` |
 | `REGISTRO_ABIERTO` | Texto | **interruptor**: `1` abre el formulario; sin la variable, vacía o con cualquier otro valor, queda cerrado |
+| `REGISTRO_GRATUITO_ABIERTO` | Texto | opcional. Sin la variable (o con cualquier valor distinto de `1`) el **plan Gratuito queda cerrado** a nuevas solicitudes e invitaciones FREE (410), desde el 14-12-2026. `1` lo reabre. No afecta a Premium ni a los pagos |
 
 Los cambios de variables y bindings se aplican en el **siguiente despliegue**
 (Deployments → Retry deployment). Las claves nunca están en el repositorio ni

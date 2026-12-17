@@ -17,6 +17,9 @@
 /* ---------- Tarjetas ---------- */
 .pl-grid { display: grid; grid-template-columns: 1fr; gap: 22px; align-items: stretch; }
 @media (min-width: 820px) { .pl-grid { grid-template-columns: 1fr 1fr; gap: 28px; } }
+/* Un solo plan (Premium) desde el 14-12-2026: tarjeta centrada */
+.pl-grid--single { max-width: 620px; margin-inline: auto; }
+@media (min-width: 820px) { .pl-grid.pl-grid--single { grid-template-columns: 1fr; } }
 .pl-card {
   position: relative;
   display: flex;

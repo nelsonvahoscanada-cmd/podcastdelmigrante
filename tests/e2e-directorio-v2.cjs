@@ -3,7 +3,7 @@
   portada (/ y /en/) en computador, tableta y celulares, con y sin JavaScript.
   - Textos y precio visibles; sin desbordes horizontales; foco visible.
   - «Quiero mi miniweb» → formulario con el plan Premium elegido.
-  - «Registra tu empresa gratis» → formulario con el plan Gratuito.
+  - Sin enlace al plan gratuito (cerrado a nuevas inscripciones el 14-12-2026).
   - «Explorar empresas» → directorio (ES) o Business directory (EN).
   - El selector ES/EN lleva de una portada a la otra y el módulo cambia de idioma.
   - Sin superposiciones internas entre textos e iconos (16 anchos, ES/EN).
@@ -27,8 +27,8 @@ const PERFILES = {
   "celular pequeño": { ...devices["iPhone SE"] },
 };
 const IDIOMAS = {
-  es: { url: "/", planes: "Ver planes y condiciones", cta: "Quiero mi miniweb", alt: "Explorar empresas", free: "Registra tu empresa gratis", explora: /\/quien-puede-ayudarte$/, precio: "$24.99" },
-  en: { url: "/en/", planes: "View plans and terms", cta: "Get my mini website", alt: "Explore businesses", free: "Register your business for free", explora: /\/en\/business-directory$/, precio: "$24.99" },
+  es: { url: "/", planes: "Ver planes y condiciones", cta: "Quiero mi miniweb", alt: "Explorar empresas", explora: /\/quien-puede-ayudarte$/, precio: "$24.99" },
+  en: { url: "/en/", planes: "View plans and terms", cta: "Get my mini website", alt: "Explore businesses", explora: /\/en\/business-directory$/, precio: "$24.99" },
 };
 
 async function abrir(browser, perfil, js, url) {
@@ -57,7 +57,7 @@ async function abrir(browser, perfil, js, url) {
         const mod = page.locator(".dir-promo");
         await mod.scrollIntoViewIfNeeded();
         assert.equal(await mod.getAttribute("lang"), lang, donde);
-        for (const sel of [".dir-promo__logo", ".dir-promo__badge", ".dir-promo__title", ".dir-promo__eco-list", ".dir-promo__price", ".dir-promo__plans", ".dir-promo__cta", ".dir-promo__alt", ".dir-promo__free", ".dir-promo__img", ".dir-promo__benefits", ".dir-promo__eco-more summary"]) {
+        for (const sel of [".dir-promo__logo", ".dir-promo__badge", ".dir-promo__title", ".dir-promo__eco-list", ".dir-promo__price", ".dir-promo__plans", ".dir-promo__cta", ".dir-promo__alt", ".dir-promo__img", ".dir-promo__benefits", ".dir-promo__eco-more summary"]) {
           assert.ok(await page.locator(sel).isVisible(), `${donde}: ${sel} visible`);
         }
         assert.match(await page.locator(".dir-promo__price").innerText(), new RegExp(t.precio.replace(/[$.]/g, "\\$&")));
@@ -130,15 +130,7 @@ async function abrir(browser, perfil, js, url) {
           assert.match(page.url(), /plan=premium#solicitud$/);
         }
         await page.goto(BASE + t.url, { waitUntil: "load" });
-        await page.locator(".dir-promo__free", { hasText: t.free }).click();
-        await page.waitForURL(/\/registra-tu-empresa/);
-        if (js) {
-          await page.waitForSelector("#solicitud");
-          assert.equal(await page.locator('input[name="plan"]:checked').getAttribute("value"), "gratuito", `${donde}: plan Gratuito elegido`);
-        } else {
-          assert.match(page.url(), /plan=gratuito#solicitud$/);
-        }
-        await page.goto(BASE + t.url, { waitUntil: "load" });
+        assert.equal(await page.locator('.dir-promo__free, .dir-promo a[href*="plan=gratuito"]').count(), 0, `${donde}: sin enlace al plan gratuito`);
         await page.locator(".dir-promo__alt", { hasText: t.alt }).click();
         await page.waitForURL(t.explora);
         await ctx.close();

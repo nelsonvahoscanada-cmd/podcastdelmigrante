@@ -4,6 +4,30 @@ Página pública: **https://podcastdelmigrante.com/planes-directorio**
 (`planes-directorio.html`). Formulario: `registra-tu-empresa.html`, que acepta
 `?plan=gratuito` o `?plan=premium` para dejar el plan preseleccionado.
 
+## 0. Cierre del plan Gratuito a nuevas inscripciones (14 de diciembre de 2026)
+
+Decisión comercial de Dirección. Desde esta fecha **solo el Perfil Empresarial
+Premium admite nuevas solicitudes**:
+
+- `/registro/enviar` responde **410 `plan_gratuito_cerrado`** a toda solicitud
+  con `plan=gratuito` (o con una invitación FREE), **antes** de Turnstile, de
+  leer imágenes, de escribir en D1/R2 y de enviar correos.
+- `/registro/invitacion` responde **410 `plan_retirado`** a las invitaciones
+  FREE pendientes; no se canjean ni cambian de estado (quedan como registro).
+  Las invitaciones Premium pagada y de cortesía no cambian.
+- `/registro/config` añade `planes: ["premium"]` (solo con el registro abierto).
+- Las páginas públicas ES/EN ya no ofrecen el plan gratuito; un enlace antiguo
+  `?plan=gratuito` abre el formulario con Premium y un aviso.
+- Las **fichas gratuitas ya publicadas siguen visibles** y sin cambios.
+- Pagos, Stripe, suscripciones, fidelidad, fundadores, panel y base de datos
+  no se modifican. El panel conserva temporalmente la opción de crear
+  invitaciones FREE (el servidor impide usarlas); se retirará con OT-004B.
+
+**Reversión sin cambiar código:** variable de Pages `REGISTRO_GRATUITO_ABIERTO`
+= `1` (valor exacto) en Producción y volver a desplegar: el servidor vuelve a
+aceptar el plan gratuito y las invitaciones FREE. Las páginas públicas solo
+recuperan la opción gratuita revirtiendo el commit.
+
 ## 1. Qué está activo hoy (4 de noviembre de 2026)
 
 Precio Premium: **$24.99 CAD al mes + impuestos aplicables** (de nuevo desde el 8-11-2026; entre medio se publicó $24.99).

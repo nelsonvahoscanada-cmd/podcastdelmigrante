@@ -6,6 +6,9 @@
        js/directorio/solicitud-core.js) y comprueba cada imagen por su
        contenido real (JPG / PNG / WebP, ≤ 5 MB, ≥ 300 px): la principal
        (obligatoria) y hasta 3 fotografías adicionales (opcionales).
+    0. Plan Gratuito cerrado desde el 14-12-2026: una solicitud «gratuito»
+       (o con invitación FREE) recibe 410 sin guardar nada ni enviar correos.
+       Reversión sin código: REGISTRO_GRATUITO_ABIERTO = "1" (registro-env.js).
     2. Antispam: Cloudflare Turnstile + campo trampa + límite de
        frecuencia por IP (hash con sal, nunca la IP en claro) y por correo.
     3. Evita duplicados: misma clave de envío (reintentos) o misma empresa
@@ -26,7 +29,7 @@
 */
 import { normalize, validate, validateImage, newRequestId, LIMITS, planLine, PLANS } from "../../js/directorio/solicitud-core.js";
 import { internalEmail, confirmationEmail, sendEmail, toBase64 } from "../_lib/correos.js";
-import { registrationStatus, closedReason, jsonResponse, turnstileSecret } from "../_lib/registro-env.js";
+import { registrationStatus, closedReason, jsonResponse, turnstileSecret, planGratuitoAbierto, PLAN_GRATUITO_CERRADO } from "../_lib/registro-env.js";
 import { recordEvent } from "../_lib/historial.js";
 import { KINDS, findInvitationByCode, schemaReady, planForKind, newMembershipId } from "../../js/directorio/membresias-core.js";
 
@@ -159,6 +162,12 @@ async function handlePost(context) {
   for (const [k, v] of form.entries()) if (typeof v === "string") raw[k] = v;
 
   const { data, errors } = validate(normalize(raw));
+  /* Plan Gratuito cerrado (14-12-2026): se rechaza ANTES de leer o validar
+     las imágenes, de Turnstile y de tocar D1, R2 o el correo. */
+  if (data.plan === "gratuito" && !planGratuitoAbierto(env)) {
+    console.warn("Registro: solicitud del plan gratuito rechazada (plan cerrado)");
+    return jsonResponse({ ok: false, code: "plan_gratuito_cerrado", error: PLAN_GRATUITO_CERRADO }, 410);
+  }
   const file = form.get("image");
   let image = null;
   if (!file || typeof file === "string") {
@@ -206,6 +215,10 @@ async function handlePost(context) {
     if (!(await schemaReady(db))) return jsonResponse({ ok: false, code: "invitation_unavailable", error: "Las invitaciones no están disponibles en este momento. Tus datos siguen en el formulario: inténtalo más tarde o escríbenos." }, 503);
     invitation = await findInvitationByCode(db, invitationCode);
     if (!invitation) return jsonResponse({ ok: false, code: "invitation_invalid", error: "La invitación no es válida. Abre de nuevo el enlace completo que recibiste." }, 404);
+    if (invitation.kind === "FREE" && !planGratuitoAbierto(env)) {
+      console.warn("Registro: invitación de ficha gratuita rechazada (plan cerrado)");
+      return jsonResponse({ ok: false, code: "plan_gratuito_cerrado", error: PLAN_GRATUITO_CERRADO }, 410);
+    }
     if (invitation.status !== "pendiente") return jsonResponse({ ok: false, code: "invitation_used", error: invitation.status === "usada" ? "Esta invitación ya fue utilizada." : "Esta invitación ya no está disponible." }, 409);
     if (planForKind(invitation.kind) !== data.plan) return jsonResponse({ ok: false, code: "invitation_plan", error: `Esta invitación corresponde a: ${KINDS[invitation.kind].label}.` }, 400);
   }

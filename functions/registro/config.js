@@ -5,10 +5,14 @@
   la persona llene nada. No revela qué falta: los NOMBRES quedan en los
   registros de Functions, nunca los valores.
 */
-import { registrationStatus, closedReason, jsonResponse } from "../_lib/registro-env.js";
+import { registrationStatus, closedReason, jsonResponse, planGratuitoAbierto } from "../_lib/registro-env.js";
 
 export async function onRequestGet({ env }) {
   const status = registrationStatus(env);
   if (!status.open) console.warn(closedReason(status));
-  return jsonResponse({ ready: status.open, turnstileSiteKey: status.open ? env.TURNSTILE_SITE_KEY : "" });
+  if (!status.open) return jsonResponse({ ready: false, turnstileSiteKey: "" });
+  /* planes: los que admiten nuevas inscripciones (el Gratuito, cerrado desde
+     el 14-12-2026 salvo REGISTRO_GRATUITO_ABIERTO="1"). Solo con el registro abierto. */
+  const planes = planGratuitoAbierto(env) ? ["gratuito", "premium"] : ["premium"];
+  return jsonResponse({ ready: true, turnstileSiteKey: env.TURNSTILE_SITE_KEY, planes });
 }
