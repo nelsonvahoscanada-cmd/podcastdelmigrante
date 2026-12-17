@@ -105,6 +105,11 @@ summary { cursor: pointer; color: var(--verde-oscuro); font-weight: 600; font-si
 .topbar__nav a:hover { background: #222; }
 .topbar__nav a[aria-current="page"] { color: var(--blanco); box-shadow: inset 0 -2px 0 var(--verde); }
 .topbar__nav + .topbar__badge { margin-left: 12px; }
+/* Grupo «Gestión comercial» (OT-005): etiqueta + enlaces del área comercial */
+.topbar__nav { flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; }
+.topbar__nav a, .topbar__glabel { white-space: nowrap; }
+.topbar__group { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding-left: 10px; border-left: 1px solid #3a3a3a; }
+.topbar__glabel { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #9aae6a; padding: 0 4px 0 0; }
 
 /* ---------- Solicitudes ---------- */
 .sol-layout { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 16px; align-items: start; }
@@ -160,6 +165,8 @@ summary { cursor: pointer; color: var(--verde-oscuro); font-weight: 600; font-si
   .sol-form__row { grid-template-columns: 1fr; }
   .topbar { flex-wrap: wrap; }
   .topbar__nav { margin-left: 0; order: 3; width: 100%; }
+  .topbar__nav { justify-content: flex-start; }
+  .topbar__group { margin-left: 0; padding-left: 0; border-left: 0; }
 }
 /* Historial de la solicitud */
 .sol-history th { width: auto; }

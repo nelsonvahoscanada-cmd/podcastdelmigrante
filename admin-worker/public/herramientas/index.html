@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Centro de Herramientas Comerciales · Panel</title>
+<link rel="icon" href="/img/logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/admin.css">
+<link rel="stylesheet" href="/css/herramientas-centro.css">
+</head>
+<body class="panel centro">
+<header class="topbar">
+  <img src="/img/logo.png" alt="" width="44" height="44">
+  <div>
+    <p class="topbar__kicker">El Podcast del Migrante · eRadio Global Corp.</p>
+    <p class="topbar__title">Panel de Perfiles Empresariales</p>
+  </div>
+  <nav class="topbar__nav" aria-label="Secciones del panel">
+    <a href="/">Estadísticas</a>
+    <a href="/solicitudes">Solicitudes</a>
+    <a href="/invitaciones">Invitaciones</a>
+    <a href="/facturacion">Facturación</a>
+    <a href="/herramientas/demo">Miniweb Live Demo</a>
+    <span class="topbar__group" role="group" aria-labelledby="navCom"><span class="topbar__glabel" id="navCom">Gestión comercial</span><a href="/herramientas" aria-current="page">Centro de herramientas</a></span>
+  </nav>
+  <span class="topbar__badge">Privado</span>
+</header>
+
+<main class="wrap ctr">
+  <section class="ctr-hero" aria-labelledby="ctrTitle">
+    <p class="ctr-kicker">Gestión comercial</p>
+    <h1 class="ctr-title" id="ctrTitle">Centro de Herramientas Comerciales</h1>
+    <p class="ctr-lead">Todo lo necesario para presentar la Miniweb Premium en un solo lugar: enlaces oficiales, códigos QR y demostraciones en vivo. Más adelante, propuestas, presentaciones, material y capacitación.</p>
+    <ul class="ctr-counts" aria-label="Resumen del catálogo">
+      <li class="ctr-count ctr-count--ok"><b id="cOk">0</b><span>Disponibles</span></li>
+      <li class="ctr-count ctr-count--dev"><b id="cDev">0</b><span>En desarrollo</span></li>
+      <li class="ctr-count ctr-count--plan"><b id="cPlan">0</b><span>Planificadas</span></li>
+    </ul>
+  </section>
+
+  <noscript><p class="status status--error">Esta herramienta necesita JavaScript activado en el navegador.</p></noscript>
+
+  <section class="card ctr-landing" id="landing" aria-labelledby="landTitle">
+    <div class="ctr-sechead">
+      <h2 class="ctr-h2" id="landTitle">Landing comercial Miniweb Premium</h2>
+      <span class="chip chip--ok">Disponible</span>
+    </div>
+    <p class="card__hint">Enlaces oficiales con su origen identificado. Ábralos, cópielos o compártalos, o muestre el código QR al cliente.</p>
+    <div class="ctr-langs" id="landings"></div>
+  </section>
+
+  <section aria-labelledby="toolsTitle">
+    <div class="ctr-sechead ctr-sechead--tools">
+      <h2 class="ctr-h2" id="toolsTitle">Herramientas</h2>
+      <div class="ctr-filters" role="group" aria-label="Filtrar por estado" id="filters">
+        <button type="button" data-f="todas" aria-pressed="true">Todas</button>
+        <button type="button" data-f="ok" aria-pressed="false">Disponibles</button>
+        <button type="button" data-f="dev" aria-pressed="false">En desarrollo</button>
+        <button type="button" data-f="plan" aria-pressed="false">Planificadas</button>
+      </div>
+    </div>
+    <p class="empty" id="toolsEmpty" hidden>No hay herramientas con este estado.</p>
+    <ul class="ctr-tools" id="tools" aria-live="polite"></ul>
+  </section>
+
+  <section class="card ctr-legend" aria-labelledby="legTitle">
+    <h2 class="ctr-h3" id="legTitle">Estados</h2>
+    <ul>
+      <li><span class="chip chip--ok">Disponible</span> publicada y lista para usar con clientes.</li>
+      <li><span class="chip chip--dev">En desarrollo</span> construida o en revisión; aún no publicada.</li>
+      <li><span class="chip chip--plan">Planificada</span> prevista; requiere autorización de Dirección.</li>
+    </ul>
+  </section>
+
+  <p class="footnote">Herramientas internas, visibles solo para administradores del panel. Los enlaces llevan parámetros de origen (UTM) para las estadísticas: no identifican representantes ni asignan clientes o comisiones. Esta página no guarda datos ni se conecta a ningún servicio.</p>
+</main>
+
+<dialog class="ctr-dialog" id="qrDialog" aria-labelledby="qrTitle">
+  <div class="ctr-dialog__head">
+    <h2 class="ctr-h2" id="qrTitle">Código QR</h2>
+    <div class="ctr-seg" role="group" aria-label="Idioma de la landing">
+      <button type="button" data-qrlang="es" aria-pressed="true">ES</button>
+      <button type="button" data-qrlang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+  <div class="ctr-dialog__qr" id="qrBox"></div>
+  <p class="ctr-dialog__hint">Escanéelo con la cámara del celular. Lleva a la landing oficial con <code>utm_medium=qr</code>.</p>
+  <p class="ctr-dialog__url" id="qrUrl"></p>
+  <div class="ctr-actions">
+    <button type="button" class="btn btn--primary" id="dlPng">Descargar PNG</button>
+    <button type="button" class="btn btn--outline" id="dlSvg">Descargar SVG</button>
+    <button type="button" class="btn btn--outline" id="dlPrint">Hoja imprimible</button>
+    <button type="button" class="btn btn--outline" id="qrClose">Cerrar</button>
+  </div>
+</dialog>
+
+<section class="ctr-print" id="printSheet" aria-hidden="true"></section>
+
+<p class="ctr-toast" id="toast" role="status" aria-live="polite"></p>
+
+<script src="/js/vendor/qrcode-generator.js"></script>
+<script type="module" src="/js/herramientas-centro.js"></script>
+</body>
+</html>

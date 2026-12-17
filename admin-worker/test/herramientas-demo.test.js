@@ -45,7 +45,7 @@ test("con identidad: la herramienta se sirve con su CSP propia, sin red ni scrip
 
 test("el resto del panel conserva exactamente su CSP", async () => {
   const PANEL = "default-src 'self'; script-src 'self' https://podcastdelmigrante.com; img-src 'self' https://podcastdelmigrante.com data:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
-  for (const p of ["/", "/solicitudes", "/invitaciones", "/facturacion", "/report", "/js/herramientas-demo.js", "/herramientas/demo-x", "/herramientas"]) {
+  for (const p of ["/", "/solicitudes", "/invitaciones", "/facturacion", "/report", "/js/herramientas-demo.js", "/herramientas/demo-x", "/herramientas/otra"]) {
     assert.equal((await get(p, local)).headers.get("Content-Security-Policy"), PANEL, p);
   }
 });
