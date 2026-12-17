@@ -26,6 +26,7 @@
     invalida: "Esta invitación no es válida. Revisa que hayas abierto el enlace completo que recibiste.",
     usada: "Esta invitación ya fue utilizada.",
     retirada: "Esta invitación ya no está disponible.",
+    plan_retirado: "El plan gratuito ya no está disponible para nuevas inscripciones, por lo que esta invitación ya no se puede usar. Si te interesa el Perfil Empresarial Premium, escríbenos.",
     no_disponible: "Las invitaciones no están disponibles en este momento. Inténtalo más tarde.",
     red: "No pudimos comprobar tu invitación. Revisa tu conexión e inténtalo de nuevo.",
   };
@@ -122,7 +123,7 @@
     }
     if (!res.ok || !body || !body.ok || !TITLES[body.kind]) {
       var key = body && body.code;
-      if (key === "invalida" || key === "usada" || key === "retirada") clearStore();
+      if (key === "invalida" || key === "usada" || key === "retirada" || key === "plan_retirado") clearStore();
       show("error", ERRORS[key] || (body && body.error) || ERRORS.red);
       return;
     }

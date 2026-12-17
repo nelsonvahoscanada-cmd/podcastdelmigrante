@@ -237,9 +237,12 @@ test("_headers: SOLO las rutas de la demostración, con noindex y CSP estricta",
 });
 
 test("la landing publicada no cambia (byte a byte)", () => {
+  /* Huellas actualizadas el 14-12-2026 por el cierre del plan gratuito
+     (sin «Empezar gratis» ni el recuadro gratuito; FAQ del plan gratuito
+     reescrita). La demo no debe tocar la landing. */
   const sha = (f) => createHash("sha256").update(readFileSync(join(ROOT, f))).digest("hex");
-  assert.equal(sha("miniweb.html"), "11980f0d12ef42aa7bf5bb61ba8a28d2373f1b03ba7cabc0c65a20b45e32cd0e");
-  assert.equal(sha("en/miniweb.html"), "feb621c4b3b4fbb7cfb496ebabd8ed0f728ee4953c206894b113d80a3eada01f");
+  assert.equal(sha("miniweb.html"), "a54db3e71e7e4bb51df718d23f6548d0b26e32a1a2731c6b9ac03917ce30113b");
+  assert.equal(sha("en/miniweb.html"), "91050a21bde43919bb7f80534a2a621536452d29014c6754d422caf82f98b74c");
 });
 
 test("dist/: se publican las páginas, el CSS, el JS y _headers", () => {

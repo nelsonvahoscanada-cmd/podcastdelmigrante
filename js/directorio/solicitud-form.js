@@ -1,11 +1,12 @@
 /*
-  solicitud-form.js — Formulario «Registra tu empresa» (Gratuito o Premium)
+  solicitud-form.js — Formulario «Registra tu empresa» (Perfil Premium)
   ======================================================================
-  - Plan: «gratuito» (ficha en el directorio: imagen, nombre, categoría,
-    ciudad, descripción ≤ 200 y teléfono) o «premium» (miniweb completa).
-    Se puede preseleccionar con ?plan=gratuito|premium. Los campos que
-    solo usa Premium se ocultan en el plan gratuito y el servidor los
-    descarta. Una solicitud Premium NO es un pago: no hay cobro en línea.
+  - Plan: solo «premium» (miniweb completa). Desde el 14-12-2026 el plan
+    Gratuito no admite nuevas inscripciones (decisión de Dirección): la
+    página ya no lo ofrece y el servidor rechaza esas solicitudes. Los
+    enlaces antiguos ?plan=gratuito (y los QR impresos) siguen abriendo el
+    formulario, con el plan Premium y una nota breve. Las fichas gratuitas
+    ya publicadas no cambian. Una solicitud Premium NO es un pago.
   - Valida con las MISMAS reglas que el servidor (solicitud-core.js).
   - Reduce las imágenes en el navegador (máx. 1600 px foto / 1000 px logo;
     hasta 3 fotografías adicionales a 1600 px) y las vuelve a codificar:
@@ -211,12 +212,23 @@ async function init() {
   }
   form.querySelectorAll("[name=plan]").forEach((r) => r.addEventListener("change", applyPlan));
   const wanted = new URLSearchParams(location.search).get("plan");
-  if (PLANS[wanted]) form.querySelector(`[name=plan][value="${wanted}"]`).checked = true;
+  const wantedRadio = PLANS[wanted] ? form.querySelector(`[name=plan][value="${wanted}"]`) : null;
+  if (wantedRadio) wantedRadio.checked = true;
+  /* Plan Gratuito retirado: el enlace antiguo abre Premium con una nota */
+  const retiredNote = $("#planRetiredNote");
+  if (wanted === "gratuito" && retiredNote) retiredNote.hidden = false;
 
   /* ---------- Invitación (desde /invitacion) ----------
      El código solo vive en sessionStorage de esta pestaña. El servidor lo
      vuelve a comprobar y lo canjea al recibir el formulario completo. */
   let invitation = readInvitation();
+  /* Las invitaciones de la ficha gratuita ya no se pueden usar (el servidor
+     también las rechaza): se descartan y se muestra la nota. */
+  if (invitation && !form.querySelector(`[name=plan][value="${invitation.plan}"]`)) {
+    try { sessionStorage.removeItem(INVITATION_KEY); } catch (e) { /* sin almacenamiento */ }
+    invitation = null;
+    if (retiredNote) retiredNote.hidden = false;
+  }
   const banner = $("#invitationBanner");
   function showInvitation() {
     const radios = form.querySelectorAll("[name=plan]");
@@ -395,7 +407,7 @@ async function init() {
     const raw = {};
     new FormData(form).forEach((v, k) => { if (typeof v === "string") raw[k] = v; });
     const { errors } = validate(normalize(raw));
-    if (!currentPlan()) errors.plan = "Elige el plan Gratuito o Premium.";
+    if (!currentPlan()) errors.plan = "Elige el plan Premium.";
     const free = currentPlan() === "gratuito";
     if (!prepared) {
       if (fileInput.files && fileInput.files[0]) await refreshImage();

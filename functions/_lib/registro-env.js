@@ -42,6 +42,17 @@ export function missingConfig(env) {
   return missing;
 }
 
+/* Plan Gratuito: sin nuevas inscripciones desde el 14-12-2026 (decisión de
+   Dirección). Cerrado salvo que REGISTRO_GRATUITO_ABIERTO valga exactamente
+   "1" (reversión sin código: poner "1" y volver a desplegar). No afecta a
+   Premium, a las invitaciones Premium o de cortesía ni a las fichas
+   gratuitas ya publicadas. */
+export function planGratuitoAbierto(env) {
+  return !!env && env.REGISTRO_GRATUITO_ABIERTO === "1";
+}
+
+export const PLAN_GRATUITO_CERRADO = "El plan gratuito ya no está disponible para nuevas inscripciones. Puedes solicitar el Perfil Empresarial Premium.";
+
 export function isSwitchOpen(env) {
   return !!env && env.REGISTRO_ABIERTO === "1";
 }

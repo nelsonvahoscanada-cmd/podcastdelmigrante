@@ -243,7 +243,10 @@ test("si D1 falla, se borra la imagen y no se confirma", async () => {
 
 test("GET /registro/config: listo solo con toda la configuración, sin revelar secretos", async () => {
   const ok = await (await configGet({ env: fakeEnv() })).json();
-  assert.deepEqual(ok, { ready: true, turnstileSiteKey: "1x00000000000000000000AA" });
+  assert.deepEqual(ok, { ready: true, turnstileSiteKey: "1x00000000000000000000AA", planes: ["premium"] });
+  /* Reapertura explícita del plan gratuito (solo con el valor exacto "1") */
+  const re = await (await configGet({ env: fakeEnv({ REGISTRO_GRATUITO_ABIERTO: "1" }) })).json();
+  assert.deepEqual(re.planes, ["gratuito", "premium"]);
   const no = await (await configGet({ env: fakeEnv({ IP_HASH_SALT: "" }) })).json();
   assert.deepEqual(no, { ready: false, turnstileSiteKey: "" });
 });
