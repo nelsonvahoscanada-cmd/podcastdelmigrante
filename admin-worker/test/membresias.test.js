@@ -103,7 +103,7 @@ test("crear invitación de cortesía: enlace con código una sola vez, solo la h
   assert.equal((await call(e, post("/api/invitaciones", { kind: "OTRO", businessName: "X Y" }))).res.status, 400);
   assert.equal((await call(e, post("/api/invitaciones", { kind: "FREE", businessName: "" }))).res.status, 400);
   /* Nombre con marcas HTML: se limpian */
-  const x = await call(e, post("/api/invitaciones", { kind: "FREE", businessName: "<b>Pan</b> & Café" }));
+  const x = await call(e, post("/api/invitaciones", { kind: "PREMIUM_GIFT", businessName: "<b>Pan</b> & Café" }));
   assert.equal(x.body.invitation.business_name, " b Pan /b & Café".replace(/\s+/g, " ").trim());
 });
 
@@ -200,4 +200,23 @@ test("la página del panel enlaza Invitaciones y no usa scripts ni estilos en l�
   assert.deepEqual([...form.matchAll(/name="([^"]+)"/g)].map((m) => m[1]), ["kind", "businessName", "contactName"]);
   assert.doesNotMatch(html + js, /Atajo|invNotes|<textarea/);
   assert.doesNotMatch(html + js, /Santa Latino|Héctor|prefillSanta/);
+});
+
+test("Plan Gratuito retirado: el panel no crea invitaciones FREE ni las ofrece en el formulario", async () => {
+  const e = env();
+  await call(e, post("/api/invitaciones/instalar", { confirm: true }));
+  const before = sql(e, "SELECT COUNT(*) AS n FROM business_invitations")[0].n;
+  const r = await call(e, post("/api/invitaciones", { kind: "FREE", businessName: "Pan y Café" }));
+  assert.equal(r.res.status, 400);
+  assert.match(r.body.error, /Plan Gratuito fue retirado/);
+  assert.ok(!JSON.stringify(r.body).includes("/invitacion"));
+  const after = sql(e, "SELECT COUNT(*) AS n FROM business_invitations")[0].n;
+  assert.equal(after, before);
+  /* Las invitaciones Premium siguen funcionando */
+  assert.equal((await call(e, post("/api/invitaciones", { kind: "PREMIUM_PAID", businessName: "Pan y Café" }))).res.status, 200);
+  assert.equal((await call(e, post("/api/invitaciones", { kind: "PREMIUM_GIFT", businessName: "Pan y Café 2" }))).res.status, 200);
+  /* El formulario ya no ofrece la ficha gratuita */
+  const html = readFileSync(new URL("../public/invitaciones.html", import.meta.url), "utf8");
+  assert.ok(!html.includes('value="FREE"'));
+  assert.ok(html.includes('value="PREMIUM_GIFT"') && html.includes('value="PREMIUM_PAID"'));
 });

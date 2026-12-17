@@ -62,6 +62,9 @@ export async function createInvitation(db, input, identity) {
   if (!(await schemaReady(db))) return NOT_READY;
   const { data, errors } = validateInvitationInput(input || {});
   if (Object.keys(errors).length) return Object.assign(fail(400, Object.values(errors)[0]), { errors });
+  /* Plan Gratuito retirado (17-12-2026): no se emiten invitaciones FREE nuevas.
+     Las ya emitidas las rechaza el sitio (/registro/invitacion → 410 plan_retirado). */
+  if (data.kind === "FREE") return fail(400, "El Plan Gratuito fue retirado: ya no se crean invitaciones gratuitas.");
   const now = new Date();
   const code = newCode();
   const id = newInvitationId(now);
