@@ -43,6 +43,9 @@
     GET  /herramientas/demo                    Miniweb Live Demo (public/herramientas/demo.html, OT-004):
                                                herramienta comercial 100 % en el navegador; no usa D1, R2,
                                                Stripe ni secretos. CSP propia: DEMO_TOOL_CSP.
+    GET  /herramientas                         Centro de Herramientas Comerciales (public/herramientas/index.html,
+                                              OT-005 Fase A): catálogo, landing ES/EN con UTM y QR. Sin red ni
+                                              datos. CSP propia: TOOLS_CENTER_CSP.
     Facturación: solo con PAGOS_DB y PAGOS_MODO ("test" o "live", con clave del mismo modo); las
     acciones exigen BILLING_ADMIN_EMAILS. Ver src/facturacion.js.
 */
@@ -100,6 +103,23 @@ const DEMO_TOOL_CSP = [
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ");
+
+/* Centro de Herramientas Comerciales (OT-005, Fase A): misma política que la
+   herramienta anterior pero aún más estricta (sin video ni estilos en
+   atributos). Los QR se dibujan en el navegador y se descargan como blob:. */
+const TOOLS_CENTER_PATH = /^\/herramientas(?:\/|\/index(?:\.html)?)?$/;
+const TOOLS_CENTER_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "img-src 'self' data: blob:",
+  "style-src 'self' https://fonts.googleapis.com",
+  "font-src https://fonts.gstatic.com",
+  "connect-src 'none'",
+  "frame-ancestors 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join("; ");
+const toolsCsp = (path) => (DEMO_TOOL_PATH.test(path) ? DEMO_TOOL_CSP : TOOLS_CENTER_PATH.test(path) ? TOOLS_CENTER_CSP : undefined);
 
 function withSecurity(response, csp) {
   const res = new Response(response.body, response);
@@ -303,7 +323,7 @@ export default {
 
     /* Archivos del panel (public/). Pasan por aquí gracias a run_worker_first,
        así que ningún archivo se sirve sin identidad verificada. */
-    return withSecurity(await env.ASSETS.fetch(request), DEMO_TOOL_PATH.test(url.pathname) ? DEMO_TOOL_CSP : undefined);
+    return withSecurity(await env.ASSETS.fetch(request), toolsCsp(url.pathname));
   },
 
   /* Tareas programadas (Cron Triggers; hoy solo en el entorno de pruebas:
