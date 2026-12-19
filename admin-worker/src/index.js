@@ -46,6 +46,10 @@
     GET  /herramientas                         Centro de Herramientas Comerciales (public/herramientas/index.html,
                                               OT-005 Fase A): catálogo, landing ES/EN con UTM y QR. Sin red ni
                                               datos. CSP propia: TOOLS_CENTER_CSP.
+    GET  /herramientas/propuesta               Generador de Propuestas Comerciales (public/herramientas/propuesta.html,
+                                              OT-005 Fase C1): PDF carta ES/EN en el navegador, con datos de la
+                                              demo (postMessage entre pestañas) o de forma independiente. Sin red,
+                                              almacenamiento, Stripe ni facturación. CSP propia: PROPOSAL_CSP.
     Facturación: solo con PAGOS_DB y PAGOS_MODO ("test" o "live", con clave del mismo modo); las
     acciones exigen BILLING_ADMIN_EMAILS. Ver src/facturacion.js.
 */
@@ -119,7 +123,13 @@ const TOOLS_CENTER_CSP = [
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ");
-const toolsCsp = (path) => (DEMO_TOOL_PATH.test(path) ? DEMO_TOOL_CSP : TOOLS_CENTER_PATH.test(path) ? TOOLS_CENTER_CSP : undefined);
+/* Generador de Propuestas Comerciales (OT-005, Fase C1): la misma política
+   estricta del Centro (sin red, sin estilos en línea; los colores se aplican
+   por CSSOM). Los datos de Miniweb Live Demo llegan por postMessage entre
+   pestañas del mismo origen, que no requiere relajar ninguna directiva. */
+const PROPOSAL_PATH = /^\/herramientas\/propuesta(?:\.html)?\/?$/;
+const PROPOSAL_CSP = TOOLS_CENTER_CSP;
+const toolsCsp = (path) => (DEMO_TOOL_PATH.test(path) ? DEMO_TOOL_CSP : TOOLS_CENTER_PATH.test(path) ? TOOLS_CENTER_CSP : PROPOSAL_PATH.test(path) ? PROPOSAL_CSP : undefined);
 
 function withSecurity(response, csp) {
   const res = new Response(response.body, response);
