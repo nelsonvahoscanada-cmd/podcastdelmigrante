@@ -111,6 +111,26 @@ test("textos completos y con la misma estructura en español e inglés, para emp
   for (const l of C.LANGS) for (const k of C.KINDS) for (const s of walk(C.texts(l, k))) assert.doesNotMatch(s, /\{(?!n\}|d\}|i\}|a\}|fn\}|p\}|r\}|commit\}|month13\}|cancel\}|noPay\})/, "marcadores conocidos: " + s);
 });
 
+/* ---------------- revisión editorial (C1-B) ---------------- */
+test("revisión editorial: trato de usted, sin Plan Gratuito, sin promesas no implementadas ni garantías", () => {
+  const walk = (v) => (typeof v === "string" ? [v] : Object.values(v || {}).flatMap(walk));
+  for (const k of C.KINDS) {
+    const es = C.texts("es", k);
+    for (const [h, d] of es.p5s) {
+      assert.doesNotMatch(h, /^(Envía|Aprueba|Contrata|Completa)\b/, "usted: " + h);
+      assert.doesNotMatch(d, /\b(Completa|recibe|tu|tus|puedes|tienes)\b/, "usted: " + d);
+    }
+  }
+  for (const l of C.LANGS) for (const k of C.KINDS) {
+    const all = walk(C.texts(l, k)).join(" ");
+    assert.doesNotMatch(all, /plan gratuito|free plan|gratuit|free listing|fichas gratuitas/i, "sin Plan Gratuito");
+    assert.doesNotMatch(all, /bilingüe|bilingual/i, "la miniweb bilingüe no está implementada");
+    assert.doesNotMatch(all, /\bcite\b|\bcitar|garantizamos (?!posiciones)|we guarantee/i, "sin promesas de cita ni garantías");
+    if (k === "persona") assert.doesNotMatch(all.replace(/condiciones completas[^.]*\.|full terms[^.]*\./gi, ""), /Directorio|Directory/, "persona: sin clasificación en el Directorio");
+    else assert.match(all, l === "es" ? /Prioridad en el Directorio/ : /Priority in the Directory/);
+  }
+});
+
 /* ---------------- QR y UTM (D2-bis) ---------------- */
 test("UTM del QR de la propuesta: exacto, genérico y sin datos del representante", () => {
   assert.equal(C.landingURL("es"), "https://podcastdelmigrante.com/miniweb?utm_source=centro_comercial&utm_medium=propuesta_pdf&utm_campaign=premium_sales_center&utm_content=v1");
