@@ -18,6 +18,7 @@
   /js/demo-premium-core.js (copia idéntica de js/demo-premium-core.js del sitio).
 */
 import * as PD from "/js/demo-premium-core.js";
+import { openGenerator, imageToBlob } from "/js/propuesta-puente.js";
 {
 const LOGO="/img/logo.png";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -66,7 +67,7 @@ p3:"Que te encuentren",p3s:"Visibilidad digital",p3l:["Optimización SEO del per
 s6t:"Tu inversión mensual",perMonth:"CAD / mes",t1:"Sin permanencia mínima",t2:"Mes 13 gratis después de completar 12 pagos elegibles",t3:"Miniweb empresarial y tarjeta digital en la misma suscripción",
 incT:"Todo lo que incluye",inc:["Miniweb personalizada para tu negocio","Fotografías de tu negocio, según la plantilla","Tu video de presentación, si nos lo proporcionas","Botón directo a WhatsApp, además de llamada y correo","Enlaces a tus redes sociales oficiales","Dos códigos QR: tu miniweb y tu contacto","Tarjeta digital vCard para guardar tu contacto","Estadísticas de las visitas y los clics de tu perfil"],
 s7k:"Cierre comercial",s7t:"{b}, lista para que la encuentren",s7l:"La miniweb y la tarjeta digital que acabas de ver, publicadas en el Directorio Empresarial de El Podcast del Migrante.",
-hire:"Quiero mi Miniweb Premium",hireNote:"Abre la página oficial de Miniweb Premium en una pestaña nueva. No envía datos de este negocio.",nextClient:"Terminar y atender al siguiente cliente",
+propBtn:"Generar propuesta",propNote:"Abre el Generador de propuestas en otra pestaña con los datos de esta demostración, sin volver a escribirlos. No se guarda nada.",propBlocked:"El navegador bloqueó la pestaña nueva. Permita las ventanas emergentes para este panel e inténtelo de nuevo.",hire:"Quiero mi Miniweb Premium",hireNote:"Abre la página oficial de Miniweb Premium en una pestaña nueva. No envía datos de este negocio.",nextClient:"Terminar y atender al siguiente cliente",
 cNote1:"Las estadísticas mostradas son simuladas. Los QR de la miniweb de ejemplo son ilustrativos; los del paso de tecnología usan datos ficticios.",cNote2:"El servicio facilita la presencia digital, pero no garantiza clientes, visitas, posicionamiento ni recomendaciones de plataformas de inteligencia artificial.",
 hTitle:"Representación del botón de contratación",hBody:"En el producto real, este botón lleva al formulario de registro con el plan Premium seleccionado.",hBody2:"En esta fase de diseño no se envía ninguna solicitud, no se crea ninguna cuenta y no se procesa ningún pago.",
 rTitle:"¿Reiniciar la demostración?",rBody:"Se borrarán los datos escritos, las fotos, el video cargado y los colores. La demostración vuelve al paso 1.",rYes:"Sí, reiniciar",rNo:"Cancelar",rDone:"Demostración reiniciada. Lista para el siguiente cliente.",
@@ -112,7 +113,7 @@ p3:"Get found",p3s:"Digital visibility",p3l:["Profile SEO optimisation","Ready f
 s6t:"Your monthly investment",perMonth:"CAD / month",t1:"No minimum commitment",t2:"Month 13 free after completing 12 eligible payments",t3:"Business mini website and digital card in the same subscription",
 incT:"Everything included",inc:["Mini website customised for your business","Photos of your business, per the template","Your presentation video, if you provide it","Direct WhatsApp button, plus call and email","Links to your official social media","Two QR codes: your mini website and your contact","vCard digital card to save your contact","Statistics on your profile visits and clicks"],
 s7k:"Closing",s7t:"{b}, ready to be found",s7l:"The mini website and digital card you just saw, published in the El Podcast del Migrante Business Directory.",
-hire:"I want my Premium mini website",hireNote:"Opens the official Premium Mini Website page in a new tab. It sends no data about this business.",nextClient:"Finish and serve the next client",
+propBtn:"Generate proposal",propNote:"Opens the Proposal Generator in another tab with this demo’s details, so nothing has to be typed again. Nothing is saved.",propBlocked:"The browser blocked the new tab. Allow pop-ups for this panel and try again.",hire:"I want my Premium mini website",hireNote:"Opens the official Premium Mini Website page in a new tab. It sends no data about this business.",nextClient:"Finish and serve the next client",
 cNote1:"Statistics shown are simulated. QR codes inside the sample mini website are illustrative; those in the Technology step use fictional data.",cNote2:"The service supports your digital presence but does not guarantee customers, visits, rankings or recommendations from AI platforms.",
 hTitle:"Sign-up button preview",hBody:"In the real product, this button opens the sign-up form with the Premium plan selected.",hBody2:"At this design stage no request is sent, no account is created and no payment is processed.",
 rTitle:"Reset the demo?",rBody:"Typed data, photos, the loaded video and colours will be cleared. The demo returns to step 1.",rYes:"Yes, reset",rNo:"Cancel",rDone:"Demo reset. Ready for the next client.",
@@ -452,6 +453,17 @@ document.addEventListener('click',e=>{
  const v=e.target.closest('[data-v]');if(v){setView(v.dataset.v);window.scrollTo(0,0);return}});
 $('#prev').addEventListener('click',()=>go(S.step-1));
 $('#next').addEventListener('click',()=>{if(S.step===1&&!S.chosen)applyTpl(S.tpl),renderAll();go(S.step+1)});
+/* =================== OT-005 C1: Generar propuesta (decisión D1-C) =================== */
+/* Solo se envían los datos que usa la propuesta. NO viajan la persona de
+   contacto, teléfonos, correos ni redes. Las imágenes propias se vuelven a
+   codificar (sin metadatos) y viajan como Blob por postMessage, nunca en la
+   URL. Ver /js/propuesta-puente.js. */
+function propPayload(){const f=F(),sh=S.share;
+ const blob=(u,type)=>u&&u.startsWith('blob:')?imageToBlob(u,{type}):Promise.resolve(null);
+ return Promise.all([blob(S.img.logo,'image/png'),blob(S.img.cover,'image/jpeg'),...S.gal.slice(0,3).map(g=>blob(g.src,'image/jpeg'))])
+  .then(([logo,cover,...gallery])=>({data:{lang:S.lang,tpl:S.tpl,name:f.bizName,activity:f.activity,city:f.city,desc:f.desc,services:f.svcs.slice(0,4),p:S.c.p,a:S.c.a,
+   share:sh?{cat:sh.cat,city:sh.city,sv:[...sh.sv]}:null,demoConsent:!!(sh&&sh.consent&&sh.url)},images:{logo,cover,gallery}}))}
+$('#btnProp').addEventListener('click',()=>openGenerator(propPayload,{onBlocked:()=>toast(t('propBlocked'))}));
 $('#btnHire').addEventListener('click',()=>window.open(PD.landingURL(S.lang,'enlace'),'_blank','noopener,noreferrer'));
 const askReset=()=>dialog(t('rTitle'),`<p>${esc(t('rBody'))}</p>`,[{label:t('rNo')},{label:t('rYes'),cls:'dark',fn:resetAll}]);
 $('#btnReset').addEventListener('click',askReset);$('#btnNext').addEventListener('click',askReset);
