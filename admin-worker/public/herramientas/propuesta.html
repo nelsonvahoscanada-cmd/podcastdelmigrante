@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Generador de Propuestas Comerciales · Panel</title>
+<link rel="icon" href="/img/logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/admin.css">
+<link rel="stylesheet" href="/css/herramientas-propuesta.css">
+</head>
+<body class="panel gp-body">
+<header class="topbar">
+  <img src="/img/logo.png" alt="" width="44" height="44">
+  <div>
+    <p class="topbar__kicker">El Podcast del Migrante · eRadio Global Corp.</p>
+    <p class="topbar__title">Panel de Perfiles Empresariales</p>
+  </div>
+  <nav class="topbar__nav" aria-label="Secciones del panel">
+    <a href="/">Estadísticas</a>
+    <a href="/solicitudes">Solicitudes</a>
+    <a href="/invitaciones">Invitaciones</a>
+    <a href="/facturacion">Facturación</a>
+    <a href="/herramientas/demo">Miniweb Live Demo</a>
+    <span class="topbar__group" role="group" aria-labelledby="navCom"><span class="topbar__glabel" id="navCom">Gestión comercial</span><a href="/herramientas">Centro de herramientas</a></span>
+  </nav>
+  <span class="topbar__badge">Privado</span>
+</header>
+
+<main class="gp">
+  <div class="gp-head">
+    <p class="gp-crumb"><a href="/herramientas">Centro de herramientas</a> <span aria-hidden="true">/</span> <span aria-current="page">Generador de propuestas</span></p>
+    <h1 class="gp-title">Generador de Propuestas Comerciales</h1>
+    <p class="gp-lead">Propuesta personalizada de seis páginas en tamaño carta, en español o inglés, lista para guardar como PDF o imprimir.</p>
+    <p class="gp-source" id="source" role="status" aria-live="polite">Preparando…</p>
+  </div>
+
+  <noscript><p class="status status--error">Esta herramienta necesita JavaScript activado en el navegador.</p></noscript>
+
+  <div class="gp-grid">
+    <form class="gp-form" id="form" autocomplete="off" novalidate>
+      <fieldset class="gp-box">
+        <legend class="gp-h2">1 · Cliente</legend>
+        <div class="gp-seg" role="radiogroup" aria-label="Tipo de cliente">
+          <label><input type="radio" name="kind" value="empresa" checked> Empresa</label>
+          <label><input type="radio" name="kind" value="persona"> Persona natural</label>
+        </div>
+        <p class="gp-hint" id="kindHint"></p>
+        <label class="gp-label" for="name" id="nameLbl">Nombre comercial</label>
+        <input class="gp-input" id="name" maxlength="60" required>
+        <p class="gp-err" id="nameErr" hidden></p>
+        <div class="gp-consentbox" id="consentBox">
+          <label><input type="checkbox" id="demoConsent"> El cliente autoriza incluir su nombre comercial en el enlace de demostración del QR (caduca en 7 días).</label>
+          <p class="gp-hint">Sin esta autorización, el QR lleva a la página oficial de Miniweb Premium. El enlace nunca incluye teléfonos, correos ni fotos.</p>
+        </div>
+        <label class="gp-label" for="tpl">Plantilla de actividad</label>
+        <select class="gp-input" id="tpl"></select>
+        <label class="gp-label" for="activity" id="actLbl">Actividad</label>
+        <input class="gp-input" id="activity" maxlength="80">
+        <label class="gp-label" for="city">Ciudad</label>
+        <input class="gp-input" id="city" maxlength="40" list="cities">
+        <datalist id="cities"></datalist>
+        <label class="gp-label" for="desc">Descripción breve</label>
+        <textarea class="gp-input" id="desc" rows="3" maxlength="320"></textarea>
+        <label class="gp-label" for="services">Servicios (uno por línea, hasta 4)</label>
+        <textarea class="gp-input" id="services" rows="4"></textarea>
+        <div class="gp-colors">
+          <label class="gp-label" for="cP">Color principal <input type="color" id="cP"></label>
+          <label class="gp-label" for="cA">Color de acento <input type="color" id="cA"></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="gp-box">
+        <legend class="gp-h2">2 · Imágenes (opcionales)</legend>
+        <p class="gp-hint">JPG, PNG o WebP. Se quedan en esta pestaña: no se suben ni se guardan, y se les quitan los metadatos (como la ubicación) antes de usarlas.</p>
+        <div class="gp-imgs" id="imgs"></div>
+        <p class="gp-consent">Pida autorización al prospecto antes de usar sus fotos o su logo.</p>
+      </fieldset>
+
+      <fieldset class="gp-box">
+        <legend class="gp-h2">3 · Representante comercial</legend>
+        <p class="gp-hint">Aparece en la portada y en la página de inversión. Solo en esta pestaña: no se guarda.</p>
+        <label class="gp-label" for="repNombre">Nombre y apellido</label>
+        <input class="gp-input" id="repNombre" maxlength="60" autocomplete="off">
+        <label class="gp-label" for="repCargo">Cargo (opcional)</label>
+        <input class="gp-input" id="repCargo" maxlength="60" autocomplete="off">
+        <div class="gp-two">
+          <div><label class="gp-label" for="repTelefono">Teléfono</label><input class="gp-input" id="repTelefono" type="tel" maxlength="20" autocomplete="off"><p class="gp-err" id="repTelefonoErr" hidden>Teléfono no válido.</p></div>
+          <div><label class="gp-label" for="repCorreo">Correo</label><input class="gp-input" id="repCorreo" type="email" maxlength="120" autocomplete="off"><p class="gp-err" id="repCorreoErr" hidden>Correo no válido.</p></div>
+        </div>
+      </fieldset>
+
+      <fieldset class="gp-box">
+        <legend class="gp-h2">4 · Documento</legend>
+        <div class="gp-seg" role="group" aria-label="Idioma del documento">
+          <button type="button" data-lang="es" aria-pressed="true">Español</button>
+          <button type="button" data-lang="en" aria-pressed="false">English</button>
+        </div>
+        <p class="gp-label">Páginas incluidas</p>
+        <ul class="gp-pages" id="pages"></ul>
+        <p class="gp-hint" id="pagesHint"></p>
+      </fieldset>
+
+      <section class="gp-box gp-out" aria-labelledby="outTitle">
+        <h2 class="gp-h2" id="outTitle">5 · Guardar o imprimir</h2>
+        <ul class="gp-issues" id="issues" aria-live="polite"></ul>
+        <div class="gp-actions">
+          <button type="button" class="btn btn--primary" id="btnPdf">Guardar como PDF</button>
+          <button type="button" class="btn btn--outline" id="btnPrint">Imprimir</button>
+        </div>
+        <details class="gp-help">
+          <summary>Cómo guardar y compartir el PDF en cada dispositivo</summary>
+          <ul>
+            <li><b>Computador (Chrome, Edge):</b> en el diálogo, elija «Guardar como PDF» como destino, tamaño Carta y márgenes «Ninguno». Active «Gráficos de fondo».</li>
+            <li><b>Computador (Safari):</b> elija «PDF» › «Guardar como PDF».</li>
+            <li><b>iPhone y iPad:</b> en «Opciones», tamaño Carta; luego toque Compartir › «Guardar en Archivos».</li>
+            <li><b>Android (Chrome):</b> en «Seleccionar impresora», elija «Guardar como PDF» y tamaño Carta.</li>
+            <li>Para enviarlo, comparta el archivo guardado desde su dispositivo (correo, WhatsApp, Archivos). Esta herramienta no envía ni comparte archivos por sí misma.</li>
+          </ul>
+        </details>
+        <p class="gp-privacy">Los datos de esta propuesta solo existen en esta pestaña: no se envían a ningún servidor ni se guardan. Al cerrarla o pulsar «Borrar datos» se eliminan. Entregue el PDF solo al prospecto y elimínelo de su dispositivo cuando ya no lo necesite.</p>
+        <button type="button" class="btn btn--outline gp-clear" id="btnClear">Borrar datos</button>
+      </section>
+    </form>
+
+    <section class="gp-preview" aria-labelledby="prevTitle">
+      <div class="gp-prevhead">
+        <h2 class="gp-h2" id="prevTitle">Vista previa</h2>
+        <span class="gp-chip" id="prevInfo"></span>
+      </div>
+      <div class="gp-doc" id="doc"></div>
+    </section>
+  </div>
+</main>
+
+<p class="gp-toast" id="toast" role="status" aria-live="polite"></p>
+
+<script src="/js/vendor/qrcode-generator.js"></script>
+<script type="module" src="/js/herramientas-propuesta.js"></script>
+</body>
+</html>

@@ -85,10 +85,11 @@ export const TOOLS = Object.freeze([
     note: "Se genera en el paso 4 «Tecnología» de Miniweb Live Demo, con autorización del empresario",
   },
   {
-    id: "prop", st: "plan", icon: "prop",
+    id: "prop", st: "ok", icon: "prop",
     title: "Generador de propuestas comerciales",
-    desc: "Propuesta en PDF tamaño carta, en español o inglés, con los datos de Miniweb Live Demo: miniweb, tarjeta digital, QR, inversión y tarjeta física.",
-    note: "Planificada · siguiente fase (Fase C), diseño ya aprobado",
+    desc: "Propuesta en PDF tamaño carta, en español o inglés, para empresas y personas naturales: miniweb, tarjeta digital, QR, inversión y tarjeta física.",
+    note: "Se abre vacío o desde el paso 7 de Miniweb Live Demo con sus datos, sin volver a escribirlos",
+    action: { kind: "link", href: "/herramientas/propuesta", label: "Abrir generador" },
   },
   {
     id: "calc", st: "plan", icon: "calc",

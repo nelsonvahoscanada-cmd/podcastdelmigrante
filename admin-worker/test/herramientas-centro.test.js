@@ -66,8 +66,8 @@ test("catálogo: estados válidos, ids únicos y acciones solo en herramientas d
     if (t.st !== "ok") assert.equal(t.action, undefined, `${t.id}: una herramienta no disponible no tiene botón`);
     if (t.action?.kind === "link") assert.ok(existsSync(new URL("../public" + t.action.href + ".html", import.meta.url)), t.action.href);
   }
-  assert.deepEqual(TOOLS.filter((t) => t.st === "ok").map((t) => t.id), ["landing", "qr", "demo", "phone"]);
-  assert.equal(TOOLS.find((t) => t.id === "prop").st, "plan", "el Generador sigue planificado hasta su fase");
+  assert.deepEqual(TOOLS.filter((t) => t.st === "ok").map((t) => t.id), ["landing", "qr", "demo", "phone", "prop"]);
+  assert.equal(TOOLS.find((t) => t.id === "prop").action.href, "/herramientas/propuesta", "Generador de propuestas (OT-005 C1)");
   assert.equal(TOOLS.find((t) => t.id === "calc").st, "plan");
 });
 
