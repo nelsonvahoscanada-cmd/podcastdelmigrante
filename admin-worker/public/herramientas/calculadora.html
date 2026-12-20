@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Calculadora comercial · Panel</title>
+<link rel="icon" href="/img/logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/admin.css">
+<link rel="stylesheet" href="/css/herramientas-calculadora.css">
+</head>
+<body class="panel cc-body">
+<header class="topbar">
+  <img src="/img/logo.png" alt="" width="44" height="44">
+  <div>
+    <p class="topbar__kicker">El Podcast del Migrante · eRadio Global Corp.</p>
+    <p class="topbar__title">Panel de Perfiles Empresariales</p>
+  </div>
+  <nav class="topbar__nav" aria-label="Secciones del panel">
+    <a href="/">Estadísticas</a>
+    <a href="/solicitudes">Solicitudes</a>
+    <a href="/invitaciones">Invitaciones</a>
+    <a href="/facturacion">Facturación</a>
+    <a href="/herramientas/demo">Miniweb Live Demo</a>
+    <span class="topbar__group" role="group" aria-labelledby="navCom"><span class="topbar__glabel" id="navCom">Gestión comercial</span><a href="/herramientas">Centro de herramientas</a></span>
+  </nav>
+  <span class="topbar__badge">Privado</span>
+</header>
+
+<main class="cc" id="main">
+  <div class="cc-head">
+    <div>
+      <p class="cc-crumb"><a href="/herramientas" data-t="crumbHome">Centro de Herramientas</a> <span aria-hidden="true">/</span> <span aria-current="page" data-t="crumbHere">Calculadora comercial</span></p>
+      <h1 class="cc-title" data-t="title">Calculadora comercial</h1>
+    </div>
+    <div class="cc-seg cc-langs" role="group" aria-label="Idioma / Language">
+      <button type="button" data-lang="es" aria-pressed="true">ES</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+  <p class="cc-lead" data-t="lead">Dos simuladores independientes: la inversión del cliente en el Perfil Empresarial Premium y las comisiones estimadas de un representante. Todo se calcula en este dispositivo; nada se guarda ni se envía.</p>
+  <p class="cc-band" data-t="band">Simulador independiente · Sin acceso a registros financieros, clientes ni datos personales · Nada se guarda ni se envía</p>
+  <p class="cc-hint" id="cc-ready">Preparando…</p>
+  <noscript><p class="status status--error">Esta herramienta necesita JavaScript activado en el navegador.</p></noscript>
+
+  <div class="cc-tabs" role="tablist" aria-label="Módulos">
+    <button type="button" class="cc-tab" role="tab" id="tab-a" aria-controls="mod-a" aria-selected="true" data-mod="a"><span data-t="tabA">A · Calculadora de inversión</span><small data-t="tabAs">Empresas, profesionales y personas</small></button>
+    <button type="button" class="cc-tab" role="tab" id="tab-b" aria-controls="mod-b" aria-selected="false" tabindex="-1" data-mod="b"><span data-t="tabB">B · Simulador de comisiones</span><small data-t="tabBs">Futuros representantes</small></button>
+  </div>
+
+  <div class="cc-actions">
+    <button type="button" class="cc-btn cc-btn--pri" id="btn-present"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span data-t="present">Modo presentación</span></button>
+    <button type="button" class="cc-btn cc-btn--viv" id="btn-live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><circle cx="12" cy="18" r="1"/></svg><span data-t="live">Modo TikTok Live</span></button>
+    <button type="button" class="cc-btn" id="btn-pdf" aria-describedby="pdf-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/></svg><span data-t="pdf">Exportar PDF</span></button>
+    <button type="button" class="cc-btn" id="btn-img"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 15l3-3 2 2 3-4"/></svg><span data-t="img">Imagen vertical</span></button>
+  </div>
+  <p class="cc-hint" id="pdf-hint" data-t="pdfHint">En el diálogo de impresión elija «Guardar como PDF» y el tamaño Carta.</p>
+
+  <!-- ===================== MÓDULO A ===================== -->
+  <section id="mod-a" role="tabpanel" aria-labelledby="tab-a">
+    <div class="cc-grid">
+      <form class="cc-form" id="form-a" autocomplete="off" novalidate>
+        <fieldset class="cc-box">
+          <legend data-t="aPeriod">Período de la proyección</legend>
+          <div class="cc-seg" id="a-periods" role="group" aria-labelledby="a-periods-l"></div>
+          <span class="cc-sr" id="a-periods-l" data-t="aPeriod">Período de la proyección</span>
+          <label class="cc-lbl" for="a-custom"><span data-t="aCustom">Otro período (meses)</span></label>
+          <input class="cc-in" id="a-custom" type="number" min="1" max="60" step="1" inputmode="numeric" placeholder="1 – 60">
+          <p class="cc-hint" data-t="aPeriodHint">Es una proyección de referencia, no un compromiso de permanencia: no hay permanencia mínima.</p>
+        </fieldset>
+        <fieldset class="cc-box">
+          <legend class="cc-sr" data-t="aRec">Simular recuperación de la inversión (opcional)</legend>
+          <label class="cc-switch"><input type="checkbox" id="a-rec"> <span data-t="aRec">Simular recuperación de la inversión (opcional)</span></label>
+          <div id="a-rec-body" hidden>
+            <label class="cc-lbl" for="a-ticket"><span data-t="aTicket">Venta promedio por cliente (CAD)</span></label>
+            <input class="cc-in" id="a-ticket" type="number" min="0" step="0.01" inputmode="decimal" value="80">
+            <label class="cc-lbl" for="a-margin"><span data-t="aMargin">Margen de ganancia</span><output id="a-margin-o">30 %</output></label>
+            <input class="cc-rng" id="a-margin" type="range" min="1" max="100" step="1" value="30">
+            <p class="cc-hint" data-t="aMarginHint">Lo que realmente le queda al negocio de cada venta, después de sus costos.</p>
+            <label class="cc-lbl" for="a-extra"><span data-t="aExtra">Clientes adicionales estimados por mes</span><output id="a-extra-o">2</output></label>
+            <input class="cc-rng" id="a-extra" type="range" min="0" max="20" step="0.5" value="2">
+            <p class="cc-hint" data-t="aExtraHint">Supuesto del propio negocio. Use un valor prudente.</p>
+          </div>
+        </fieldset>
+      </form>
+      <div class="cc-res" id="res-a" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- ===================== MÓDULO B ===================== -->
+  <section id="mod-b" role="tabpanel" aria-labelledby="tab-b" hidden>
+    <div class="cc-grid">
+      <form class="cc-form" id="form-b" autocomplete="off" novalidate>
+        <fieldset class="cc-box">
+          <legend data-t="bScen">Escenario de partida</legend>
+          <div class="cc-seg" id="b-scen" role="group" aria-labelledby="b-scen-l"></div>
+          <span class="cc-sr" id="b-scen-l" data-t="bScen">Escenario de partida</span>
+          <p class="cc-hint" data-t="bScenHint">Escenarios hipotéticos y editables. No son metas, cuotas ni promesas, ni sustituyen las metas comerciales oficiales.</p>
+        </fieldset>
+        <fieldset class="cc-box">
+          <legend data-t="bActivity">Actividad</legend>
+          <label class="cc-lbl" for="b-hours"><span data-t="bHours">Horas de dedicación al día</span><output id="b-hours-o"></output></label>
+          <input class="cc-rng" id="b-hours" type="range" min="0.5" max="12" step="0.5">
+          <p class="cc-hint" data-t="bHoursHint">Las horas de dedicación no garantizan ventas.</p>
+          <label class="cc-lbl" for="b-prosp"><span data-t="bProsp">Prospectos contactados al día</span><output id="b-prosp-o"></output></label>
+          <input class="cc-rng" id="b-prosp" type="range" min="1" max="60" step="1">
+          <label class="cc-lbl" for="b-sales"><span data-t="bSales">Ventas al día (promedio)</span><output id="b-sales-o"></output></label>
+          <input class="cc-rng" id="b-sales" type="range" min="0" max="5" step="0.05" aria-describedby="b-sales-h b-err">
+          <p class="cc-hint" id="b-sales-h"></p>
+          <label class="cc-lbl" for="b-days"><span data-t="bDays">Días de actividad al mes</span><output id="b-days-o"></output></label>
+          <input class="cc-rng" id="b-days" type="range" min="1" max="31" step="1">
+        </fieldset>
+        <fieldset class="cc-box">
+          <legend data-t="bPortfolio">Cartera y período</legend>
+          <label class="cc-lbl" for="b-ret"><span data-t="bRet">Retención mensual de clientes</span><output id="b-ret-o"></output></label>
+          <input class="cc-rng" id="b-ret" type="range" min="50" max="100" step="1">
+          <p class="cc-hint" data-t="bRetHint">Porcentaje de clientes que siguen activos de un mes al siguiente. El resto se da de baja.</p>
+          <p class="cc-lbl" id="b-months-l"><span data-t="bMonths">Período de proyección</span></p>
+          <div class="cc-seg" id="b-months" role="group" aria-labelledby="b-months-l"></div>
+        </fieldset>
+        <p class="cc-err" id="b-err" role="alert" hidden></p>
+      </form>
+      <div class="cc-res" id="res-b" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<div class="cc-pbar"><button type="button" class="cc-btn cc-btn--pri" id="btn-present-exit"><span data-t="exitPresent">Salir de la presentación (Esc)</span></button></div>
+
+<!-- ===================== TikTok Live 9:16 ===================== -->
+<div class="cc-live" id="live" hidden role="dialog" aria-modal="true" aria-label="TikTok Live">
+  <div class="cc-live__stage" id="live-stage"></div>
+  <aside class="cc-live__ctl" id="live-ctl"></aside>
+</div>
+
+<p class="cc-toast" id="cc-toast" role="status" hidden></p>
+<div class="cc-print" id="cc-print" aria-hidden="true"></div>
+
+<script type="module" src="/js/herramientas-calculadora.js"></script>
+</body>
+</html>

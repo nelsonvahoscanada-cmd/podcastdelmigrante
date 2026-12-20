@@ -1,0 +1,613 @@
+/* =========================================================================
+  herramientas-calculadora.js — Calculadora Comercial (OT-005, Fase C2.2).
+  Herramienta PRIVADA del panel: admin.podcastdelmigrante.com/herramientas/calculadora
+
+  Módulo A · Calculadora de inversión del cliente (Perfil Empresarial Premium).
+  Módulo B · Simulador de comisiones de representantes (hipotético).
+  Modo presentación, modo TikTok Live 9:16, PDF carta (impresión del
+  navegador) e imagen PNG 1080 × 1920 dibujada en un lienzo.
+
+  - Simulador independiente: no lee ni escribe registros financieros,
+    clientes, perfiles ni datos personales. Sin red (CSP connect-src 'none'),
+    sin cookies ni almacenamiento: los valores solo viven en memoria y se
+    pierden al cerrar la pestaña.
+  - Sin HTML construido con texto: todo se crea con nodos DOM y textContent.
+  - Advertencias obligatorias en pantalla, PDF, imagen y modo TikTok Live.
+========================================================================= */
+import * as C from "./calculadora-core.js";
+import { T } from "./calculadora-textos.js";
+
+const LOGO = "/img/logo.png";
+const B_MONTHS = [3, 6, 12, 24];
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+/* ---------------------------------------------------------------- */
+/* Estado (solo memoria)                                              */
+/* ---------------------------------------------------------------- */
+const S = {
+  lang: "es", mod: "a",
+  a: { months: 12, rec: false, ticket: 80, margin: 30, extra: 2 },
+  b: { scenario: "moderado", months: 12, ...C.SCENARIOS.moderado },
+};
+
+const t = (k, v = {}) => String(T[S.lang][k] ?? T.es[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => (x in v ? v[x] : ""));
+const money = (c, d) => C.money(c, S.lang, d === undefined ? {} : { decimals: d });
+const nf = (v, d = 0) => C.number(v, S.lang, d);
+const nfa = (v) => nf(v, v % 1 ? 1 : 0);
+const pct = (v, d = 0) => t("pct", { n: nf(v, d) });
+const unit = (n) => (n === 1 ? t("month") : t("months"));
+
+/* ---------------------------------------------------------------- */
+/* Construcción de nodos (sin innerHTML)                              */
+/* ---------------------------------------------------------------- */
+function put(e, kids) {
+  for (const k of kids.flat(Infinity)) {
+    if (k === null || k === undefined || k === false || k === "") continue;
+    e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  }
+  return e;
+}
+function setAttrs(e, props) {
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") e.setAttribute("class", v);
+    else if (k === "text") e.textContent = v;
+    else e.setAttribute(k, v === true ? "" : String(v));
+  }
+  return e;
+}
+/* Sustituye el contenido de un nodo; admite listas y omite null/false. */
+const fill = (e, ...kids) => { e.replaceChildren(); return put(e, kids); };
+const h = (tag, props, ...kids) => put(setAttrs(document.createElement(tag), props), kids);
+const SVGNS = "http://www.w3.org/2000/svg";
+const s = (tag, props, ...kids) => put(setAttrs(document.createElementNS(SVGNS, tag), props), kids);
+const fx = (n) => n.toFixed(1);
+
+/* ---------------------------------------------------------------- */
+/* Gráficas SVG                                                       */
+/* ---------------------------------------------------------------- */
+function niceMax(v) {
+  if (!(v > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const k of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (k * p >= v) return k * p;
+  return 10 * p;
+}
+
+/* Barras (comisión mensual) + línea (cartera activa) con eje secundario. */
+function chartB(sim, { w = 640, h: H = 270 } = {}) {
+  const pad = { l: 64, r: 52, t: 16, b: 30 };
+  const iw = w - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const n = sim.rows.length;
+  const maxC = niceMax(Math.max(...sim.rows.map((r) => r.commissionCents)) / 100);
+  const maxA = niceMax(Math.max(...sim.rows.map((r) => r.active)));
+  const bw = iw / n;
+  const g = [];
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ih - (ih * i) / 4;
+    g.push(s("line", { x1: pad.l, x2: w - pad.r, y1: y, y2: y, stroke: "#e6e8dc" }));
+    g.push(s("text", { x: pad.l - 8, y: y + 4, "font-size": 11, "text-anchor": "end", fill: "#4a4d42" }, money(((maxC * i) / 4) * 100, 0)));
+    g.push(s("text", { x: w - pad.r + 8, y: y + 4, "font-size": 11, fill: "#4a4d42" }, nf((maxA * i) / 4)));
+  }
+  const step = n > 12 ? 3 : 1;
+  sim.rows.forEach((r, i) => {
+    const bh = (r.commissionCents / 100 / maxC) * ih;
+    g.push(s("rect", { x: fx(pad.l + i * bw + bw * 0.16), y: fx(pad.t + ih - bh), width: fx(bw * 0.68), height: fx(bh), rx: 2, fill: "#6f9a03" },
+      s("title", null, `${t("thM")} ${r.month}: ${money(r.commissionCents)}`)));
+    if ((r.month - 1) % step === 0 || r.month === n) g.push(s("text", { x: fx(pad.l + i * bw + bw / 2), y: H - 10, "font-size": 11, "text-anchor": "middle", fill: "#4a4d42" }, r.month));
+  });
+  const X = (i) => fx(pad.l + i * bw + bw / 2), Y = (r) => fx(pad.t + ih - (r.active / maxA) * ih);
+  g.push(s("polyline", { points: sim.rows.map((r, i) => `${X(i)},${Y(r)}`).join(" "), fill: "none", stroke: "#0b0b0b", "stroke-width": 2.5, "stroke-linejoin": "round" }));
+  sim.rows.forEach((r, i) => g.push(s("circle", { cx: X(i), cy: Y(r), r: 3, fill: "#0b0b0b" })));
+  return s("svg", { class: "cc-chart", viewBox: `0 0 ${w} ${H}`, role: "img", "aria-label": t("chB") }, g);
+}
+
+/* Dos líneas: inversión acumulada frente a ganancia estimada acumulada (A). */
+function chartRec(rec, { w = 640, h: H = 250 } = {}) {
+  const pad = { l: 70, r: 16, t: 14, b: 30 };
+  const iw = w - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const n = rec.rows.length;
+  const max = niceMax(Math.max(...rec.rows.map((r) => Math.max(r.cumCostCents, r.cumGainCents))) / 100);
+  const X = (i) => pad.l + (n === 1 ? iw / 2 : (iw * i) / (n - 1));
+  const Y = (c) => pad.t + ih - (c / 100 / max) * ih;
+  const g = [];
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ih - (ih * i) / 4;
+    g.push(s("line", { x1: pad.l, x2: w - pad.r, y1: y, y2: y, stroke: "#e6e8dc" }));
+    g.push(s("text", { x: pad.l - 8, y: y + 4, "font-size": 11, "text-anchor": "end", fill: "#4a4d42" }, money(((max * i) / 4) * 100, 0)));
+  }
+  const line = (k, col, dash) => s("polyline", { points: rec.rows.map((r, i) => `${fx(X(i))},${fx(Y(r[k]))}`).join(" "), fill: "none", stroke: col, "stroke-width": 3, "stroke-dasharray": dash ? "6 5" : null, "stroke-linejoin": "round" });
+  g.push(line("cumCostCents", "#0b0b0b", true), line("cumGainCents", "#6f9a03", false));
+  const step = n > 12 ? 3 : 1;
+  rec.rows.forEach((r, i) => {
+    if (i % step === 0 || i === n - 1) g.push(s("text", { x: fx(X(i)), y: H - 10, "font-size": 11, "text-anchor": "middle", fill: "#4a4d42" }, r.month));
+  });
+  if (rec.breakEvenMonth) {
+    const i = rec.breakEvenMonth - 1;
+    g.push(s("circle", { cx: fx(X(i)), cy: fx(Y(rec.rows[i].cumGainCents)), r: 6, fill: "#8fc408", stroke: "#0b0b0b", "stroke-width": 2 }));
+  }
+  return s("svg", { class: "cc-chart", viewBox: `0 0 ${w} ${H}`, role: "img", "aria-label": t("rChart") }, g);
+}
+
+const legend = (items) => h("div", { class: "cc-legend" }, items.map(([cls, txt]) => h("span", null, h("i", { class: cls }), txt)));
+const warn = (strong, text, extra = "") => h("div", { class: "cc-warn " + extra }, h("strong", null, strong), text);
+
+/* ---------------------------------------------------------------- */
+/* Módulo A · Inversión                                               */
+/* ---------------------------------------------------------------- */
+function aData() {
+  const inv = C.investment(S.a.months);
+  const profit = C.profitPerClient({ ticket: S.a.ticket, marginPct: S.a.margin });
+  const rec = S.a.rec ? C.recovery({ profitCents: profit, extraClientsPerMonth: S.a.extra, months: S.a.months }) : null;
+  return { inv, profit, rec };
+}
+
+const kpi = (l, v, sub = "", cls = "") => h("div", { class: "cc-kpi " + cls }, h("div", { class: "cc-kpi__l" }, l), h("div", { class: "cc-kpi__v" }, v), sub ? h("div", { class: "cc-kpi__s" }, sub) : null);
+const badge = (txt) => h("span", { class: "cc-badge" }, txt);
+
+function table(heads, rows, rowClass = () => "") {
+  return h("div", { class: "cc-tblwrap" }, h("table", { class: "cc-tbl" },
+    h("thead", null, h("tr", null, heads.map((x) => h("th", { scope: "col" }, x)))),
+    h("tbody", null, rows.map((cells, i) => h("tr", { class: rowClass(i) || null }, cells.map((c) => h("td", null, c)))))));
+}
+
+function periodTable(sel) {
+  const ps = C.STANDARD_PERIODS.includes(sel) ? C.STANDARD_PERIODS : [...C.STANDARD_PERIODS, sel].sort((x, y) => x - y);
+  const list = C.investmentTable(ps);
+  return table(
+    [t("thPeriod"), t("thPaid"), t("thFree"), t("thTotal"), t("thAvg"), t("thDaily")],
+    list.map((i) => [`${i.months} ${unit(i.months)}`, i.paidMonths, i.freeMonths ? badge(t("yes")) : t("no"), money(i.totalCents), money(i.avgMonthlyCents), money(i.dailyCents)]),
+    (k) => (list[k].months === sel ? "is-sel" : ""));
+}
+
+function aKpis(inv) {
+  return [
+    kpi(t("kTotal", { n: inv.months, u: unit(inv.months) }), money(inv.totalCents), [t("kPaid", { p: inv.paidMonths }), inv.freeMonths ? [" · ", badge(t("kFreeBadge"))] : null], "cc-kpi--hero"),
+    kpi(t("kDaily"), money(inv.dailyCents), t("kDailyS", { d: inv.days })),
+    kpi(t("kAvg"), money(inv.avgMonthlyCents), t("kAvgS")),
+    kpi(t("k13"), inv.freeMonths ? t("k13v") : t("k13pend"), inv.freeMonths ? t("k13yes") : t("k13no"), "cc-kpi--soft"),
+  ];
+}
+
+function recKpis(rec) {
+  return [
+    kpi(t("rProfit"), money(rec.profitCents), t("rProfitS")),
+    kpi(t("rCover"), rec.clientsToCover === null ? "—" : nf(rec.clientsToCover), t("rCoverS"), "cc-kpi--soft"),
+    kpi(t("rBreak"), rec.breakEvenMonth ? t("rBreakV", { m: rec.breakEvenMonth }) : t("rBreakNo"), t("rBreakS")),
+    kpi(t("rNet"), money(rec.totalNetCents), t("rNetS")),
+  ];
+}
+
+const cmpRow = (l, v) => h("div", { class: "cc-cmp__r" }, h("span", null, l), h("b", null, v));
+
+function recScenarios(profit) {
+  const opts = [["rHalf", S.a.extra / 2], ["rYours", S.a.extra], ["rDouble", S.a.extra * 2]];
+  return h("div", { class: "cc-cmp" }, opts.map(([k, c]) => {
+    const r = C.recovery({ profitCents: profit, extraClientsPerMonth: c, months: S.a.months });
+    return h("div", { class: "cc-cmp__c" + (k === "rYours" ? " is-cur" : "") },
+      h("div", { class: "cc-cmp__t" }, t(k)),
+      cmpRow(t("rClients"), nf(c, c % 1 ? 1 : 0)),
+      cmpRow(t("rGain"), money(r.totalGainCents)),
+      cmpRow(t("rRes"), money(r.totalNetCents)),
+      cmpRow(t("rBk"), r.breakEvenMonth ? t("rBreakV", { m: r.breakEvenMonth }) : t("rBreakNo")));
+  }));
+}
+
+function renderA() {
+  const { inv, profit, rec } = aData();
+  fill($("#res-a"),
+    h("div", { class: "cc-kpis" }, aKpis(inv)),
+    h("div", { class: "cc-card" }, h("h2", { class: "cc-h2" }, t("tPeriods")), periodTable(inv.months), h("p", { class: "cc-note" }, t("aNote"))),
+    rec ? h("div", { class: "cc-card" },
+      h("h2", { class: "cc-h2" }, t("rTitle")),
+      h("div", { class: "cc-kpis" }, recKpis(rec)),
+      h("h3", { class: "cc-h3" }, t("rChart")), chartRec(rec),
+      legend([["l2", t("lgInv")], ["l1", t("lgGain")]]),
+      h("h3", { class: "cc-h3" }, t("rScen")), recScenarios(profit)) : null,
+    warn(t("aWarn"), t("aWarnT")));
+}
+
+/* ---------------------------------------------------------------- */
+/* Módulo B · Comisiones (hipotético)                                 */
+/* ---------------------------------------------------------------- */
+const simOf = (p) => C.simulate({ ...p, months: S.b.months });
+
+function salesHint() {
+  const v = S.b.salesPerDay;
+  if (!(v > 0)) return t("salesNone");
+  if (v < 1) return t("salesEvery", { d: nfa(1 / v) });
+  return t("salesPerWeek", { n: nfa(v * 5) });
+}
+
+function bKpis(sim) {
+  const m = sim.months;
+  return [
+    kpi(t("kComm", { t: m }), money(sim.monthlyCommissionEndCents), t("kCommS"), "cc-kpi--hero"),
+    kpi(t("kCum"), money(sim.cumCommissionCents), t("kCumS", { t: m }), "cc-kpi--soft"),
+    kpi(t("kPort", { t: m }), t("clientsApprox", { n: nf(C.clients(sim.activeEnd)) }), t("kPortS", { c: nf(C.clients(sim.totalNew)), b: nf(C.clients(sim.totalChurn)) })),
+    kpi(t("kNew"), t("clientsApprox", { n: nfa(sim.newPerMonth) }), t("kNewS")),
+    kpi(t("kHours"), nfa(sim.hoursPerMonth) + " h", t("kHoursS", { h: nfa(sim.inputs.hoursPerDay), d: sim.inputs.activeDays })),
+    kpi(t("kRate"), sim.closeRate ? pct(sim.closeRate * 100, 1) : "—", sim.prospectsPerSale ? t("kRateS", { p: nfa(sim.prospectsPerSale) }) : t("kRateNone")),
+  ];
+}
+
+function bCompare({ forPrint = false } = {}) {
+  const list = C.SCENARIO_KEYS.map((k) => ({ k: "sc_" + k, id: k, p: C.SCENARIOS[k] }));
+  const all = S.b.scenario === "custom" ? [{ k: "cmpCur", p: S.b }, ...list] : list;
+  return h("div", { class: "cc-cmp" }, all.map((o) => {
+    const r = simOf(o.p);
+    const isCur = o.id ? o.id === S.b.scenario : true;
+    return h("div", { class: "cc-cmp__c" + (isCur ? " is-cur" : "") },
+      h("div", { class: "cc-cmp__t" }, h("span", null, t(o.k)), isCur ? badge("✓") : null),
+      cmpRow(t("bSales"), nf(o.p.salesPerDay, 2)),
+      cmpRow(t("bRet"), pct(o.p.retentionPct)),
+      cmpRow(t("cNew"), "≈ " + nfa(r.newPerMonth)),
+      cmpRow(t("cPort"), "≈ " + nf(C.clients(r.activeEnd))),
+      cmpRow(t("cComm", { t: r.months }), money(r.monthlyCommissionEndCents)),
+      cmpRow(t("cCum"), money(r.cumCommissionCents)),
+      o.id && !isCur && !forPrint ? h("button", { type: "button", class: "cc-btn cc-adm", "data-use": o.id }, t("cmpUse")) : null);
+  }));
+}
+
+function bDetail(sim) {
+  return table(
+    [t("thM"), t("thNew"), t("thChurn"), t("thActive"), t("thFreeM"), t("thPaying"), t("thColl"), t("thComm"), t("thCum")],
+    sim.rows.map((r) => [r.month, nf(r.newClients, 1), nf(r.churn, 1), nf(r.active, 1), nf(r.inFreeMonth, 1), nf(r.paying, 1), money(r.collectedCents), money(r.commissionCents), money(r.cumCommissionCents)]));
+}
+
+function renderB() {
+  const errs = C.validateSim(S.b);
+  const errEl = $("#b-err");
+  const salesBad = errs.includes("salesGtProspects");
+  $("#b-sales").setAttribute("aria-invalid", String(salesBad));
+  if (errs.length) {
+    errEl.hidden = false; errEl.textContent = salesBad ? t("errSales") : t("errGeneric");
+    fill($("#res-b"), warn(t("bWarn"), errEl.textContent));
+    return;
+  }
+  errEl.hidden = true;
+  const sim = simOf(S.b);
+  fill($("#res-b"),
+    warn(t("bWarn"), t("bWarnT")),
+    h("div", { class: "cc-legal cc-adm" }, t("legal")),
+    h("div", { class: "cc-kpis" }, bKpis(sim)),
+    h("div", { class: "cc-card" }, h("h2", { class: "cc-h2" }, t("chB")), chartB(sim), legend([["l1", t("lgComm")], ["l2", t("lgPort")]])),
+    h("div", { class: "cc-card" }, h("h2", { class: "cc-h2" }, t("cmpB", { t: sim.months })), bCompare()),
+    h("p", { class: "cc-rules" }, t("bRules")),
+    h("details", { class: "cc-card cc-adm" }, h("summary", null, t("det")), bDetail(sim), h("p", { class: "cc-note" }, t("bNote"))));
+}
+
+/* ---------------------------------------------------------------- */
+/* Formularios                                                        */
+/* ---------------------------------------------------------------- */
+function segButtons(box, items, cur, attr) {
+  fill(box, items.map(([v, l]) => h("button", { type: "button", ["data-" + attr]: v, "aria-pressed": String(String(v) === String(cur)) }, l)));
+}
+
+function syncFormA() {
+  segButtons($("#a-periods"), C.STANDARD_PERIODS.map((n) => [n, `${n} ${unit(n)}`]), S.a.months, "per");
+  const custom = $("#a-custom");
+  if (document.activeElement !== custom) custom.value = C.STANDARD_PERIODS.includes(S.a.months) ? "" : S.a.months;
+  $("#a-rec").checked = S.a.rec; $("#a-rec-body").hidden = !S.a.rec;
+  $("#a-margin-o").textContent = pct(S.a.margin);
+  $("#a-extra-o").textContent = nfa(S.a.extra);
+}
+
+function syncFormB() {
+  segButtons($("#b-scen"), [...C.SCENARIO_KEYS.map((k) => [k, t("sc_" + k)]), ["custom", t("sc_custom")]], S.b.scenario, "scen");
+  $("#b-scen [data-scen=custom]").disabled = S.b.scenario !== "custom";
+  segButtons($("#b-months"), B_MONTHS.map((n) => [n, `${n} ${unit(n)}`]), S.b.months, "bm");
+  const set = (id, v, txt) => { if (document.activeElement !== $(id)) $(id).value = v; $(id + "-o").textContent = txt; };
+  set("#b-hours", S.b.hoursPerDay, nfa(S.b.hoursPerDay) + " h");
+  set("#b-prosp", S.b.prospectsPerDay, nf(S.b.prospectsPerDay));
+  set("#b-sales", S.b.salesPerDay, nf(S.b.salesPerDay, 2));
+  set("#b-days", S.b.activeDays, nf(S.b.activeDays));
+  set("#b-ret", S.b.retentionPct, pct(S.b.retentionPct));
+  $("#b-sales-h").textContent = salesHint();
+}
+
+function applyI18n() {
+  document.documentElement.lang = S.lang;
+  $$("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
+  $$("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === S.lang)));
+  document.title = `${t("title")} · Panel`;
+}
+
+function renderAll() {
+  applyI18n(); syncFormA(); syncFormB(); renderA(); renderB();
+  if (!$("#live").hidden) renderLive();
+}
+
+function setMod(m) {
+  S.mod = m;
+  $$(".cc-tab").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.mod === m)); b.tabIndex = b.dataset.mod === m ? 0 : -1; });
+  $("#mod-a").hidden = m !== "a"; $("#mod-b").hidden = m !== "b";
+  if (!$("#live").hidden) renderLive();
+}
+
+/* ---------------------------------------------------------------- */
+/* TikTok Live: los mismos datos alimentan la pantalla y la imagen     */
+/* ---------------------------------------------------------------- */
+function liveData() {
+  if (S.mod === "b") {
+    const sim = simOf(S.b);
+    const summ = `${nf(S.b.salesPerDay, 2)} ${S.lang === "en" ? "sales/day" : "ventas/día"} · ${S.b.activeDays} ${S.lang === "en" ? "days" : "días"} · ${pct(S.b.retentionPct)}`;
+    return {
+      title: t("liveTitleB"), sub: t("liveSubB", { s: summ }),
+      big: { l: t("liveBigB", { t: sim.months }), v: money(sim.monthlyCommissionEndCents), s: t("liveBigBs", { n: nf(C.clients(sim.activeEnd)) }) },
+      ks: [
+        { l: t("liveK1B"), v: "≈ " + nfa(sim.newPerMonth) },
+        { l: t("liveK2B", { t: sim.months }), v: money(sim.cumCommissionCents, 0) },
+        { l: t("liveK3B"), v: sim.closeRate ? pct(sim.closeRate * 100, 1) : "—" },
+        { l: t("liveK4B"), v: pct(S.b.retentionPct) },
+      ],
+      chartL: t("liveChartB"), bars: sim.rows.map((r) => r.commissionCents), barLabels: sim.rows.map((r) => r.month), muted: sim.rows.map(() => false),
+      warnH: t("liveWarnBh"), warn: t("liveWarnB"), valid: !C.validateSim(S.b).length,
+    };
+  }
+  const inv = C.investment(S.a.months), i12 = C.investment(12);
+  const cover = C.clientsToCover(C.profitPerClient({ ticket: S.a.ticket, marginPct: S.a.margin }));
+  const per = C.investmentTable();
+  return {
+    title: t("liveTitleA"), sub: t("liveSubA"),
+    big: { l: t("liveBigA"), v: money(inv.dailyCents), s: t("liveBigAs") },
+    ks: [
+      { l: t("liveK1A"), v: money(i12.totalCents) },
+      { l: t("liveK2A"), v: t("k13v") },
+      { l: t("liveK3A", { n: inv.months }), v: money(inv.totalCents) },
+      { l: t("liveK4A"), v: S.a.rec && cover ? nf(cover) : "—" },
+    ],
+    chartL: t("liveChartA"), bars: per.map((p) => p.totalCents), barLabels: per.map((p) => p.months + t("m")), muted: per.map((p) => p.months !== inv.months),
+    warnH: t("liveWarnAh"), warn: t("liveWarnA"), valid: true,
+  };
+}
+
+function liveBarsSvg(d) {
+  const w = 600, H = 260, n = d.bars.length, max = Math.max(...d.bars, 1) * (S.mod === "a" ? 1.18 : 1), bw = w / n;
+  const g = [];
+  const step = n > 12 ? 3 : 1;
+  d.bars.forEach((v, i) => {
+    const bh = (v / max) * (H - 40);
+    if (S.mod === "a") g.push(s("text", { x: fx(i * bw + bw / 2), y: fx(H - 34 - bh), "font-size": 15, "font-weight": 700, "text-anchor": "middle", fill: d.muted[i] ? "#c9d3ad" : "#8fc408" }, money(v)));
+    g.push(s("rect", { x: fx(i * bw + bw * 0.14), y: fx(H - 26 - bh), width: fx(bw * 0.72), height: fx(bh), rx: fx(Math.min(6, bh / 2)), fill: d.muted[i] ? "#3a3c32" : "#8fc408" }));
+    if (S.mod === "a" || i % step === 0 || i === n - 1) g.push(s("text", { x: fx(i * bw + bw / 2), y: H - 4, "font-size": n > 12 ? 16 : 18, "text-anchor": "middle", fill: "#9fa294" }, d.barLabels[i]));
+  });
+  return s("svg", { viewBox: `0 0 ${w} ${H}`, preserveAspectRatio: "none", "aria-hidden": "true" }, g);
+}
+
+const liveK = (k) => h("div", { class: "cc-live__k" }, h("div", { class: "l" }, k.l), h("div", { class: "v" }, k.v));
+const seg = (items) => h("div", { class: "cc-seg" }, items.map(([attr, v, label, on]) => h("button", { type: "button", ["data-" + attr]: v, "aria-pressed": String(on) }, label)));
+
+function renderLive({ controls = true } = {}) {
+  const d = liveData();
+  fill($("#live-stage"),
+    h("div", { class: "cc-live__hd" }, h("img", { src: LOGO, alt: "" }), h("b", null, "El Podcast del Migrante", h("small", null, "Premium Sales Center")), h("span", { class: "cc-live__tag" }, "LIVE")),
+    h("h2", { class: "cc-live__title" }, d.title), h("p", { class: "cc-live__sub" }, d.sub),
+    d.valid ? [
+      h("div", { class: "cc-live__big" }, h("div", { class: "l" }, d.big.l), h("div", { class: "v" }, d.big.v), h("div", { class: "s" }, d.big.s)),
+      h("div", { class: "cc-live__row" }, d.ks.slice(0, 2).map(liveK)),
+      h("div", { class: "cc-live__row" }, d.ks.slice(2).map(liveK)),
+      h("div", { class: "cc-live__chart" }, h("div", { class: "l" }, d.chartL), liveBarsSvg(d)),
+    ] : [h("div", { class: "cc-live__warn" }, t("errSales")), h("div", { class: "cc-live__chart" })],
+    h("div", { class: "cc-live__warn" }, h("b", null, d.warnH), " ", d.warn),
+    h("div", { class: "cc-live__ft" }, h("span", null, t("liveFoot")), h("span", null, t("liveFoot2"))));
+
+  if (!controls) {
+    /* Mientras se arrastra un control no se reconstruye el panel: solo sus valores. */
+    const o = (id, v) => { const out = $(`label[for="${id}"] output`); if (out) out.textContent = v; };
+    o("l-sales", nf(S.b.salesPerDay, 2)); o("l-ret", pct(S.b.retentionPct));
+    return;
+  }
+  fill($("#live-ctl"),
+    h("h2", { class: "cc-h2" }, t("liveCtl")), h("p", { class: "cc-hint" }, t("liveCtlHint")),
+    h("p", { class: "cc-lbl" }, t("liveMod")), seg([["lmod", "a", "A", S.mod === "a"], ["lmod", "b", "B", S.mod === "b"]]),
+    h("p", { class: "cc-lbl" }, "ES / EN"), seg([["lang", "es", "ES", S.lang === "es"], ["lang", "en", "EN", S.lang === "en"]]),
+    S.mod === "b" ? [
+      h("label", { class: "cc-lbl", for: "l-sales" }, h("span", null, t("liveSales")), h("output", null, nf(S.b.salesPerDay, 2))),
+      h("input", { class: "cc-rng", id: "l-sales", type: "range", min: 0, max: 5, step: 0.05, value: S.b.salesPerDay }),
+      h("label", { class: "cc-lbl", for: "l-ret" }, h("span", null, t("liveRet")), h("output", null, pct(S.b.retentionPct))),
+      h("input", { class: "cc-rng", id: "l-ret", type: "range", min: 50, max: 100, step: 1, value: S.b.retentionPct }),
+      h("p", { class: "cc-lbl" }, t("liveMonths")), seg(B_MONTHS.map((n) => ["bm", n, n, n === S.b.months])),
+    ] : [
+      h("p", { class: "cc-lbl" }, t("liveMonths")), seg(C.STANDARD_PERIODS.map((n) => ["per", n, n, n === S.a.months])),
+    ],
+    h("button", { type: "button", class: "cc-btn cc-btn--viv", id: "l-export" }, t("liveExport")),
+    h("button", { type: "button", class: "cc-btn", id: "l-exit" }, t("liveExit")));
+}
+
+function openLive() {
+  $("#live").hidden = false; document.body.classList.add("cc-live-open"); renderLive(); $("#live").scrollTop = 0;
+  $("#l-exit").focus({ preventScroll: true });
+}
+function closeLive() {
+  if ($("#live").hidden) return;
+  $("#live").hidden = true; document.body.classList.remove("cc-live-open"); $("#btn-live").focus();
+}
+
+/* ---------- PNG 1080 × 1920 (dibujo directo en un lienzo) ---------- */
+function rr(x, X, Y, w, hh, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + hh, r); x.arcTo(X + w, Y + hh, X, Y + hh, r); x.arcTo(X, Y + hh, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+function wrap(x, text, X, Y, maxW, lh) {
+  let line = "", y = Y;
+  for (const w of text.split(" ")) {
+    const test = line ? line + " " + w : w;
+    if (x.measureText(test).width > maxW && line) { x.fillText(line, X, y); line = w; y += lh; } else line = test;
+  }
+  if (line) x.fillText(line, X, y);
+  return y + lh;
+}
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const pngName = (mod, lang, day) => `calculadora-${mod === "a" ? "inversion" : "comisiones"}-${lang}-${day}.png`;
+
+async function drawPng() {
+  const d = liveData();
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  const W = 1080, H = 1920, P = 64, cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const x = cv.getContext("2d");
+  const FD = '"Fraunces", Georgia, serif', FU = '"Public Sans", "Segoe UI", Arial, sans-serif';
+  x.fillStyle = "#0b0b0b"; x.fillRect(0, 0, W, H);
+  const logo = new Image(); logo.src = LOGO; await logo.decode().catch(() => {});
+  x.save(); x.beginPath(); x.arc(P + 60, 150, 60, 0, Math.PI * 2); x.fillStyle = "#fff"; x.fill(); x.clip();
+  if (logo.complete && logo.naturalWidth) x.drawImage(logo, P, 90, 120, 120);
+  x.restore();
+  x.fillStyle = "#fff"; x.font = `700 44px ${FU}`; x.fillText("El Podcast del Migrante", P + 150, 142);
+  x.fillStyle = "#c9d3ad"; x.font = `500 32px ${FU}`; x.fillText("Premium Sales Center", P + 150, 186);
+  x.font = `800 30px ${FU}`; x.fillStyle = "#e4002b"; rr(x, W - P - 130, 118, 130, 56, 28); x.fill(); x.fillStyle = "#fff"; x.textAlign = "center"; x.fillText("LIVE", W - P - 65, 157); x.textAlign = "left";
+  x.fillStyle = "#fff"; x.font = `700 84px ${FD}`; let y = wrap(x, d.title, P, 330, W - 2 * P, 92);
+  x.fillStyle = "#d9dccd"; x.font = `500 38px ${FU}`; y = wrap(x, d.sub, P, y, W - 2 * P, 48) + 10;
+  if (d.valid) {
+    x.fillStyle = "#8fc408"; rr(x, P, y, W - 2 * P, 330, 48); x.fill();
+    x.fillStyle = "#0b0b0b"; x.font = `800 36px ${FU}`; x.fillText(d.big.l.toUpperCase(), P + 50, y + 70);
+    x.font = `700 160px ${FD}`; x.fillText(d.big.v, P + 44, y + 232);
+    x.font = `600 34px ${FU}`; x.fillText(d.big.s, P + 50, y + 292);
+    y += 360;
+    const cw = (W - 2 * P - 30) / 2;
+    d.ks.forEach((k, i) => {
+      const cx = P + (i % 2) * (cw + 30), cy = y + Math.floor(i / 2) * 200;
+      x.fillStyle = "#1b1c17"; rr(x, cx, cy, cw, 176, 36); x.fill(); x.strokeStyle = "#33352b"; x.lineWidth = 2; x.stroke();
+      x.fillStyle = "#c9d3ad"; x.font = `700 28px ${FU}`; x.fillText(k.l.toUpperCase(), cx + 36, cy + 58);
+      x.fillStyle = "#fff"; x.font = `700 76px ${FD}`; x.fillText(k.v, cx + 32, cy + 142);
+    });
+    y += 420;
+    x.fillStyle = "#c9d3ad"; x.font = `700 28px ${FU}`; x.fillText(d.chartL.toUpperCase(), P, y);
+    const ch = 1600 - y - 60, n = d.bars.length, max = Math.max(...d.bars, 1) * (S.mod === "a" ? 1.2 : 1), bw = (W - 2 * P) / n;
+    const step = n > 12 ? 3 : 1;
+    d.bars.forEach((v, i) => {
+      const bh = Math.max((v / max) * (ch - 50), 6);
+      x.fillStyle = d.muted[i] ? "#3a3c32" : "#8fc408";
+      rr(x, P + i * bw + bw * 0.14, y + 20 + ch - 40 - bh, bw * 0.72, bh, Math.min(12, bw * 0.2, bh / 2)); x.fill();
+      x.textAlign = "center";
+      if (S.mod === "a") { x.fillStyle = d.muted[i] ? "#c9d3ad" : "#8fc408"; x.font = `700 28px ${FU}`; x.fillText(money(v), P + i * bw + bw / 2, y + 20 + ch - 52 - bh); }
+      if (S.mod === "a" || i % step === 0 || i === n - 1) { x.fillStyle = "#9fa294"; x.font = `600 26px ${FU}`; x.fillText(String(d.barLabels[i]), P + i * bw + bw / 2, y + 20 + ch); }
+      x.textAlign = "left";
+    });
+  }
+  /* Advertencia obligatoria, siempre visible */
+  const wy = 1610;
+  x.strokeStyle = "#f2c14e"; x.lineWidth = 4; rr(x, P, wy, W - 2 * P, 190, 32); x.stroke();
+  x.fillStyle = "#ffe7a8"; x.font = `600 32px ${FU}`; wrap(x, `${d.warnH} ${d.warn}`, P + 36, wy + 56, W - 2 * P - 72, 42);
+  x.fillStyle = "#9fa294"; x.font = `500 28px ${FU}`; x.fillText(t("liveFoot"), P, H - 50); x.textAlign = "right"; x.fillText(t("liveFoot2"), W - P, H - 50); x.textAlign = "left";
+  return cv;
+}
+
+async function exportPng() {
+  const cv = await drawPng();
+  const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  const a = h("a", { href: url, download: pngName(S.mod, S.lang, today()), hidden: true });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast(t("saved"));
+}
+
+function toast(msg) {
+  const el = $("#cc-toast");
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toast.tm); toast.tm = setTimeout(() => { el.hidden = true; }, 2600);
+}
+
+/* ---------------------------------------------------------------- */
+/* PDF tamaño carta (impresión del navegador)                         */
+/* ---------------------------------------------------------------- */
+const prKpi = (l, v, sub = "", hero = false) => h("div", { class: "cc-prkpi" + (hero ? " hero" : "") }, h("div", { class: "l" }, l), h("div", { class: "v" }, v), sub ? h("div", { class: "s" }, sub) : null);
+const prSec = (title, ...kids) => h("div", { class: "cc-prsec" }, h("h2", null, title), kids);
+
+function buildPrint() {
+  const hd = () => h("div", { class: "cc-prhd" }, h("img", { src: LOGO, alt: "" }), h("div", null, h("b", null, "El Podcast del Migrante"), h("small", null, `Premium Sales Center · ${S.lang === "en" ? "Canada" : "Canadá"}`)));
+  const ft = () => h("div", { class: "cc-prft" }, t("prGen", { d: today() }));
+  const sheets = [];
+  if (S.mod === "a") {
+    const { inv, profit, rec } = aData();
+    sheets.push(h("div", { class: "cc-sheet" },
+      hd(), h("h1", { class: "cc-prh1" }, t("prTitleA")),
+      h("div", { class: "cc-prkpis" },
+        prKpi(t("kTotal", { n: inv.months, u: unit(inv.months) }), money(inv.totalCents), t("kPaid", { p: inv.paidMonths }), true),
+        prKpi(t("kDaily"), money(inv.dailyCents), t("kDailyS", { d: inv.days })),
+        prKpi(t("k13"), inv.freeMonths ? t("k13v") : t("k13pend"), inv.freeMonths ? t("k13yes") : t("k13no"))),
+      prSec(t("tPeriods"), periodTable(inv.months), h("p", { class: "cc-note" }, t("aNote"))),
+      rec ? [
+        prSec(t("rTitle"),
+          h("div", { class: "cc-prkpis" },
+            prKpi(t("rProfit"), money(rec.profitCents), `${money(Math.round(S.a.ticket * 100))} × ${pct(S.a.margin)}`),
+            prKpi(t("rCover"), rec.clientsToCover === null ? "—" : nf(rec.clientsToCover)),
+            prKpi(t("rBreak"), rec.breakEvenMonth ? t("rBreakV", { m: rec.breakEvenMonth }) : t("rBreakNo"), `${t("rClients")}: ${nfa(S.a.extra)}`)),
+          chartRec(rec), legend([["l2", t("lgInv")], ["l1", t("lgGain")]])),
+        prSec(t("rScen"), recScenarios(profit)),
+      ] : null,
+      h("div", { class: "cc-prsec" }, warn(t("aWarn"), t("aWarnT"))),
+      ft()));
+  } else {
+    const sim = simOf(S.b);
+    sheets.push(h("div", { class: "cc-sheet" },
+      hd(), h("h1", { class: "cc-prh1" }, t("prTitleB")), warn(t("bWarn"), t("bWarnT")),
+      h("div", { class: "cc-prkpis" },
+        prKpi(t("kComm", { t: sim.months }), money(sim.monthlyCommissionEndCents), t("kCommS"), true),
+        prKpi(t("kCum"), money(sim.cumCommissionCents), t("kCumS", { t: sim.months })),
+        prKpi(t("kPort", { t: sim.months }), "≈ " + nf(C.clients(sim.activeEnd)), t("kPortS", { c: nf(C.clients(sim.totalNew)), b: nf(C.clients(sim.totalChurn)) })),
+        prKpi(t("kNew"), "≈ " + nfa(sim.newPerMonth)),
+        prKpi(t("kHours"), nfa(sim.hoursPerMonth) + " h", t("bHoursHint")),
+        prKpi(t("kRate"), sim.closeRate ? pct(sim.closeRate * 100, 1) : "—", sim.prospectsPerSale ? t("kRateS", { p: nfa(sim.prospectsPerSale) }) : "")),
+      prSec(t("prInputs"), h("p", { class: "cc-note" }, `${t("bHours")}: ${nf(S.b.hoursPerDay, 1)} · ${t("bProsp")}: ${nf(S.b.prospectsPerDay)} · ${t("bSales")}: ${nf(S.b.salesPerDay, 2)} · ${t("bDays")}: ${S.b.activeDays} · ${t("bRet")}: ${pct(S.b.retentionPct)} · ${t("bMonths")}: ${sim.months} ${unit(sim.months)}`)),
+      prSec(t("chB"), chartB(sim), legend([["l1", t("lgComm")], ["l2", t("lgPort")]])),
+      h("p", { class: "cc-note cc-prrules" }, t("bRules")),
+      ft()));
+    sheets.push(h("div", { class: "cc-sheet cc-pagebreak" },
+      hd(),
+      prSec(t("cmpB", { t: sim.months }), bCompare({ forPrint: true })),
+      h("div", { class: "cc-prsec cc-prdet" }, h("h2", null, t("det")), bDetail(sim), h("p", { class: "cc-note" }, t("bNote"))),
+      warn(t("bWarn"), t("bWarnT"), "cc-warn--sm"),
+      ft()));
+  }
+  fill($("#cc-print"), sheets);
+}
+
+/* ---------------------------------------------------------------- */
+/* Eventos                                                            */
+/* ---------------------------------------------------------------- */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.lang) { S.lang = b.dataset.lang; renderAll(); return; }
+  if (b.dataset.mod) { setMod(b.dataset.mod); return; }
+  if (b.dataset.lmod) { setMod(b.dataset.lmod); return; }
+  if (b.dataset.per) { S.a.months = Number(b.dataset.per); renderAll(); return; }
+  if (b.dataset.bm) { S.b.months = Number(b.dataset.bm); renderAll(); return; }
+  if (b.dataset.scen && b.dataset.scen !== "custom") { Object.assign(S.b, C.SCENARIOS[b.dataset.scen], { scenario: b.dataset.scen }); renderAll(); return; }
+  if (b.dataset.use) { Object.assign(S.b, C.SCENARIOS[b.dataset.use], { scenario: b.dataset.use }); renderAll(); return; }
+  switch (b.id) {
+    case "btn-present": document.body.classList.add("cc-present"); window.scrollTo(0, 0); $("#btn-present-exit").focus(); break;
+    case "btn-present-exit": document.body.classList.remove("cc-present"); $("#btn-present").focus(); break;
+    case "btn-live": openLive(); break;
+    case "l-exit": closeLive(); break;
+    case "l-export": case "btn-img": exportPng(); break;
+    case "btn-pdf": buildPrint(); window.print(); break;
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { document.body.classList.remove("cc-present"); closeLive(); }
+  /* Pestañas A/B con flechas (patrón ARIA tablist) */
+  if (e.target.classList?.contains("cc-tab") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+    const m = S.mod === "a" ? "b" : "a"; setMod(m); $(`.cc-tab[data-mod="${m}"]`).focus();
+  }
+});
+window.addEventListener("beforeprint", buildPrint);
+
+const onB = (id, k) => $(id).addEventListener("input", (e) => { S.b[k] = Number(e.target.value); S.b.scenario = "custom"; renderAll(); });
+onB("#b-hours", "hoursPerDay"); onB("#b-prosp", "prospectsPerDay"); onB("#b-sales", "salesPerDay"); onB("#b-days", "activeDays"); onB("#b-ret", "retentionPct");
+document.addEventListener("input", (e) => {
+  const k = { "l-sales": "salesPerDay", "l-ret": "retentionPct" }[e.target.id];
+  if (k) { S.b[k] = Number(e.target.value); S.b.scenario = "custom"; syncFormB(); renderB(); renderLive({ controls: false }); }
+});
+$("#a-custom").addEventListener("change", (e) => {
+  const v = Math.round(Number(e.target.value));
+  const ok = v >= 1 && v <= 60;
+  e.target.setAttribute("aria-invalid", String(!ok && e.target.value !== ""));
+  if (ok) { S.a.months = v; renderAll(); }
+});
+$("#a-rec").addEventListener("change", (e) => { S.a.rec = e.target.checked; renderAll(); });
+$("#a-ticket").addEventListener("input", (e) => { S.a.ticket = Math.max(0, Number(e.target.value) || 0); renderA(); });
+$("#a-margin").addEventListener("input", (e) => { S.a.margin = Number(e.target.value); syncFormA(); renderA(); });
+$("#a-extra").addEventListener("input", (e) => { S.a.extra = Number(e.target.value); syncFormA(); renderA(); });
+
+renderAll(); setMod("a");
+$("#cc-ready").hidden = true;
