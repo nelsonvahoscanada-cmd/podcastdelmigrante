@@ -65,6 +65,32 @@ const s = (tag, props, ...kids) => put(setAttrs(document.createElementNS(SVGNS, 
 const fx = (n) => n.toFixed(1);
 
 /* ---------------------------------------------------------------- */
+/* Cifras que se ajustan a su espacio                                 */
+/* Las cifras no se recortan ni se ocultan: el tamaño de letra se      */
+/* calcula con la longitud de la cifra y el ancho disponible (CSS,     */
+/* variable --n) y, en pantalla, refit() lo afina midiendo el texto.   */
+/* ---------------------------------------------------------------- */
+const NUMERIC = /^[\s\u00a0≈$\d.,−\-%h—×]+$/;
+const glyphs = (v) => [...v.trim()].reduce((a, ch) => a + (/[.,]/.test(ch) ? 0.42 : /\s/.test(ch) ? 0.36 : 1), 0);
+function val(cls, v) {
+  const e = h("div", { class: cls }, v);
+  if (typeof v === "string" && NUMERIC.test(v)) {
+    e.classList.add("cc-fit");
+    e.style.setProperty("--n", Math.max(4, glyphs(v)).toFixed(2));
+  }
+  return e;
+}
+function refit(root = document) {
+  for (const e of root.querySelectorAll(".cc-fit")) e.style.removeProperty("--fz");
+  for (const e of root.querySelectorAll(".cc-fit")) {
+    const w = e.clientWidth;
+    if (w && e.scrollWidth > w + 0.5) e.style.setProperty("--fz", Math.max(0.4, (w / e.scrollWidth) * 0.97).toFixed(3));
+  }
+}
+let refitQueued = false;
+const queueRefit = () => { if (refitQueued) return; refitQueued = true; requestAnimationFrame(() => { refitQueued = false; refit(); }); };
+
+/* ---------------------------------------------------------------- */
 /* Gráficas SVG                                                       */
 /* ---------------------------------------------------------------- */
 function niceMax(v) {
@@ -129,7 +155,18 @@ function chartRec(rec, { w = 640, h: H = 250 } = {}) {
   return s("svg", { class: "cc-chart", viewBox: `0 0 ${w} ${H}`, role: "img", "aria-label": t("rChart") }, g);
 }
 
-const legend = (items) => h("div", { class: "cc-legend" }, items.map(([cls, txt]) => h("span", null, h("i", { class: cls }), txt)));
+/* Leyendas con la misma marca que la gráfica: barra, línea, línea discontinua o punto. */
+const SWATCH = {
+  bar: () => [s("rect", { x: 7, y: 1, width: 14, height: 12, rx: 2, fill: "#6f9a03" })],
+  line: (c) => [s("line", { x1: 1, y1: 7, x2: 27, y2: 7, stroke: c, "stroke-width": 3, "stroke-linecap": "round" })],
+  dash: (c) => [s("line", { x1: 1, y1: 7, x2: 27, y2: 7, stroke: c, "stroke-width": 3, "stroke-dasharray": "6 4" })],
+  dotline: (c) => [s("line", { x1: 1, y1: 7, x2: 27, y2: 7, stroke: c, "stroke-width": 2.5 }), s("circle", { cx: 14, cy: 7, r: 3.5, fill: c })],
+  dot: () => [s("circle", { cx: 14, cy: 7, r: 6, fill: "#8fc408", stroke: "#0b0b0b", "stroke-width": 2 })],
+};
+const legend = (items) => h("div", { class: "cc-legend" }, items.map(([kind, color, txt]) =>
+  h("span", null, s("svg", { class: "cc-sw", viewBox: "0 0 28 14", width: 28, height: 14, "aria-hidden": "true" }, SWATCH[kind](color)), txt)));
+const legendA = (rec) => legend([["dash", "#0b0b0b", t("lgInv")], ["line", "#6f9a03", t("lgGain")], rec.breakEvenMonth ? ["dot", "", t("lgBreak")] : null].filter(Boolean));
+const legendB = () => legend([["bar", "", t("lgComm")], ["dotline", "#0b0b0b", t("lgPort")]]);
 const warn = (strong, text, extra = "") => h("div", { class: "cc-warn " + extra }, h("strong", null, strong), text);
 
 /* ---------------------------------------------------------------- */
@@ -142,7 +179,7 @@ function aData() {
   return { inv, profit, rec };
 }
 
-const kpi = (l, v, sub = "", cls = "") => h("div", { class: "cc-kpi " + cls }, h("div", { class: "cc-kpi__l" }, l), h("div", { class: "cc-kpi__v" }, v), sub ? h("div", { class: "cc-kpi__s" }, sub) : null);
+const kpi = (l, v, sub = "", cls = "") => h("div", { class: "cc-kpi " + cls }, h("div", { class: "cc-kpi__l" }, l), val("cc-kpi__v", v), sub ? h("div", { class: "cc-kpi__s" }, sub) : null);
 const badge = (txt) => h("span", { class: "cc-badge" }, txt);
 
 function table(heads, rows, rowClass = () => "") {
@@ -179,10 +216,12 @@ function recKpis(rec) {
 }
 
 const cmpRow = (l, v) => h("div", { class: "cc-cmp__r" }, h("span", null, l), h("b", null, v));
+/* Rejilla de tarjetas equilibrada según cuántas haya (3, 4 o 5) y el ancho disponible. */
+const cmpGrid = (cards) => h("div", { class: "cc-cmpwrap" }, h("div", { class: `cc-cmp cc-cmp--${cards.length}` }, cards));
 
 function recScenarios(profit) {
   const opts = [["rHalf", S.a.extra / 2], ["rYours", S.a.extra], ["rDouble", S.a.extra * 2]];
-  return h("div", { class: "cc-cmp" }, opts.map(([k, c]) => {
+  return cmpGrid(opts.map(([k, c]) => {
     const r = C.recovery({ profitCents: profit, extraClientsPerMonth: c, months: S.a.months });
     return h("div", { class: "cc-cmp__c" + (k === "rYours" ? " is-cur" : "") },
       h("div", { class: "cc-cmp__t" }, t(k)),
@@ -196,15 +235,17 @@ function recScenarios(profit) {
 function renderA() {
   const { inv, profit, rec } = aData();
   fill($("#res-a"),
-    h("div", { class: "cc-kpis" }, aKpis(inv)),
+    h("div", { class: "cc-kpis cc-kpis--4" }, aKpis(inv)),
     h("div", { class: "cc-card" }, h("h2", { class: "cc-h2" }, t("tPeriods")), periodTable(inv.months), h("p", { class: "cc-note" }, t("aNote"))),
     rec ? h("div", { class: "cc-card" },
       h("h2", { class: "cc-h2" }, t("rTitle")),
-      h("div", { class: "cc-kpis" }, recKpis(rec)),
+      h("div", { class: "cc-kpis cc-kpis--4" }, recKpis(rec)),
       h("h3", { class: "cc-h3" }, t("rChart")), chartRec(rec),
-      legend([["l2", t("lgInv")], ["l1", t("lgGain")]]),
+      legendA(rec),
       h("h3", { class: "cc-h3" }, t("rScen")), recScenarios(profit)) : null,
-    warn(t("aWarn"), t("aWarnT")));
+    warn(t("aWarn"), t("aWarnT")),
+    h("p", { class: "cc-note cc-cad" }, t("cadNote")));
+  queueRefit();
 }
 
 /* ---------------------------------------------------------------- */
@@ -226,23 +267,41 @@ function bKpis(sim) {
     kpi(t("kCum"), money(sim.cumCommissionCents), t("kCumS", { t: m }), "cc-kpi--soft"),
     kpi(t("kPort", { t: m }), t("clientsApprox", { n: nf(C.clients(sim.activeEnd)) }), t("kPortS", { c: nf(C.clients(sim.totalNew)), b: nf(C.clients(sim.totalChurn)) })),
     kpi(t("kNew"), t("clientsApprox", { n: nfa(sim.newPerMonth) }), t("kNewS")),
-    kpi(t("kHours"), nfa(sim.hoursPerMonth) + " h", t("kHoursS", { h: nfa(sim.inputs.hoursPerDay), d: sim.inputs.activeDays })),
+    kpi(t("kHours"), t("hours", { n: nfa(sim.hoursPerMonth) }), t("kHoursS", { h: nfa(sim.inputs.hoursPerDay), d: sim.inputs.activeDays })),
     kpi(t("kRate"), sim.closeRate ? pct(sim.closeRate * 100, 1) : "—", sim.prospectsPerSale ? t("kRateS", { p: nfa(sim.prospectsPerSale) }) : t("kRateNone")),
   ];
 }
 
-function bCompare({ forPrint = false } = {}) {
+function bScenarioList() {
   const list = C.SCENARIO_KEYS.map((k) => ({ k: "sc_" + k, id: k, p: C.SCENARIOS[k] }));
-  const all = S.b.scenario === "custom" ? [{ k: "cmpCur", p: S.b }, ...list] : list;
-  return h("div", { class: "cc-cmp" }, all.map((o) => {
+  return S.b.scenario === "custom" ? [{ k: "cmpCur", p: S.b }, ...list] : list;
+}
+
+/* PDF: la misma comparación en forma de tabla compacta (escenarios en columnas),
+   con todas las filas, para que el detalle de 24 meses quepa en la hoja 2. */
+function bCompareTable() {
+  const all = bScenarioList().map((o) => ({ ...o, r: simOf(o.p), cur: o.id ? o.id === S.b.scenario : true }));
+  const rows = [
+    [t("bSales"), (o) => nf(o.p.salesPerDay, 2)], [t("bRet"), (o) => pct(o.p.retentionPct)],
+    [t("cNew"), (o) => t("clientsApprox", { n: nfa(o.r.newPerMonth) })], [t("cPort"), (o) => t("clientsApprox", { n: nf(C.clients(o.r.activeEnd)) })],
+    [t("cComm", { t: S.b.months }), (o) => money(o.r.monthlyCommissionEndCents)], [t("cCum"), (o) => money(o.r.cumCommissionCents)],
+  ];
+  return h("div", { class: "cc-tblwrap" }, h("table", { class: "cc-tbl cc-prcmp" },
+    h("thead", null, h("tr", null, h("th", { scope: "col" }, ""), all.map((o) => h("th", { scope: "col", class: o.cur ? "is-cur" : null }, t(o.k), o.cur ? " ✓" : "")))),
+    h("tbody", null, rows.map(([l, f]) => h("tr", null, h("th", { scope: "row" }, l), all.map((o) => h("td", { class: o.cur ? "is-cur" : null }, f(o))))))));
+}
+
+function bCompare({ forPrint = false } = {}) {
+  const all = bScenarioList();
+  return cmpGrid(all.map((o) => {
     const r = simOf(o.p);
     const isCur = o.id ? o.id === S.b.scenario : true;
     return h("div", { class: "cc-cmp__c" + (isCur ? " is-cur" : "") },
       h("div", { class: "cc-cmp__t" }, h("span", null, t(o.k)), isCur ? badge("✓") : null),
       cmpRow(t("bSales"), nf(o.p.salesPerDay, 2)),
       cmpRow(t("bRet"), pct(o.p.retentionPct)),
-      cmpRow(t("cNew"), "≈ " + nfa(r.newPerMonth)),
-      cmpRow(t("cPort"), "≈ " + nf(C.clients(r.activeEnd))),
+      cmpRow(t("cNew"), t("clientsApprox", { n: nfa(r.newPerMonth) })),
+      cmpRow(t("cPort"), t("clientsApprox", { n: nf(C.clients(r.activeEnd)) })),
       cmpRow(t("cComm", { t: r.months }), money(r.monthlyCommissionEndCents)),
       cmpRow(t("cCum"), money(r.cumCommissionCents)),
       o.id && !isCur && !forPrint ? h("button", { type: "button", class: "cc-btn cc-adm", "data-use": o.id }, t("cmpUse")) : null);
@@ -270,11 +329,12 @@ function renderB() {
   fill($("#res-b"),
     warn(t("bWarn"), t("bWarnT")),
     h("div", { class: "cc-legal cc-adm" }, t("legal")),
-    h("div", { class: "cc-kpis" }, bKpis(sim)),
-    h("div", { class: "cc-card" }, h("h2", { class: "cc-h2" }, t("chB")), chartB(sim), legend([["l1", t("lgComm")], ["l2", t("lgPort")]])),
+    h("div", { class: "cc-kpis cc-kpis--6" }, bKpis(sim)),
+    h("div", { class: "cc-card" }, h("h2", { class: "cc-h2" }, t("chB")), chartB(sim), legendB()),
     h("div", { class: "cc-card" }, h("h2", { class: "cc-h2" }, t("cmpB", { t: sim.months })), bCompare()),
     h("p", { class: "cc-rules" }, t("bRules")),
     h("details", { class: "cc-card cc-adm" }, h("summary", null, t("det")), bDetail(sim), h("p", { class: "cc-note" }, t("bNote"))));
+  queueRefit();
 }
 
 /* ---------------------------------------------------------------- */
@@ -298,7 +358,7 @@ function syncFormB() {
   $("#b-scen [data-scen=custom]").disabled = S.b.scenario !== "custom";
   segButtons($("#b-months"), B_MONTHS.map((n) => [n, `${n} ${unit(n)}`]), S.b.months, "bm");
   const set = (id, v, txt) => { if (document.activeElement !== $(id)) $(id).value = v; $(id + "-o").textContent = txt; };
-  set("#b-hours", S.b.hoursPerDay, nfa(S.b.hoursPerDay) + " h");
+  set("#b-hours", S.b.hoursPerDay, t("hours", { n: nfa(S.b.hoursPerDay) }));
   set("#b-prosp", S.b.prospectsPerDay, nf(S.b.prospectsPerDay));
   set("#b-sales", S.b.salesPerDay, nf(S.b.salesPerDay, 2));
   set("#b-days", S.b.activeDays, nf(S.b.activeDays));
@@ -323,6 +383,7 @@ function setMod(m) {
   $$(".cc-tab").forEach((b) => { b.setAttribute("aria-selected", String(b.dataset.mod === m)); b.tabIndex = b.dataset.mod === m ? 0 : -1; });
   $("#mod-a").hidden = m !== "a"; $("#mod-b").hidden = m !== "b";
   if (!$("#live").hidden) renderLive();
+  queueRefit();
 }
 
 /* ---------------------------------------------------------------- */
@@ -336,7 +397,7 @@ function liveData() {
       title: t("liveTitleB"), sub: t("liveSubB", { s: summ }),
       big: { l: t("liveBigB", { t: sim.months }), v: money(sim.monthlyCommissionEndCents), s: t("liveBigBs", { n: nf(C.clients(sim.activeEnd)) }) },
       ks: [
-        { l: t("liveK1B"), v: "≈ " + nfa(sim.newPerMonth) },
+        { l: t("liveK1B"), v: t("clientsApprox", { n: nfa(sim.newPerMonth) }) },
         { l: t("liveK2B", { t: sim.months }), v: money(sim.cumCommissionCents, 0) },
         { l: t("liveK3B"), v: sim.closeRate ? pct(sim.closeRate * 100, 1) : "—" },
         { l: t("liveK4B"), v: pct(S.b.retentionPct) },
@@ -375,7 +436,7 @@ function liveBarsSvg(d) {
   return s("svg", { viewBox: `0 0 ${w} ${H}`, preserveAspectRatio: "none", "aria-hidden": "true" }, g);
 }
 
-const liveK = (k) => h("div", { class: "cc-live__k" }, h("div", { class: "l" }, k.l), h("div", { class: "v" }, k.v));
+const liveK = (k) => h("div", { class: "cc-live__k" }, h("div", { class: "l" }, k.l), val("v", k.v));
 const seg = (items) => h("div", { class: "cc-seg" }, items.map(([attr, v, label, on]) => h("button", { type: "button", ["data-" + attr]: v, "aria-pressed": String(on) }, label)));
 
 function renderLive({ controls = true } = {}) {
@@ -384,13 +445,14 @@ function renderLive({ controls = true } = {}) {
     h("div", { class: "cc-live__hd" }, h("img", { src: LOGO, alt: "" }), h("b", null, "El Podcast del Migrante", h("small", null, "Premium Sales Center")), h("span", { class: "cc-live__tag" }, "LIVE")),
     h("h2", { class: "cc-live__title" }, d.title), h("p", { class: "cc-live__sub" }, d.sub),
     d.valid ? [
-      h("div", { class: "cc-live__big" }, h("div", { class: "l" }, d.big.l), h("div", { class: "v" }, d.big.v), h("div", { class: "s" }, d.big.s)),
+      h("div", { class: "cc-live__big" }, h("div", { class: "l" }, d.big.l), val("v", d.big.v), h("div", { class: "s" }, d.big.s)),
       h("div", { class: "cc-live__row" }, d.ks.slice(0, 2).map(liveK)),
       h("div", { class: "cc-live__row" }, d.ks.slice(2).map(liveK)),
       h("div", { class: "cc-live__chart" }, h("div", { class: "l" }, d.chartL), liveBarsSvg(d)),
     ] : [h("div", { class: "cc-live__warn" }, t("errSales")), h("div", { class: "cc-live__chart" })],
     h("div", { class: "cc-live__warn" }, h("b", null, d.warnH), " ", d.warn),
     h("div", { class: "cc-live__ft" }, h("span", null, t("liveFoot")), h("span", null, t("liveFoot2"))));
+  queueRefit();
 
   if (!controls) {
     /* Mientras se arrastra un control no se reconstruye el panel: solo sus valores. */
@@ -435,6 +497,12 @@ function wrap(x, text, X, Y, maxW, lh) {
   if (line) x.fillText(line, X, y);
   return y + lh;
 }
+/* Ajusta el tamaño de letra para que el texto quepa en maxW (sin recortarlo). */
+function fitFont(x, text, weight, size, family, maxW) {
+  x.font = `${weight} ${size}px ${family}`;
+  const w = x.measureText(text).width;
+  if (w > maxW) x.font = `${weight} ${Math.floor((size * maxW) / w)}px ${family}`;
+}
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const pngName = (mod, lang, day) => `calculadora-${mod === "a" ? "inversion" : "comisiones"}-${lang}-${day}.png`;
 
@@ -457,19 +525,20 @@ async function drawPng() {
   x.fillStyle = "#d9dccd"; x.font = `500 38px ${FU}`; y = wrap(x, d.sub, P, y, W - 2 * P, 48) + 10;
   if (d.valid) {
     x.fillStyle = "#8fc408"; rr(x, P, y, W - 2 * P, 330, 48); x.fill();
-    x.fillStyle = "#0b0b0b"; x.font = `800 36px ${FU}`; x.fillText(d.big.l.toUpperCase(), P + 50, y + 70);
-    x.font = `700 160px ${FD}`; x.fillText(d.big.v, P + 44, y + 232);
-    x.font = `600 34px ${FU}`; x.fillText(d.big.s, P + 50, y + 292);
+    const inner = W - 2 * P - 100;
+    x.fillStyle = "#0b0b0b"; fitFont(x, d.big.l.toUpperCase(), 800, 36, FU, inner); x.fillText(d.big.l.toUpperCase(), P + 50, y + 70);
+    fitFont(x, d.big.v, 700, 160, FD, inner); x.fillText(d.big.v, P + 44, y + 232);
+    fitFont(x, d.big.s, 600, 34, FU, inner); x.fillText(d.big.s, P + 50, y + 292);
     y += 360;
     const cw = (W - 2 * P - 30) / 2;
     d.ks.forEach((k, i) => {
       const cx = P + (i % 2) * (cw + 30), cy = y + Math.floor(i / 2) * 200;
       x.fillStyle = "#1b1c17"; rr(x, cx, cy, cw, 176, 36); x.fill(); x.strokeStyle = "#33352b"; x.lineWidth = 2; x.stroke();
-      x.fillStyle = "#c9d3ad"; x.font = `700 28px ${FU}`; x.fillText(k.l.toUpperCase(), cx + 36, cy + 58);
-      x.fillStyle = "#fff"; x.font = `700 76px ${FD}`; x.fillText(k.v, cx + 32, cy + 142);
+      x.fillStyle = "#c9d3ad"; fitFont(x, k.l.toUpperCase(), 700, 28, FU, cw - 72); x.fillText(k.l.toUpperCase(), cx + 36, cy + 58);
+      x.fillStyle = "#fff"; fitFont(x, k.v, 700, 76, FD, cw - 68); x.fillText(k.v, cx + 32, cy + 142);
     });
     y += 420;
-    x.fillStyle = "#c9d3ad"; x.font = `700 28px ${FU}`; x.fillText(d.chartL.toUpperCase(), P, y);
+    x.fillStyle = "#c9d3ad"; fitFont(x, d.chartL.toUpperCase(), 700, 28, FU, W - 2 * P); x.fillText(d.chartL.toUpperCase(), P, y);
     const ch = 1600 - y - 60, n = d.bars.length, max = Math.max(...d.bars, 1) * (S.mod === "a" ? 1.2 : 1), bw = (W - 2 * P) / n;
     const step = n > 12 ? 3 : 1;
     d.bars.forEach((v, i) => {
@@ -477,8 +546,8 @@ async function drawPng() {
       x.fillStyle = d.muted[i] ? "#3a3c32" : "#8fc408";
       rr(x, P + i * bw + bw * 0.14, y + 20 + ch - 40 - bh, bw * 0.72, bh, Math.min(12, bw * 0.2, bh / 2)); x.fill();
       x.textAlign = "center";
-      if (S.mod === "a") { x.fillStyle = d.muted[i] ? "#c9d3ad" : "#8fc408"; x.font = `700 28px ${FU}`; x.fillText(money(v), P + i * bw + bw / 2, y + 20 + ch - 52 - bh); }
-      if (S.mod === "a" || i % step === 0 || i === n - 1) { x.fillStyle = "#9fa294"; x.font = `600 26px ${FU}`; x.fillText(String(d.barLabels[i]), P + i * bw + bw / 2, y + 20 + ch); }
+      if (S.mod === "a") { x.fillStyle = d.muted[i] ? "#c9d3ad" : "#8fc408"; fitFont(x, money(v), 700, 28, FU, bw * 0.96); x.fillText(money(v), P + i * bw + bw / 2, y + 20 + ch - 52 - bh); }
+      if (S.mod === "a" || i % step === 0 || i === n - 1) { x.fillStyle = "#9fa294"; fitFont(x, String(d.barLabels[i]), 600, 26, FU, bw * 2.6); x.fillText(String(d.barLabels[i]), P + i * bw + bw / 2, y + 20 + ch); }
       x.textAlign = "left";
     });
   }
@@ -510,54 +579,61 @@ function toast(msg) {
 /* ---------------------------------------------------------------- */
 /* PDF tamaño carta (impresión del navegador)                         */
 /* ---------------------------------------------------------------- */
-const prKpi = (l, v, sub = "", hero = false) => h("div", { class: "cc-prkpi" + (hero ? " hero" : "") }, h("div", { class: "l" }, l), h("div", { class: "v" }, v), sub ? h("div", { class: "s" }, sub) : null);
+const prKpi = (l, v, sub = "", hero = false) => h("div", { class: "cc-prkpi" + (hero ? " hero" : "") }, h("div", { class: "l" }, l), val("v", v), sub ? h("div", { class: "s" }, sub) : null);
 const prSec = (title, ...kids) => h("div", { class: "cc-prsec" }, h("h2", null, title), kids);
 
 function buildPrint() {
   const hd = () => h("div", { class: "cc-prhd" }, h("img", { src: LOGO, alt: "" }), h("div", null, h("b", null, "El Podcast del Migrante"), h("small", null, `Premium Sales Center · ${S.lang === "en" ? "Canada" : "Canadá"}`)));
   const ft = () => h("div", { class: "cc-prft" }, t("prGen", { d: today() }));
+  /* Cada hoja es una página carta completa (márgenes propios: @page sin márgenes). */
+  const sheet = (...kids) => h("div", { class: "cc-sheet" }, hd(), kids, ft());
   const sheets = [];
   if (S.mod === "a") {
     const { inv, profit, rec } = aData();
-    sheets.push(h("div", { class: "cc-sheet" },
-      hd(), h("h1", { class: "cc-prh1" }, t("prTitleA")),
-      h("div", { class: "cc-prkpis" },
+    sheets.push(sheet(
+      h("h1", { class: "cc-prh1" }, t("prTitleA")), h("p", { class: "cc-prsub" }, t("cadNote")),
+      h("div", { class: "cc-prkpis cc-prkpis--4" },
         prKpi(t("kTotal", { n: inv.months, u: unit(inv.months) }), money(inv.totalCents), t("kPaid", { p: inv.paidMonths }), true),
         prKpi(t("kDaily"), money(inv.dailyCents), t("kDailyS", { d: inv.days })),
+        prKpi(t("kAvg"), money(inv.avgMonthlyCents), t("kAvgS")),
         prKpi(t("k13"), inv.freeMonths ? t("k13v") : t("k13pend"), inv.freeMonths ? t("k13yes") : t("k13no"))),
       prSec(t("tPeriods"), periodTable(inv.months), h("p", { class: "cc-note" }, t("aNote"))),
-      rec ? [
-        prSec(t("rTitle"),
-          h("div", { class: "cc-prkpis" },
-            prKpi(t("rProfit"), money(rec.profitCents), `${money(Math.round(S.a.ticket * 100))} × ${pct(S.a.margin)}`),
-            prKpi(t("rCover"), rec.clientsToCover === null ? "—" : nf(rec.clientsToCover)),
-            prKpi(t("rBreak"), rec.breakEvenMonth ? t("rBreakV", { m: rec.breakEvenMonth }) : t("rBreakNo"), `${t("rClients")}: ${nfa(S.a.extra)}`)),
-          chartRec(rec), legend([["l2", t("lgInv")], ["l1", t("lgGain")]])),
+      h("div", { class: "cc-prsec" }, warn(t("aWarn"), t("aWarnT")))));
+    if (rec) {
+      sheets.push(sheet(
+        h("h1", { class: "cc-prh1" }, t("rTitle")), h("p", { class: "cc-prsub" }, t("cadNote")),
+        h("div", { class: "cc-prkpis cc-prkpis--4" },
+          prKpi(t("rProfit"), money(rec.profitCents), `${money(Math.round(S.a.ticket * 100))} × ${pct(S.a.margin)}`),
+          prKpi(t("rCover"), rec.clientsToCover === null ? "—" : nf(rec.clientsToCover), t("rCoverS")),
+          prKpi(t("rBreak"), rec.breakEvenMonth ? t("rBreakV", { m: rec.breakEvenMonth }) : t("rBreakNo"), `${t("rClients")}: ${nfa(S.a.extra)}`),
+          prKpi(t("rNet"), money(rec.totalNetCents), t("rNetS"))),
+        prSec(t("rChart"), chartRec(rec), legendA(rec)),
         prSec(t("rScen"), recScenarios(profit)),
-      ] : null,
-      h("div", { class: "cc-prsec" }, warn(t("aWarn"), t("aWarnT"))),
-      ft()));
+        h("div", { class: "cc-prsec" }, warn(t("aWarn"), t("aWarnT")))));
+    }
   } else {
     const sim = simOf(S.b);
-    sheets.push(h("div", { class: "cc-sheet" },
-      hd(), h("h1", { class: "cc-prh1" }, t("prTitleB")), warn(t("bWarn"), t("bWarnT")),
+    sheets.push(sheet(
+      h("h1", { class: "cc-prh1" }, t("prTitleB")), warn(t("bWarn"), t("bWarnT")),
+      h("div", { class: "cc-legal cc-prlegal" }, t("legal")),
       h("div", { class: "cc-prkpis" },
         prKpi(t("kComm", { t: sim.months }), money(sim.monthlyCommissionEndCents), t("kCommS"), true),
         prKpi(t("kCum"), money(sim.cumCommissionCents), t("kCumS", { t: sim.months })),
-        prKpi(t("kPort", { t: sim.months }), "≈ " + nf(C.clients(sim.activeEnd)), t("kPortS", { c: nf(C.clients(sim.totalNew)), b: nf(C.clients(sim.totalChurn)) })),
-        prKpi(t("kNew"), "≈ " + nfa(sim.newPerMonth)),
-        prKpi(t("kHours"), nfa(sim.hoursPerMonth) + " h", t("bHoursHint")),
+        prKpi(t("kPort", { t: sim.months }), t("clientsApprox", { n: nf(C.clients(sim.activeEnd)) }), t("kPortS", { c: nf(C.clients(sim.totalNew)), b: nf(C.clients(sim.totalChurn)) })),
+        prKpi(t("kNew"), t("clientsApprox", { n: nfa(sim.newPerMonth) })),
+        prKpi(t("kHours"), t("hours", { n: nfa(sim.hoursPerMonth) }), t("bHoursHint")),
         prKpi(t("kRate"), sim.closeRate ? pct(sim.closeRate * 100, 1) : "—", sim.prospectsPerSale ? t("kRateS", { p: nfa(sim.prospectsPerSale) }) : "")),
-      prSec(t("prInputs"), h("p", { class: "cc-note" }, `${t("bHours")}: ${nf(S.b.hoursPerDay, 1)} · ${t("bProsp")}: ${nf(S.b.prospectsPerDay)} · ${t("bSales")}: ${nf(S.b.salesPerDay, 2)} · ${t("bDays")}: ${S.b.activeDays} · ${t("bRet")}: ${pct(S.b.retentionPct)} · ${t("bMonths")}: ${sim.months} ${unit(sim.months)}`)),
-      prSec(t("chB"), chartB(sim), legend([["l1", t("lgComm")], ["l2", t("lgPort")]])),
-      h("p", { class: "cc-note cc-prrules" }, t("bRules")),
-      ft()));
-    sheets.push(h("div", { class: "cc-sheet cc-pagebreak" },
-      hd(),
-      prSec(t("cmpB", { t: sim.months }), bCompare({ forPrint: true })),
+      prSec(t("prInputs"), h("p", { class: "cc-note" }, [
+        [t("bHours"), t("hours", { n: nf(S.b.hoursPerDay, 1) })], [t("bProsp"), nf(S.b.prospectsPerDay)], [t("bSales"), nf(S.b.salesPerDay, 2)],
+        [t("bDays"), String(S.b.activeDays)], [t("bRet"), pct(S.b.retentionPct)], [t("bMonths"), `${sim.months}\u00a0${unit(sim.months)}`],
+      ].map(([l, v], i) => [i ? " · " : "", h("span", { class: "cc-prin" }, `${l}: `, h("b", null, v))]))),
+      h("div", { class: "cc-prsec cc-prsec--chartb" }, h("h2", null, t("chB")), chartB(sim), legendB()),
+      h("p", { class: "cc-note cc-prrules" }, t("bRules"))));
+    sheets.push(sheet(
+      prSec(t("cmpB", { t: sim.months }), bCompareTable()),
       h("div", { class: "cc-prsec cc-prdet" }, h("h2", null, t("det")), bDetail(sim), h("p", { class: "cc-note" }, t("bNote"))),
       warn(t("bWarn"), t("bWarnT"), "cc-warn--sm"),
-      ft()));
+      h("div", { class: "cc-legal cc-prlegal cc-prlegal--sm" }, t("legal"))));
   }
   fill($("#cc-print"), sheets);
 }
@@ -575,8 +651,8 @@ document.addEventListener("click", (e) => {
   if (b.dataset.scen && b.dataset.scen !== "custom") { Object.assign(S.b, C.SCENARIOS[b.dataset.scen], { scenario: b.dataset.scen }); renderAll(); return; }
   if (b.dataset.use) { Object.assign(S.b, C.SCENARIOS[b.dataset.use], { scenario: b.dataset.use }); renderAll(); return; }
   switch (b.id) {
-    case "btn-present": document.body.classList.add("cc-present"); window.scrollTo(0, 0); $("#btn-present-exit").focus(); break;
-    case "btn-present-exit": document.body.classList.remove("cc-present"); $("#btn-present").focus(); break;
+    case "btn-present": document.body.classList.add("cc-present"); window.scrollTo(0, 0); $("#btn-present-exit").focus(); refit(); break;
+    case "btn-present-exit": document.body.classList.remove("cc-present"); $("#btn-present").focus(); refit(); break;
     case "btn-live": openLive(); break;
     case "l-exit": closeLive(); break;
     case "l-export": case "btn-img": exportPng(); break;
@@ -584,13 +660,15 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { document.body.classList.remove("cc-present"); closeLive(); }
+  if (e.key === "Escape") { document.body.classList.remove("cc-present"); closeLive(); queueRefit(); }
   /* Pestañas A/B con flechas (patrón ARIA tablist) */
   if (e.target.classList?.contains("cc-tab") && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
     const m = S.mod === "a" ? "b" : "a"; setMod(m); $(`.cc-tab[data-mod="${m}"]`).focus();
   }
 });
 window.addEventListener("beforeprint", buildPrint);
+window.addEventListener("resize", queueRefit);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueRefit);
 
 const onB = (id, k) => $(id).addEventListener("input", (e) => { S.b[k] = Number(e.target.value); S.b.scenario = "custom"; renderAll(); });
 onB("#b-hours", "hoursPerDay"); onB("#b-prosp", "prospectsPerDay"); onB("#b-sales", "salesPerDay"); onB("#b-days", "activeDays"); onB("#b-ret", "retentionPct");

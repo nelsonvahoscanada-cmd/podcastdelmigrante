@@ -142,7 +142,7 @@ test("D-5 y D-6 documentadas en ES/EN", () => {
   assert.match(T.es.bNote, /no modela devoluciones \(reversión proporcional\), disputas \(comisión suspendida hasta su resolución\) ni impagos \(sin comisión\)/, "D-4 documentada");
 });
 
-test("advertencias en pantalla, PDF, imagen PNG y TikTok Live; aviso legal solo interno", () => {
+test("advertencias en pantalla, PDF, imagen PNG y TikTok Live; aviso legal en el panel y en el PDF B", () => {
   const ui = noComments(read("public/js/herramientas-calculadora.js"));
   const fn = (name) => ui.slice(ui.indexOf(`function ${name}(`), ui.indexOf("\n}\n", ui.indexOf(`function ${name}(`)));
   assert.match(fn("renderA"), /warn\(t\("aWarn"\), t\("aWarnT"\)\)/, "pantalla A");
@@ -151,6 +151,9 @@ test("advertencias en pantalla, PDF, imagen PNG y TikTok Live; aviso legal solo 
   assert.match(fn("buildPrint"), /warn\(t\("aWarn"\), t\("aWarnT"\)\)/, "PDF A");
   assert.equal((fn("buildPrint").match(/warn\(t\("bWarn"\), t\("bWarnT"\)[,)]/g) || []).length, 2, "PDF B: en las dos hojas");
   assert.match(fn("buildPrint"), /t\("bRules"\)/, "PDF B: reglas D-5/D-6");
+  assert.equal((fn("buildPrint").match(/class: "cc-legal cc-prlegal[^"]*" \}, t\("legal"\)/g) || []).length, 2, "PDF B: aviso de revisión legal pendiente en las dos hojas");
+  assert.doesNotMatch(fn("buildPrint"), /cc-legal cc-adm/, "en el PDF el aviso legal no se oculta");
+  assert.equal((fn("buildPrint").match(/t\("cadNote"\)/g) || []).length, 2, "PDF A: importes en CAD sin impuestos, en las dos hojas");
   assert.match(fn("drawPng"), /wrap\(x, `\$\{d\.warnH\} \$\{d\.warn\}`/, "imagen PNG");
   assert.match(fn("renderLive"), /cc-live__warn[^\n]*d\.warnH[^\n]*d\.warn/, "TikTok Live");
   assert.match(fn("liveData"), /warnH: t\("liveWarnBh"\), warn: t\("liveWarnB"\)/);
@@ -158,7 +161,29 @@ test("advertencias en pantalla, PDF, imagen PNG y TikTok Live; aviso legal solo 
   const css = read("public/css/herramientas-calculadora.css");
   assert.match(css, /\.cc-print \.cc-adm \{ display: none !important; \}/, "el aviso interno y los botones no salen en el PDF");
   assert.match(css, /\.cc-body\.cc-present [^{]*\.cc-adm[^{]*\{ display: none !important; \}/, "ni en el modo presentación");
-  assert.match(css, /@page \{ size: letter;/, "PDF tamaño carta");
+  assert.match(css, /@page \{ size: letter; margin: 0; \}/, "PDF carta sin márgenes de página: el navegador no imprime encabezados ni pies");
   assert.match(ui, /cv\.width = W; cv\.height = H;/);
   assert.match(ui, /const W = 1080, H = 1920/, "PNG 1080 × 1920");
+});
+
+/* ---------------- correcciones tras las 12 pruebas manuales (R1) ---------------- */
+test("R1: cifras ajustables, % y ≈ unidos, tarjetas equilibradas y PNG ajustado", () => {
+  const ui = noComments(read("public/js/herramientas-calculadora.js"));
+  const css = read("public/css/herramientas-calculadora.css");
+  assert.equal(T.es.pct, "{n}\u00a0%", "ES: el % no se separa de la cifra");
+  assert.equal(T.es.clientsApprox, "≈\u00a0{n}");
+  for (const l of ["es", "en"]) for (const [k, v] of Object.entries(T[l])) assert.doesNotMatch(v, /≈ /, `${l}.${k}: ≈ unido a la cifra`);
+  assert.doesNotMatch(ui, /"≈ "|" h"/, "sin espacios normales en cifras construidas");
+  assert.match(ui, /val\("cc-kpi__v", v\)/); assert.match(ui, /val\("v", d\.big\.v\)/); assert.match(ui, /val\("v", k\.v\)/);
+  assert.match(css, /\.cc-body \.cc-fit \{ white-space: nowrap; font-size: calc\(min\(var\(--fmax\), var\(--fk\) \/ var\(--n, 8\)\) \* var\(--fz, 1\)\); \}/);
+  assert.doesNotMatch(css, /overflow: hidden[^}]*\}[^{]*\.cc-fit|text-overflow/, "las cifras no se recortan");
+  assert.match(css, /\.cc-cmp--5 > :nth-child\(n\+4\) \{ grid-column: span 3; \}/, "5 tarjetas: 3 + 2");
+  assert.match(css, /\.cc-kpis--6 \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
+  assert.match(ui, /function fitFont\(/); assert.match(ui, /fitFont\(x, d\.big\.v,/); assert.match(ui, /fitFont\(x, k\.v,/);
+  for (const l of ["es", "en"]) {
+    assert.match(T[l].cadNote, /CAD/);
+    assert.match(T[l].pdfHint, l === "es" ? /Encabezados y pies de página/ : /Headers and footers/);
+  }
+  assert.match(T.es.cadNote, /No incluyen los impuestos/);
+  assert.match(read("public/herramientas/calculadora.html"), /id="pdf-hint" data-t="pdfHint">[^<]*Encabezados y pies de página/);
 });
