@@ -645,7 +645,10 @@ function buildPrint() {
     }
   } else {
     const sim = simOf(S.b);
+    /* R3: aviso de uso interno al inicio de cada hoja del PDF B (texto autorizado). */
+    const internal = () => h("div", { class: "cc-printernal", role: "note" }, h("strong", null, t("internalUseH")), " — ", t("internalUseT"));
     sheets.push(sheet(
+      internal(),
       h("h1", { class: "cc-prh1" }, t("prTitleB")), warn(t("bWarn"), t("bWarnT")),
       h("div", { class: "cc-legal cc-prlegal" }, t("legal")),
       h("div", { class: "cc-prkpis" },
@@ -662,6 +665,7 @@ function buildPrint() {
       h("div", { class: "cc-prsec cc-prsec--chartb" }, h("h2", null, t("chB")), chartB(sim), legendB()),
       h("p", { class: "cc-note cc-prrules" }, t("bRules"))));
     sheets.push(sheet(
+      internal(),
       prSec(t("cmpB", { t: sim.months }), bCompareTable()),
       h("div", { class: "cc-prsec cc-prdet" }, h("h2", null, t("det")), bDetail(sim), h("p", { class: "cc-note" }, t("bNote"))),
       warn(t("bWarn"), t("bWarnT"), "cc-warn--sm"),

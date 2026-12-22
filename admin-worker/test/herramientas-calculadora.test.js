@@ -211,3 +211,21 @@ test("R2: aviso de uso interno en presentación, TikTok Live y PNG del módulo B
   assert.match(fn("renderLive"), /cc-live__warn[^\n]*d\.warnH[^\n]*d\.warn/);
   assert.match(fn("drawPng"), /wrap\(x, `\$\{d\.warnH\} \$\{d\.warn\}`/);
 });
+
+/* ---------------- R3: aviso de uso interno en las dos hojas del PDF B ---------------- */
+test("R3: el PDF B lleva el aviso de uso interno en sus dos hojas, sin tocar el PDF A", () => {
+  const ui = noComments(read("public/js/herramientas-calculadora.js"));
+  const css = read("public/css/herramientas-calculadora.css");
+  const bp = ui.slice(ui.indexOf("function buildPrint("), ui.indexOf("\n}\n", ui.indexOf("function buildPrint(")));
+  const partB = bp.slice(bp.indexOf("const sim = simOf(S.b);"));
+  const partA = bp.slice(0, bp.indexOf("const sim = simOf(S.b);"));
+  assert.match(partB, /const internal = \(\) => h\("div", \{ class: "cc-printernal", role: "note" \}, h\("strong", null, t\("internalUseH"\)\), " — ", t\("internalUseT"\)\);/);
+  assert.equal((partB.match(/sheets\.push\(sheet\(\s*internal\(\),/g) || []).length, 2, "al inicio de las dos hojas de B");
+  assert.doesNotMatch(partA, /internal|cc-printernal/, "el PDF A no cambia");
+  /* Se conservan las advertencias y el aviso legal en las dos hojas */
+  assert.equal((partB.match(/warn\(t\("bWarn"\), t\("bWarnT\"\)/g) || []).length, 2);
+  assert.equal((partB.match(/cc-legal cc-prlegal/g) || []).length, 2);
+  /* Solo visible al imprimir, con color conservado y sin cortes */
+  assert.match(css, /^\.cc-printernal \{ display: none; \}$/m);
+  assert.match(css, /\.cc-print \.cc-printernal \{ display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact;[^}]*break-inside: avoid; \}/);
+});

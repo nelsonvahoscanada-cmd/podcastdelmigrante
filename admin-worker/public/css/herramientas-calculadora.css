@@ -269,3 +269,8 @@ details.card summary { cursor: pointer; font-weight: 800; }
 .cc-live__internal { margin-top: 2.4cqh; background: #e4002b; color: #fff; border-radius: 2.6cqw; padding: 1cqh 3.2cqw; font-size: max(11px, 3.2cqw); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .cc-live__internal b { font-weight: 800; letter-spacing: .03em; }
 .cc-live__internal + .cc-live__title { margin-top: 2.4cqh; }
+
+/* ---------- R3: aviso de uso interno en las dos hojas del PDF B ---------- */
+.cc-printernal { display: none; }
+.cc-print .cc-printernal { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #e4002b; color: #fff; border-radius: 6px; padding: 4px 10px; margin: 0 0 8px; font-size: 8.5pt; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; break-inside: avoid; }
+.cc-print .cc-printernal strong { font-weight: 800; letter-spacing: .03em; }
