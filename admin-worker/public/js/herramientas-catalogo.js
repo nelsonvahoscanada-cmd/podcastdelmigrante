@@ -92,10 +92,11 @@ export const TOOLS = Object.freeze([
     action: { kind: "link", href: "/herramientas/propuesta", label: "Abrir generador" },
   },
   {
-    id: "calc", st: "plan", icon: "calc",
+    id: "calc", st: "ok", icon: "calc",
     title: "Calculadora comercial",
-    desc: "Estimación de inversión para el cliente con los precios y condiciones oficiales vigentes.",
-    note: "Planificada · leerá los precios publicados, sin modificarlos",
+    desc: "Inversión del cliente con el precio y las condiciones vigentes, y simulador hipotético de comisiones de representantes. Modo presentación, TikTok Live, PDF e imagen vertical, en español e inglés.",
+    note: "Simulador independiente: sin registros financieros, clientes ni datos personales",
+    action: { kind: "link", href: "/herramientas/calculadora", label: "Abrir calculadora" },
   },
   {
     id: "pres", st: "plan", icon: "pres",

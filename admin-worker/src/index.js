@@ -50,6 +50,11 @@
                                               OT-005 Fase C1): PDF carta ES/EN en el navegador, con datos de la
                                               demo (postMessage entre pestañas) o de forma independiente. Sin red,
                                               almacenamiento, Stripe ni facturación. CSP propia: PROPOSAL_CSP.
+    GET  /herramientas/calculadora             Calculadora Comercial (public/herramientas/calculadora.html, OT-005
+                                              Fase C2.2): inversión del cliente y simulador hipotético de comisiones,
+                                              modo presentación, TikTok Live 9:16, PDF carta y PNG 1080 × 1920 en el
+                                              navegador. Sin red, almacenamiento, registros financieros, Stripe ni
+                                              facturación. CSP propia: CALCULATOR_CSP.
     Facturación: solo con PAGOS_DB y PAGOS_MODO ("test" o "live", con clave del mismo modo); las
     acciones exigen BILLING_ADMIN_EMAILS. Ver src/facturacion.js.
 */
@@ -129,7 +134,12 @@ const TOOLS_CENTER_CSP = [
    pestañas del mismo origen, que no requiere relajar ninguna directiva. */
 const PROPOSAL_PATH = /^\/herramientas\/propuesta(?:\.html)?\/?$/;
 const PROPOSAL_CSP = TOOLS_CENTER_CSP;
-const toolsCsp = (path) => (DEMO_TOOL_PATH.test(path) ? DEMO_TOOL_CSP : TOOLS_CENTER_PATH.test(path) ? TOOLS_CENTER_CSP : PROPOSAL_PATH.test(path) ? PROPOSAL_CSP : undefined);
+/* Calculadora Comercial (OT-005, Fase C2.2): la misma política estricta del
+   Centro. Simulador independiente: no consulta la API del panel ni ningún
+   servicio (connect-src 'none'); la imagen PNG se descarga como blob:. */
+const CALCULATOR_PATH = /^\/herramientas\/calculadora(?:\.html)?\/?$/;
+const CALCULATOR_CSP = TOOLS_CENTER_CSP;
+const toolsCsp = (path) => (DEMO_TOOL_PATH.test(path) ? DEMO_TOOL_CSP : TOOLS_CENTER_PATH.test(path) ? TOOLS_CENTER_CSP : PROPOSAL_PATH.test(path) ? PROPOSAL_CSP : CALCULATOR_PATH.test(path) ? CALCULATOR_CSP : undefined);
 
 function withSecurity(response, csp) {
   const res = new Response(response.body, response);
