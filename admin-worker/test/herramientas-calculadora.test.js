@@ -187,3 +187,27 @@ test("R1: cifras ajustables, % y ≈ unidos, tarjetas equilibradas y PNG ajustad
   assert.match(T.es.cadNote, /No incluyen los impuestos/);
   assert.match(read("public/herramientas/calculadora.html"), /id="pdf-hint" data-t="pdfHint">[^<]*Encabezados y pies de página/);
 });
+
+/* ---------------- R2: aviso de uso interno en el módulo B ---------------- */
+test("R2: aviso de uso interno en presentación, TikTok Live y PNG del módulo B (ES/EN)", () => {
+  const ui = noComments(read("public/js/herramientas-calculadora.js"));
+  const css = read("public/css/herramientas-calculadora.css");
+  const fn = (name) => ui.slice(ui.indexOf(`function ${name}(`), ui.indexOf("\n}\n", ui.indexOf(`function ${name}(`)));
+  assert.equal(T.es.internalUse, "USO INTERNO — Pendiente de revisión legal. No autorizado para difusión pública.");
+  assert.equal(T.en.internalUse, "INTERNAL USE ONLY — Pending legal review. Not authorized for public distribution.");
+  for (const l of ["es", "en"]) assert.equal(`${T[l].internalUseH} — ${T[l].internalUseT}`, T[l].internalUse, `${l}: el texto mostrado es el autorizado`);
+  /* Presentación: integrado en los resultados de B (no en controles externos ni oculto como interno) */
+  assert.match(fn("renderB"), /h\("div", \{ class: "cc-internal", role: "note" \}, h\("strong", null, t\("internalUseH"\)\), " — ", t\("internalUseT"\)\)/);
+  assert.doesNotMatch(fn("renderA"), /internalUse/, "el módulo A no cambia");
+  assert.match(css, /\.cc-body\.cc-present \.cc-internal \{ display: block; \}/);
+  assert.doesNotMatch(css, /\.cc-present[^{]*\.cc-internal[^{]*\{[^}]*display: none/);
+  /* TikTok Live: dentro del escenario vertical, solo en B */
+  assert.match(fn("renderLive"), /S\.mod === "b" \? h\("div", \{ class: "cc-live__internal", role: "note" \}, h\("b", null, t\("internalUseH"\)\), " — ", t\("internalUseT"\)\) : null/);
+  assert.ok(fn("renderLive").indexOf("cc-live__internal") < fn("renderLive").indexOf("fill($(\"#live-ctl\")"), "en el escenario, no en los controles");
+  /* PNG: banda dibujada en el lienzo, solo en B */
+  assert.match(fn("drawPng"), /if \(S\.mod === "b"\) \{[\s\S]*t\("internalUseH"\)[\s\S]*t\("internalUseT"\)/);
+  /* Se conservan las advertencias existentes */
+  assert.match(fn("renderB"), /warn\(t\("bWarn"\), t\("bWarnT"\)\)/);
+  assert.match(fn("renderLive"), /cc-live__warn[^\n]*d\.warnH[^\n]*d\.warn/);
+  assert.match(fn("drawPng"), /wrap\(x, `\$\{d\.warnH\} \$\{d\.warn\}`/);
+});

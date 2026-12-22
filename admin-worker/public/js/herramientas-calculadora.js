@@ -329,6 +329,8 @@ function renderB() {
   fill($("#res-b"),
     warn(t("bWarn"), t("bWarnT")),
     h("div", { class: "cc-legal cc-adm" }, t("legal")),
+    /* R2: aviso de uso interno integrado en el modo presentación (solo módulo B). */
+    h("div", { class: "cc-internal", role: "note" }, h("strong", null, t("internalUseH")), " — ", t("internalUseT")),
     h("div", { class: "cc-kpis cc-kpis--6" }, bKpis(sim)),
     h("div", { class: "cc-card" }, h("h2", { class: "cc-h2" }, t("chB")), chartB(sim), legendB()),
     h("div", { class: "cc-card" }, h("h2", { class: "cc-h2" }, t("cmpB", { t: sim.months })), bCompare()),
@@ -443,6 +445,7 @@ function renderLive({ controls = true } = {}) {
   const d = liveData();
   fill($("#live-stage"),
     h("div", { class: "cc-live__hd" }, h("img", { src: LOGO, alt: "" }), h("b", null, "El Podcast del Migrante", h("small", null, "Premium Sales Center")), h("span", { class: "cc-live__tag" }, "LIVE")),
+    S.mod === "b" ? h("div", { class: "cc-live__internal", role: "note" }, h("b", null, t("internalUseH")), " — ", t("internalUseT")) : null,
     h("h2", { class: "cc-live__title" }, d.title), h("p", { class: "cc-live__sub" }, d.sub),
     d.valid ? [
       h("div", { class: "cc-live__big" }, h("div", { class: "l" }, d.big.l), val("v", d.big.v), h("div", { class: "s" }, d.big.s)),
@@ -488,6 +491,15 @@ function closeLive() {
 
 /* ---------- PNG 1080 × 1920 (dibujo directo en un lienzo) ---------- */
 function rr(x, X, Y, w, hh, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + hh, r); x.arcTo(X + w, Y + hh, X, Y + hh, r); x.arcTo(X, Y + hh, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+function lines(x, text, maxW) {
+  const out = []; let line = "";
+  for (const w of text.split(" ")) {
+    const test = line ? line + " " + w : w;
+    if (x.measureText(test).width > maxW && line) { out.push(line); line = w; } else line = test;
+  }
+  if (line) out.push(line);
+  return out;
+}
 function wrap(x, text, X, Y, maxW, lh) {
   let line = "", y = Y;
   for (const w of text.split(" ")) {
@@ -521,7 +533,27 @@ async function drawPng() {
   x.fillStyle = "#fff"; x.font = `700 44px ${FU}`; x.fillText("El Podcast del Migrante", P + 150, 142);
   x.fillStyle = "#c9d3ad"; x.font = `500 32px ${FU}`; x.fillText("Premium Sales Center", P + 150, 186);
   x.font = `800 30px ${FU}`; x.fillStyle = "#e4002b"; rr(x, W - P - 130, 118, 130, 56, 28); x.fill(); x.fillStyle = "#fff"; x.textAlign = "center"; x.fillText("LIVE", W - P - 65, 157); x.textAlign = "left";
-  x.fillStyle = "#fff"; x.font = `700 84px ${FD}`; let y = wrap(x, d.title, P, 330, W - 2 * P, 92);
+  /* R2: banda de uso interno integrada en la imagen (solo módulo B). Texto en
+     negrita + normal, repartido en las líneas necesarias (sin desbordar). */
+  let ty = 330;
+  if (S.mod === "b") {
+    const BOLD = `800 30px ${FU}`, REG = `600 30px ${FU}`, maxW = W - 2 * P - 56, lh = 40;
+    const words = [...(t("internalUseH") + " —").split(" ").map((w) => [w, BOLD]), ...t("internalUseT").split(" ").map((w) => [w, REG])];
+    const rows = [[]]; let used = 0;
+    for (const [w, f] of words) {
+      x.font = f; const ww = x.measureText(w).width, sp = x.measureText(" ").width;
+      if (rows[rows.length - 1].length && used + sp + ww > maxW) { rows.push([]); used = 0; }
+      used += (rows[rows.length - 1].length ? sp : 0) + ww; rows[rows.length - 1].push([w, f]);
+    }
+    const bh = 30 + rows.length * lh;
+    x.fillStyle = "#e4002b"; rr(x, P, 226, W - 2 * P, bh, 22); x.fill(); x.fillStyle = "#fff";
+    rows.forEach((row, i) => {
+      let cx = P + 28;
+      row.forEach(([w, f], j) => { x.font = f; if (j) cx += x.measureText(" ").width; x.fillText(w, cx, 226 + 45 + i * lh); cx += x.measureText(w).width; });
+    });
+    ty = 226 + bh + 84;
+  }
+  x.fillStyle = "#fff"; x.font = `700 84px ${FD}`; let y = wrap(x, d.title, P, ty, W - 2 * P, 92);
   x.fillStyle = "#d9dccd"; x.font = `500 38px ${FU}`; y = wrap(x, d.sub, P, y, W - 2 * P, 48) + 10;
   if (d.valid) {
     x.fillStyle = "#8fc408"; rr(x, P, y, W - 2 * P, 330, 48); x.fill();
