@@ -332,6 +332,12 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   border-bottom: 2px solid transparent;
 }
 .nav-more__btn:hover { color: var(--verde-oscuro); border-color: var(--verde); }
+/* Menú en inglés (ocho opciones): más junto entre 1080 y 1279 px para que quepa sin desbordar. */
+@media (min-width: 1080px) and (max-width: 1279px) {
+  .nav-row :lang(en).nav-primary { gap: 0; }
+  .nav-row :lang(en).nav-link, .nav-row :lang(en).nav-more__btn { padding-left: 6px; padding-right: 6px; }
+  .nav-row :lang(en).nav-link--destacado { margin-left: 4px; padding-left: 10px; padding-right: 10px; }
+}
 .nav-more__menu {
   display: none;
   position: absolute;

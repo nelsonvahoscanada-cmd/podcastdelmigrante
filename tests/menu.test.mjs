@@ -7,15 +7,20 @@ import vm from "node:vm";
 const ROOT = new URL("..", import.meta.url);
 const read = (p) => readFileSync(new URL(p, ROOT), "utf8");
 const ctx = {};
-vm.runInNewContext(read("js/data.js") + ";globalThis.P = NAV_PRIMARY; globalThis.M = NAV_MORE;", ctx);
+vm.runInNewContext(read("js/data.js") + ";globalThis.P = NAV_PRIMARY; globalThis.M = NAV_MORE; globalThis.E = NAV_PRIMARY_EN;", ctx);
 const visibles = (l) => Array.from(l).filter((i) => !i.pending);
 
 test("menú principal: se conservan las opciones y se añade «Desafío 100 Empresas» destacado al final", () => {
-  assert.deepEqual(visibles(ctx.P).map((i) => i.label), ["Inicio", "Canadá", "Migración", "Historias", "Videos", "Directorio Empresarial", "Desafío 100 Empresas"]);
+  assert.deepEqual(visibles(ctx.P).map((i) => i.label), ["Inicio", "Canadá", "Migración", "Historias", "Videos", "TV", "Directorio Empresarial", "Desafío 100 Empresas"]);
   const d = ctx.P.find((i) => i.label === "Desafío 100 Empresas");
   assert.equal(d.href, "desafio-100-empresas/", "portada general del Desafío, no el Muro");
   assert.equal(d.destacado, true);
   assert.equal(ctx.P.filter((i) => i.destacado).length, 1);
+});
+
+test("«TV» lleva al canal en el idioma de la página", () => {
+  assert.equal(ctx.P.find((i) => i.label === "TV").href, "/tv");
+  assert.equal(ctx.E.find((i) => i.label === "TV").href, "/en/tv");
 });
 
 test("sin duplicados: el Desafío ya no está en «Más» (el menú móvil une ambas listas)", () => {

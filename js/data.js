@@ -45,6 +45,7 @@ const NAV_PRIMARY = [
   { label: "Comunidad", href: "/#", pending: true },
   { label: "Historias", href: "/#historias" },
   { label: "Videos", href: "/#video" },
+  { label: "TV", href: "/tv" }, /* canal beta: lo sirve otro Worker; para retirarlo basta añadir pending: true */
   { label: "Directorio Empresarial", href: "/#quien-puede-ayudarte" },
   { label: "Desafío 100 Empresas", href: "desafio-100-empresas/", destacado: true },
 ];
@@ -57,6 +58,7 @@ const NAV_PRIMARY_EN = [
   { label: "News", href: "/en/news" },
   { label: "Canada in Data (ES)", href: "/canada-en-datos/" },
   { label: "Immigration guides (ES)", href: "/guia?categoria=migracion" },
+  { label: "TV", href: "/en/tv" },
   { label: "Business Directory", href: "/en/business-directory" },
   { label: "Cine Latino · Dec 24", href: "/en/cine-latino-christmas-without-borders" },
   { label: "100 Business Challenge (ES)", href: "/desafio-100-empresas/", destacado: true },
