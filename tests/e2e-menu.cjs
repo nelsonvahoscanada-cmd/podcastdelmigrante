@@ -15,7 +15,7 @@ const BASE = process.env.BASE || "http://127.0.0.1:8890";
 const SHOTS = process.env.SHOTS || "";
 const DESTINO = /\/desafio-100-empresas\/?$/;
 const PAGINAS = ["/", "/articulo-hector-rivero-santa-latino-canada", "/canada-en-datos/alberta", "/desafio-100-empresas/calgary/muro", "/noticias", "/esta-pagina-no-existe"];
-const EXISTENTES = ["Inicio", "Canadá", "Migración", "Historias", "Videos", "Directorio Empresarial"];
+const EXISTENTES = ["Inicio", "Canadá", "Migración", "Historias", "Videos", "TV", "Directorio Empresarial"];
 
 async function abrir(browser, opts, ruta) {
   const ctx = await browser.newContext({ ...opts, locale: "es-CA" });
