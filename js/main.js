@@ -104,10 +104,12 @@
         ${mediaBadge}
       </div>
       <div class="hero-main__body">
-        <span class="tag">${main.category}</span>
+        <span class="tag">${main.category}</span>${main.badge ? `
+        <span class="tag hero-main__badge">${main.badge}</span>` : ""}
         <h1 class="hero-main__title">${titleHtml}</h1>
         <p class="hero-main__dek">${main.dek}</p>
-        <p class="byline">${main.author} · ${main.date}</p>
+        <p class="byline">${main.author} · ${main.date}</p>${main.cta && main.slug ? `
+        <a class="btn hero-main__cta" href="${articleHref(main.slug)}">${main.cta}</a>` : ""}
       </div>
     `;
 

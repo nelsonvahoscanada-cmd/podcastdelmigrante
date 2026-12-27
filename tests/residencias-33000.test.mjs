@@ -33,7 +33,7 @@ const IRCC = {
 
 test("publicada el 11-11-2026 (segunda más reciente, tras la del 16-11-2026), en Inmigración, sin duplicados", () => {
   assert.ok(art && !art.draft && !art.demo);
-  assert.equal(ctx.A[2].slug, SLUG);
+  assert.equal(ctx.A[3].slug, SLUG);
   assert.equal(art.id, "ART-2026-043");
   assert.equal(art.title, TITULO);
   assert.equal(art.category, "Inmigración");
@@ -44,7 +44,7 @@ test("publicada el 11-11-2026 (segunda más reciente, tras la del 16-11-2026), e
 });
 
 test("portada: con la noticia de la CRA (16-11-2026) pasa de principal a primera tarjeta; nada se borra", () => {
-  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  assert.equal(ctx.H.main.slug, "recuerdas-a-que-viniste-a-canada");
   const t = ctx.H.secondary[1];
   assert.equal(t.slug, SLUG);
   assert.equal(t.title, TITULO);

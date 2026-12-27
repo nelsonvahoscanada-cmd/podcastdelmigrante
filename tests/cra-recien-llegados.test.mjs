@@ -33,7 +33,7 @@ const OFICIALES = {
 
 test("publicada el 16-11-2026 (segunda más reciente, tras el informe del Mosaic Theatre del 29-11-2026), en Economía e inmigración, sin duplicados", () => {
   assert.ok(art && !art.draft && !art.demo);
-  assert.equal(ctx.A[1].slug, SLUG);
+  assert.equal(ctx.A[2].slug, SLUG);
   assert.equal(art.id, "ART-2026-044");
   assert.equal(art.title, TITULO);
   assert.equal(art.category, "Economía e inmigración");
@@ -45,7 +45,7 @@ test("publicada el 16-11-2026 (segunda más reciente, tras el informe del Mosaic
 });
 
 test("portada: con el informe del Mosaic Theatre (29-11-2026) pasa de principal a primera tarjeta; nada se borra", () => {
-  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  assert.equal(ctx.H.main.slug, "recuerdas-a-que-viniste-a-canada");
   const t = ctx.H.secondary[0];
   assert.equal(t.slug, SLUG);
   assert.equal(t.category, "Economía e inmigración");

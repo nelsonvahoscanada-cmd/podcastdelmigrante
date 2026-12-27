@@ -84,17 +84,21 @@ const NAV_MORE = [
 ];
 
 const HERO = {
+  /* Campos opcionales de main: badge (distintivo junto a la categoría) y
+     cta (enlace directo al artículo bajo la firma). */
   main: {
-    category: "Informe especial · Cierre de temporada",
-    title: "Brooks Mosaic Theatre: un cine que une culturas y devuelve la vida a una comunidad",
-    dek: "Un histórico cine de Alberta renace gracias al esfuerzo de sus voluntarios, convirtiéndose en un espacio donde los inmigrantes pueden disfrutar del séptimo arte en su propio idioma y sentirse parte de la comunidad canadiense.",
+    category: "Entre dos mundos",
+    badge: "🎧 Lee o escucha",
+    title: "¿Recuerdas a qué viniste a Canadá?",
+    dek: "Entre las promesas que hicimos en el aeropuerto y la comodidad que nos hizo olvidar nuestros sueños.",
     author: "Nelson Vahos",
-    date: "29 de noviembre, 2026",
-    image: "url('assets/brooks-mosaic-theatre-cine-une-culturas.jpg')",
+    date: "27 de diciembre, 2026",
+    image: "url('assets/entre-dos-mundos-recalcula-tu-ruta.webp')",
     aspectRatio: "1672/941",
-    alt: "Portada del informe especial de El Podcast del Migrante: Diana Amaya, Lisa, representante del Mosaic Theatre, y Nelson Vahos, con micrófonos frente a la taquilla del teatro en Brooks; el titular «Un cine que une culturas» y el distintivo «Cierre de temporada — Noviembre 2026».",
+    alt: "Entre dos mundos, columna de Nelson Vahos: No cambies tu destino, recalcula tu ruta",
     demo: false,
-    slug: "brooks-mosaic-theatre-cine-une-culturas",
+    slug: "recuerdas-a-que-viniste-a-canada",
+    cta: "Leer artículo completo →",
   },
   secondary: [
     {

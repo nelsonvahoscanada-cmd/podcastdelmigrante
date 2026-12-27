@@ -42,7 +42,7 @@ test("artículo: noticia completa con su estructura periodística y sin afirmaci
 });
 
 test("portada: Santa Latino sale del bloque destacado (11-11-2026) y sigue publicada; nada se borra", () => {
-  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas", "noticia principal autorizada por la dirección editorial el 16-11-2026");
+  assert.equal(ctx.H.main.slug, "recuerdas-a-que-viniste-a-canada", "publicación principal autorizada por la dirección el 27-12-2026");
   assert.ok(!ctx.H.secondary.some((s) => s.slug === SLUG), "ya no aparece entre las destacadas");
   assert.ok(art && !art.draft, "sigue publicada");
   assert.ok(existsSync(join(ROOT, `articulo-${SLUG}.html`)), "y conserva su URL");

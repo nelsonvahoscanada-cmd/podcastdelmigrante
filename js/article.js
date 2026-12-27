@@ -343,8 +343,36 @@
     return article.bodyHtml.slice(0, i) + tiktokBlockHtml(article) + article.bodyHtml.slice(i);
   }
 
+  /* Módulo «Lee o escucha» (video.position = "escucha"): va después de la
+     cabecera y antes del primer párrafo. Opcional para cualquier artículo o
+     columna; sin un identificador de YouTube válido no se dibuja nada. El
+     reproductor se crea al pulsar (js/video-cover.js) y el enlace a YouTube
+     queda siempre visible por si no se puede reproducir aquí. */
+  const esEscucha = (v) => !!(v && v.position === "escucha");
+  const youtubeValido = (v) => !!(v && /^[A-Za-z0-9_-]{11}$/.test(v.youtubeId || ""));
+
+  function listenBlockHtml(article) {
+    const v = article.video;
+    if (!esEscucha(v) || !youtubeValido(v)) return "";
+    const en = article.lang === "en";
+    return `
+      <section class="article-listen" aria-labelledby="escuchaTitulo">
+        <div class="article-listen__info">
+          <h2 class="article-listen__heading" id="escuchaTitulo">${v.heading || (en ? "🎧 Listen to this story" : "🎧 Escucha este artículo")}</h2>
+          ${v.text ? `<p class="article-listen__text">${v.text}</p>` : ""}
+          <div class="article-listen__actions">
+            <a class="article-listen__btn" href="https://youtu.be/${v.youtubeId}" target="_blank" rel="noopener">${en ? "Listen on YouTube" : "Escuchar en YouTube"}<span class="sr-only"> ${en ? "(opens in a new tab)" : "(se abre en una pestaña nueva)"}</span></a>
+            <a class="article-listen__btn" href="${articlePath(article)}#leer-articulo">${en ? "Read the full article" : "Leer artículo completo"}</a>
+          </div>
+        </div>
+        ${VideoCover.html({ id: v.youtubeId, title: v.title, lang: article.lang, playLabel: en ? "Listen now" : "Escuchar ahora" })}
+      </section>
+      <div class="article-listen__anchor" id="leer-articulo" tabindex="-1"></div>
+    `;
+  }
+
   function videoBlockHtml(article) {
-    if (!article.video) return "";
+    if (!article.video || esEscucha(article.video)) return "";
     if (article.video.tiktokId) return videoEnCuerpo(article.video) ? "" : tiktokBlockHtml(article);
     if (article.video.youtubeId) {
       /* El video de YouTube solo se carga cuando la persona pulsa
@@ -544,7 +572,27 @@
     const authorNode =
       article.author.mode === "medio"
         ? { "@type": "Organization", name: article.author.name }
-        : { "@type": "Person", name: article.author.name };
+        : {
+            "@type": "Person",
+            name: article.author.name,
+            ...(article.author.role ? { jobTitle: article.author.role, worksFor: { "@type": "Organization", name: "El Podcast del Migrante", url: SITE_ORIGIN + "/" } } : {}),
+            ...(article.author.profilePath ? { url: SITE_ORIGIN + "/" + article.author.profilePath } : {}),
+          };
+    const v = article.video;
+    /* VideoObject: solo con los datos verificados que exige (fecha de publicación) */
+    const videoNode =
+      esEscucha(v) && youtubeValido(v) && v.uploadDate
+        ? {
+            "@type": "VideoObject",
+            name: v.title,
+            description: description,
+            thumbnailUrl: SITE_ORIGIN + VideoCover.thumb(v.youtubeId),
+            uploadDate: v.uploadDate,
+            ...(v.duration ? { duration: v.duration } : {}),
+            embedUrl: "https://www.youtube.com/embed/" + v.youtubeId,
+            url: "https://www.youtube.com/watch?v=" + v.youtubeId,
+          }
+        : null;
     return {
       "@context": "https://schema.org",
       "@type": schemaType,
@@ -561,6 +609,13 @@
       },
       mainEntityOfPage: { "@type": "WebPage", "@id": url },
       image: imageUrl,
+      ...(article.partnerMedia
+        ? {
+            sourceOrganization: { "@type": "Organization", name: article.partnerMedia },
+            isPartOf: { "@type": "CreativeWorkSeries", name: article.columnName },
+          }
+        : {}),
+      ...(videoNode ? { video: videoNode } : {}),
     };
   }
 
@@ -579,7 +634,8 @@
     return `
       <div class="column-masthead">
         ${name}${article.chapter ? `<span class="column-masthead__chapter">Capítulo ${article.chapter}</span>` : ""}
-        <span class="column-masthead__by">Por ${article.author.name}</span>
+        <span class="column-masthead__by">Por ${article.author.name}</span>${article.author.role ? `
+        <span class="column-masthead__role">${article.author.role}</span>` : ""}
       </div>
     `;
   }
@@ -658,7 +714,7 @@
       }
       <p class="article-meta">${metaLineHtml(article)}</p>
       ${locationHtml(article)}
-      ${heroImageHtml(article)}
+      ${heroImageHtml(article)}${listenBlockHtml(article)}
       <div class="article-body">${enlacesDefinitivos(bodyWithVideoHtml(article))}</div>
       ${sponsorBlockHtml(article)}
       ${isAuthorColumn ? originalNoteHtml(article) + authorCardHtml(article) : ""}

@@ -37,6 +37,7 @@ export const RUTAS_VALIDAS = {
       "premios-impacto-inmigrante-alberta-2026",
       "primer-arriendo-alberta",
       "recien-llegados-canada-beneficios-cra-cgeb-ccb",
+      "recuerdas-a-que-viniste-a-canada",
       "reembolso-bombas-de-calor-canada",
       "referendum-alberta-octubre-2026-inmigrantes",
       "reglas-invierno-electricidad-gas-alberta",

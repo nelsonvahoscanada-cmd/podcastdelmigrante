@@ -23,7 +23,7 @@ const pagina = read(`articulo-${SLUG}.html`);
 
 test("publicada como noticia (quinta más reciente), con título y autoría de la redacción", () => {
   assert.ok(art && !art.draft);
-  assert.equal(ctx.A[5].slug, SLUG, "quinta más reciente, tras las del 16-11, 11-11, 9-11 y 8-11-2026");
+  assert.equal(ctx.A[6].slug, SLUG, "quinta más reciente, tras las del 16-11, 11-11, 9-11 y 8-11-2026");
   assert.equal(art.contentType, "Noticia");
   assert.equal(art.title, "El Podcast del Migrante invita a una masterclass gratuita sobre crecimiento personal y toma de decisiones");
   assert.equal(art.author.name, "Redacción El Podcast del Migrante");
