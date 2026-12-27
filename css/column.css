@@ -67,3 +67,7 @@
    completa, sin recortes; dimensiones reservadas para evitar saltos. */
 .column-page-banner { margin: 0 0 24px; border-top: 4px solid var(--verde); background: var(--negro); }
 .column-page-banner__img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; }
+
+/* Versión en inglés de una entrega */
+.column-entry__translation { display: block; padding: 8px 0 14px; font-size: 0.88rem; font-weight: 600; color: var(--verde-oscuro); text-decoration: underline; text-underline-offset: 2px; }
+.column-entry__translation:hover { color: var(--negro); }

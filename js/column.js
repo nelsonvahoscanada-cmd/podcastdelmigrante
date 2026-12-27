@@ -25,12 +25,18 @@
 
   function entryRowHtml(entry) {
     if (entry.published && entry.slug) {
+      /* Entrega con versión en inglés publicada: enlace propio bajo la fila */
+      const article = typeof ARTICLES !== "undefined" ? ARTICLES.find((a) => a.slug === entry.slug) : null;
+      const en = article && article.translationSlug ? ARTICLES.find((a) => a.slug === article.translationSlug && a.lang === "en" && !a.draft) : null;
+      const enLink = en
+        ? `<a class="column-entry__translation" href="${window.PDM.urlArticulo(en.slug)}" hreflang="en" lang="en">Read in English: ${en.title}</a>`
+        : "";
       return `
         <a class="column-entry column-entry--published" href="${window.PDM.urlArticulo(entry.slug)}">
           <span class="column-entry__month">${entry.monthLabel}</span>
           <span class="column-entry__title">${entry.title}</span>
           <span class="column-entry__status">Leer</span>
-        </a>
+        </a>${enLink}
       `;
     }
     return `

@@ -10,6 +10,7 @@ const path = require("node:path");
 const BASE = process.env.BASE || "http://127.0.0.1:8890";
 const SHOTS = process.env.SHOTS || "";
 const SLUG = "recuerdas-a-que-viniste-a-canada";
+const EN = "do-you-remember-why-you-came-to-canada";
 const PERFILES = {
   computador: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 },
   tableta: { viewport: { width: 768, height: 1024 }, hasTouch: true },
@@ -60,6 +61,36 @@ const PERFILES = {
     await modulo.locator("[data-video-play]").click();
     assert.match(await modulo.locator("iframe").getAttribute("src"), /^https:\/\/www\.youtube-nocookie\.com\/embed\/rRPH6yUV5n8\?/);
     if (SHOTS) { await page.waitForTimeout(7000); await modulo.screenshot({ path: path.join(SHOTS, `reproductor-${nombre}.png`) }); }
+
+    /* Versión en inglés: portada, selector ES | EN y columna */
+    await page.goto(`${BASE}/en/`, { waitUntil: "load" });
+    yt.length = 0; /* descarta el aviso de cierre del reproductor anterior */
+    const heroEn = page.locator("article.hero-main");
+    assert.match(await heroEn.innerText(), /Read or listen[\s\S]*Do You Remember Why You Came to Canada\?[\s\S]*Read the full article/);
+    await sinDesborde();
+    await foto("portada-en");
+    await heroEn.getByRole("link", { name: /Read the full article/ }).click();
+    await page.waitForURL(new RegExp(`/articulo-${EN}$`));
+    await page.waitForLoadState("load");
+    assert.equal(await page.title(), "Do You Remember Why You Came to Canada? | Nelson Vahos");
+    await sinDesborde();
+    await foto("articulo-en");
+    const listen = page.locator(".article-listen");
+    assert.match(await listen.innerText(), /Listen to this column[\s\S]*Original narration in Spanish by Nelson Vahos\.[\s\S]*Listen on YouTube[\s\S]*Read the full article/);
+    await listen.scrollIntoViewIfNeeded();
+    if (SHOTS) await listen.screenshot({ path: path.join(SHOTS, `modulo-en-${nombre}.png`) });
+    assert.deepEqual(yt, []);
+    await listen.locator("[data-video-play]").click();
+    assert.match(await listen.locator("iframe").getAttribute("src"), /embed\/rRPH6yUV5n8\?/);
+    await page.locator(".lang-switch a").click();
+    await page.waitForURL(new RegExp(`/articulo-${SLUG}$`));
+    await page.waitForLoadState("load");
+    await page.locator(".lang-toggle a").click();
+    await page.waitForURL(new RegExp(`/articulo-${EN}$`));
+    await page.goto(`${BASE}/columna?slug=entre-dos-mundos`, { waitUntil: "load" });
+    assert.equal(await page.locator(`.column-entry__translation[href*="${EN}"]`).count(), 1);
+    await sinDesborde();
+    if (SHOTS) await page.locator(".column-entries").screenshot({ path: path.join(SHOTS, `columna-${nombre}.png`) });
     assert.deepEqual(errores, []);
     await ctx.close();
   };

@@ -21,6 +21,7 @@ export const RUTAS_VALIDAS = {
       "carney-aumento-controlado-inmigracion-canada",
       "certificaciones-trabajo-alberta",
       "diana-cardona-emprendimiento-digital-canada",
+      "do-you-remember-why-you-came-to-canada",
       "documentos-tramite-migratorio-alberta",
       "el-error-financiero-inmigrantes-canada",
       "el-frio-no-pudo-apagar-mi-senal",

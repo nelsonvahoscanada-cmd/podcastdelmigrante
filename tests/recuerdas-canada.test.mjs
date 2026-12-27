@@ -10,6 +10,7 @@ import vm from "node:vm";
 const ROOT = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, ROOT), "utf8");
 const SLUG = "recuerdas-a-que-viniste-a-canada";
+const SLUG_EN = "do-you-remember-why-you-came-to-canada";
 const VIDEO = "rRPH6yUV5n8";
 const ctx = vm.createContext({ document: { addEventListener() {} }, URLSearchParams });
 ctx.window = ctx;
@@ -41,7 +42,7 @@ test("reutilizable: solo aparece con un enlace válido; las demás publicaciones
   assert.match(html({ position: "escucha", youtubeId: "abcdefghijk", title: "x" }), /article-listen/);
   for (const v of [null, { position: "escucha", title: "x" }, { position: "escucha", youtubeId: "no-valido", title: "x" }, { position: "escucha", youtubeId: '"><script>', title: "x" }]) assert.doesNotMatch(html(v), /article-listen|data-video-id/);
   const con = readdirSync(ROOT).filter((f) => /^articulo-.+\.html$/.test(f) && read(f).includes("article-listen"));
-  assert.deepEqual(con, [`articulo-${SLUG}.html`]);
+  assert.deepEqual(con.sort(), [`articulo-${SLUG_EN}.html`, `articulo-${SLUG}.html`]);
 });
 
 test("portada y columna: destacada principal con distintivo y última entrega, sin sección duplicada", () => {
@@ -71,5 +72,38 @@ test("SEO: título, descripción, canónica, imagen social completa, datos estru
   assert.equal(ld.video.uploadDate, "2026-12-27");
   assert.match(read("sitemap.xml"), new RegExp(`<loc>https://podcastdelmigrante\\.com/articulo-${SLUG}</loc>`));
   assert.equal(art.lang, "es");
-  assert.equal(art.translationSlug, null);
+  assert.equal(art.translationSlug, SLUG_EN);
+});
+
+test("versión en inglés: mismos bloques que el original (subtítulos, negritas y cursivas), sin párrafos omitidos", () => {
+  const en = ctx.A.find((a) => a.slug === SLUG_EN);
+  const forma = (h) => [...h.replace(/<p class="article-translation-note">.*?<\/p>/, "").matchAll(/<(p|h2|hr)>(<strong>|<em>)?/g)].map((m) => m[1] + (m[2] || ""));
+  assert.deepEqual(forma(en.bodyHtml), forma(art.bodyHtml));
+  assert.equal(en.title, "Do You Remember Why You Came to Canada?");
+  assert.equal(en.dek, "Between the promises we made at the airport and the comfort that made us forget our dreams.");
+  assert.match(en.bodyHtml, /<p>Don't change your destination\. Recalculate your route\.<\/p>/);
+  assert.match(en.video.text, /Original narration in Spanish by Nelson Vahos\./);
+  assert.equal(en.heroImage.background, art.heroImage.background, "misma imagen original");
+});
+
+test("inglés: interfaz y SEO propios, hreflang recíprocos, sitemap y destacada en /en/", () => {
+  const h = read(`articulo-${SLUG_EN}.html`);
+  const main = h.slice(h.indexOf('<main id="main">'), h.indexOf("</main>"));
+  for (const t of ["🎧 Listen to this column", "Listen on YouTube", "Read the full article", "By Nelson Vahos", "About the author", "min read"]) assert.ok(main.includes(t), t);
+  assert.doesNotMatch(main, /Escuchar|Leer artículo|Sobre el autor|Por Nelson|min de lectura|Compartir/);
+  assert.match(h, /<title>Do You Remember Why You Came to Canada\? \| Nelson Vahos<\/title>/);
+  assert.match(h, /property="og:locale" content="en_CA"/);
+  for (const [p, l] of [[h, SLUG_EN], [pagina, SLUG]]) {
+    assert.ok(p.includes(`rel="canonical" href="https://podcastdelmigrante.com/articulo-${l}"`), l);
+    assert.ok(p.includes(`hreflang="es" href="https://podcastdelmigrante.com/articulo-${SLUG}"`), l);
+    assert.ok(p.includes(`hreflang="en" href="https://podcastdelmigrante.com/articulo-${SLUG_EN}"`), l);
+  }
+  const ld = JSON.parse(h.match(/id="articleJsonLd">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(ld.inLanguage, "en");
+  assert.equal(ld.video.inLanguage, "es", "la narración está en español");
+  assert.match(read("sitemap.xml"), new RegExp(`/articulo-${SLUG_EN}</loc>`));
+  const portada = read("en/index.html");
+  assert.match(portada, new RegExp(`<h1 class="hero-main__title"><a href="/articulo-${SLUG_EN}">`));
+  assert.match(portada, /Read or listen/);
+  assert.match(portada, /cine-latino-christmas-without-borders">Cine Latino/, "el evento sigue entre las destacadas");
 });
