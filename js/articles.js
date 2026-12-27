@@ -99,7 +99,7 @@
                               un <h2>>" = justo antes de ese subtítulo.
                               "Lee o escucha" (YouTube): { position:
                               "escucha", youtubeId, title, heading?, text?,
-                              uploadDate?, duration? } = módulo con el
+                              uploadDate?, duration?, audioLang? } = módulo con el
                               reproductor antes del primer párrafo. Solo se
                               muestra si youtubeId es válido (11 caracteres).
                               Con uploadDate se añaden datos VideoObject.
@@ -292,6 +292,7 @@ const ARTICLES = [
       text: "Ahora también puedes escuchar <em>Entre dos mundos</em> en la voz de su autor, Nelson Vahos. Disfruta esta columna mientras conduces, trabajas, caminas o descansas, siempre que sea seguro hacerlo.",
       uploadDate: "2026-12-27",
       duration: "PT7M26S",
+      audioLang: "es",
     },
     sources: [],
     correctionNote: null,
@@ -299,7 +300,7 @@ const ARTICLES = [
     relatedSlugs: [],
     showNewsletter: true,
     sponsored: false,
-    translationSlug: null,
+    translationSlug: "do-you-remember-why-you-came-to-canada",
     lang: "es",
     seo: {
       fullTitle: "¿Recuerdas a qué viniste a Canadá? | Nelson Vahos",
@@ -1455,6 +1456,118 @@ const ARTICLES = [
       fullTitle: "Salud rural en Alberta: ¿es más difícil recibir atención médica?",
       description: "Escasez de médicos de familia, distancias y cierres temporales de emergencias: diferencias entre la salud rural y urbana en Alberta y recursos útiles.",
       canonicalPath: "/salud/salud-rural-urbana-alberta-atencion-medica/",
+    },
+  },
+  {
+    /* Versión en inglés canadiense de «¿Recuerdas a qué viniste a Canadá?»
+       (ART-2026-047), ordenada por la dirección el 27-12-2026. */
+    id: "ART-2026-048",
+    slug: "do-you-remember-why-you-came-to-canada",
+    layout: "columna-autor",
+    category: "Community",
+    contentType: "Columna",
+    columnName: "Entre dos mundos",
+    title: "Do You Remember Why You Came to Canada?",
+    dek: "Between the promises we made at the airport and the comfort that made us forget our dreams.",
+    excerpt: "Between the promises we made at the airport and the comfort that made us forget our dreams.",
+    author: { mode: "colaborador", name: "Nelson Vahos", role: "Director of El Podcast del Migrante", profilePath: "perfil-nelson-vahos" },
+    partnerMedia: "Magazín Latino",
+    publishedAt: "2026-12-27T14:34:00-06:00",
+    updatedAt: null,
+    readingTimeOverride: null,
+    location: null,
+    demo: false,
+    heroImage: {
+      background: "url('assets/entre-dos-mundos-recalcula-tu-ruta.webp')",
+      aspectRatio: "1672/941",
+      alt: "Entre dos mundos, a column by Nelson Vahos. Text on the image, in Spanish: No cambies tu destino, recalcula tu ruta (Don't change your destination, recalculate your route)",
+      socialArea: "0% 100%",
+    },
+    bodyHtml: `
+      <p class="article-translation-note"><em>Translated from the original Spanish column. <a href="articulo-recuerdas-a-que-viniste-a-canada" hreflang="es" lang="es">Leer el original en español</a>.</em></p>
+      <p>There are many reasons why we emigrate to a country like Canada. Today, however, I don't want to talk about the reasons that led us to leave our homeland, but about the promises we made before leaving and the dreams that, with the passage of time, we began to forget.</p>
+      <p>Before emigrating, we had a profession, a trade, experience and, in many cases, a job we were passionate about.</p>
+      <p>We said goodbye to our parents, our children and our loved ones with the promise of building a better future. We knew we would have to start from the bottom, learn another language and accept jobs outside our profession.</p>
+      <p>But we were convinced it would be temporary.</p>
+      <p>In my case, I left Colombia with a clear goal: to continue my career in communications and build a great media outlet in Canada.</p>
+      <p>I boarded that plane with the nostalgia of leaving my country, but with my hopes intact of continuing to be what I had always been: a communicator.</p>
+      <h2>When we become children again</h2>
+      <p>Arriving in Canada is, in a way, becoming children again. We have to learn all over again how to get by in a different society, how to drive, how to rent a home, how to deal with the authorities and how to understand a new system.</p>
+      <p>We celebrate our first job, our first home and our first earnings in dollars.</p>
+      <p>We begin to experience a financial independence that, for many, was difficult to achieve in our countries of origin.</p>
+      <p>In those first few months, our dreams remain intact. We still find time to think about our projects, look into opportunities and plan our professional future.</p>
+      <p>But, little by little, something begins to change.</p>
+      <h2>The stability trap</h2>
+      <p>When we arrive, many of us have few financial commitments in Canada. Our money seems to stretch to cover everything, even helping our families in our countries of origin.</p>
+      <p>Then come the first vehicle, the credit cards, the new financial commitments and the desire to improve our quality of life.</p>
+      <p>We work eight, ten or twelve hours. We get home exhausted and wait for the weekend to rest.</p>
+      <p>What we promised to build starts to be put off.</p>
+      <p>I couldn't do it this week. I'll start next month. When I finish paying off the car. When I have more time. When my English gets better.</p>
+      <p>And so the months and years go by.</p>
+      <p>Without realizing it, we can end up building our lives around our financial obligations and not around our dreams.</p>
+      <p><strong>We arrived willing to sacrifice our comfort to achieve our dreams, but we end up sacrificing our dreams to preserve our comfort.</strong></p>
+      <p>There is nothing undignified about working in a job outside our profession. All honest work deserves respect. The problem arises when we stop moving toward what we truly wanted to build.</p>
+      <p>Nor can we hold Canada responsible for all of our decisions. This country offers us opportunities and financial tools, but we must also learn to use them wisely and responsibly.</p>
+      <p>There are real barriers: language, the recognition of our credentials, family responsibilities and exhaustion. Acknowledging them is necessary, but it does not mean we should give up on our purpose for good.</p>
+      <h2>Life is like a GPS</h2>
+      <p>I have always thought that our lives should work like a GPS.</p>
+      <p>When we plan a trip from point A to point B, we may come across closed roads, accidents, obstacles and detours.</p>
+      <p>What does the GPS do?</p>
+      <p>It recalculates the route, but keeps the destination.</p>
+      <p>Why is it that, when we run into difficulties, we end up changing our destination instead of recalculating our route?</p>
+      <p>The job we find when we arrive in Canada may be precisely the detour we need to reach our goals.</p>
+      <p>We don't have to look down on it. We have to be grateful for it, learn from it and make the most of it as an opportunity for growth.</p>
+      <p><strong>There is nothing wrong with starting from the bottom. The problem is forgetting where we wanted to climb.</strong></p>
+      <h2>I, too, have lost sight of the horizon</h2>
+      <p>It would be unfair to write these words without acknowledging that I, too, have lived this reality.</p>
+      <p>I currently continue to work at JBS, a company to which I am deeply grateful for the opportunity it has given me.</p>
+      <p>Every workday has taught me the value of organization, discipline and responsibility, and the importance of always going the extra mile.</p>
+      <p>These are lessons that I now apply to building my own company.</p>
+      <p>I have also had moments when fatigue and responsibilities have made me lose sight of my goals. I am human, and I am not exempt from those difficulties.</p>
+      <p>But when that happens, I look back, remember what I have built and ask myself once again where I want to go.</p>
+      <p>After finishing my workday, I devote three or four more hours to developing my communications projects.</p>
+      <p>While I could spend that time watching a television series, I choose to invest it in building the professional life I have always wanted.</p>
+      <p>I don't consider it only a sacrifice. It is an expression of my vocation.</p>
+      <p>I believe deeply in the abilities God has given us, but I also understand that faith, dreams and talent need to be accompanied by discipline and action.</p>
+      <p>We don't all have the same amount of time or the same circumstances. But even devoting a small part of our day to studying, learning English, returning to our profession or developing a project can represent significant progress.</p>
+      <h2>There is still time</h2>
+      <p>If you have been in Canada for five, ten, fifteen or twenty years, don't think it is too late to reclaim your dreams.</p>
+      <p>You don't need to quit your job tomorrow or put your family's stability at risk. You need to reclaim your purpose and start building a route that allows you to move toward it.</p>
+      <p>If today I could once again meet that Nelson who was at the airport in Colombia, full of hopes and promises, I would tell him:</p>
+      <p><em>Nelson, you will face difficult moments. You will arrive in a country that is not perfect, but that has placed its trust in you. You will meet wonderful people and face situations that will test your character.</em></p>
+      <p><em>Don't be afraid. Trust in the abilities God has given you. Remember who you are, where you come from and where you are going. Don't let difficulties make you forget what you promised to build.</em></p>
+      <p><em>You are going to make it.</em></p>
+      <p>Today I want to invite you to do that same exercise.</p>
+      <p>Close your eyes for a moment and return in your mind to that airport. Remember the goodbyes, the hugs, the promises and that person full of hope who boarded a plane bound for Canada.</p>
+      <p>And ask yourself:</p>
+      <p><strong>Are you building the life you promised to the person you once were?</strong></p>
+      <p>If the answer is no, there is still time.</p>
+      <p>Don't change your destination. Recalculate your route.</p>
+      <hr>
+      <p><strong>Entre dos mundos</strong> is a column by <strong>Nelson Vahos for Magazín Latino</strong>.</p>
+    `,
+    video: {
+      position: "escucha",
+      youtubeId: "rRPH6yUV5n8",
+      title: "No cambies tu destino, recalcula tu ruta | Entre Dos Mundos con Nelson Vahos",
+      heading: "🎧 Listen to this column",
+      text: "You can now also listen to <em>Entre dos mundos</em> in the voice of its author, Nelson Vahos. Enjoy this column while you drive, work, walk or relax, whenever it is safe to do so. <strong>Original narration in Spanish by Nelson Vahos.</strong>",
+      uploadDate: "2026-12-27",
+      duration: "PT7M26S",
+      audioLang: "es",
+    },
+    sources: [],
+    correctionNote: null,
+    disclaimerCategory: null,
+    relatedSlugs: [],
+    showNewsletter: false,
+    sponsored: false,
+    translationSlug: "recuerdas-a-que-viniste-a-canada",
+    lang: "en",
+    seo: {
+      fullTitle: "Do You Remember Why You Came to Canada? | Nelson Vahos",
+      description: "Nelson Vahos reflects on the dreams, sacrifices and promises of those who immigrated to Canada. Read his column or listen to it in Spanish.",
+      canonicalPath: "/en/columns/entre-dos-mundos/do-you-remember-why-you-came-to-canada/",
     },
   },
   {

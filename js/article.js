@@ -589,6 +589,7 @@
             thumbnailUrl: SITE_ORIGIN + VideoCover.thumb(v.youtubeId),
             uploadDate: v.uploadDate,
             ...(v.duration ? { duration: v.duration } : {}),
+            ...(v.audioLang ? { inLanguage: v.audioLang } : {}),
             embedUrl: "https://www.youtube.com/embed/" + v.youtubeId,
             url: "https://www.youtube.com/watch?v=" + v.youtubeId,
           }
@@ -634,7 +635,7 @@
     return `
       <div class="column-masthead">
         ${name}${article.chapter ? `<span class="column-masthead__chapter">Capítulo ${article.chapter}</span>` : ""}
-        <span class="column-masthead__by">Por ${article.author.name}</span>${article.author.role ? `
+        <span class="column-masthead__by">${article.lang === "en" ? "By" : "Por"} ${article.author.name}</span>${article.author.role ? `
         <span class="column-masthead__role">${article.author.role}</span>` : ""}
       </div>
     `;
@@ -669,10 +670,11 @@
   function authorCardHtml(article) {
     const column = findColumnFor(article);
     if (!column || !column.authorCard) return "";
-    const card = column.authorCard;
+    const en = article.lang === "en";
+    const card = en && column.authorCard.en ? { ...column.authorCard, ...column.authorCard.en } : column.authorCard;
     return `
       <aside class="article-author-card">
-        <span class="article-author-card__kicker">Sobre el autor</span>
+        <span class="article-author-card__kicker">${en ? "About the author" : "Sobre el autor"}</span>
         <h2 class="article-author-card__name">${card.name}</h2>
         <p class="article-author-card__role">${card.role}</p>
         <p class="article-author-card__bio">${card.bio}</p>
@@ -706,7 +708,7 @@
       <p class="article-dek">${article.dek}</p>
       ${
         isAuthorColumn
-          ? ""
+          ? article.translationSlug && findArticle(article.translationSlug) ? langToggleHtml(article) : ""
           : `<div class="article-byline-row">
         <p class="byline article-byline">${renderAuthorHtml(article.author)}</p>
         ${langToggleHtml(article)}

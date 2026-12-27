@@ -32,7 +32,7 @@
   - featuredOnHome    true = el HOME muestra un bloque compacto con la
                       ÚLTIMA entrega publicada; si todavía no hay ninguna
                       publicada, el bloque no se muestra
-  - authorCard        { name, role, bio, ctaLabel } — ficha del autor que
+  - authorCard        { name, role, bio, ctaLabel, en? } — ficha del autor que
                       aparece al final de cada entrega y enlaza al archivo
                       de la columna (se escribe una vez, la heredan todas
                       las entregas futuras)
@@ -97,6 +97,11 @@ const COLUMNS = [
       role: "Comunicador y fundador de eRadio Global Corp. Conductor de El Podcast del Migrante.",
       bio: "Desde Canadá desarrolla contenidos informativos y comunitarios dirigidos especialmente a la comunidad migrante latina.",
       ctaLabel: "Más de Entre dos mundos →",
+      en: {
+        role: "Communicator and founder of eRadio Global Corp. Host of El Podcast del Migrante.",
+        bio: "From Canada, he develops news and community content aimed especially at the Latino migrant community.",
+        ctaLabel: "More from Entre dos mundos (in Spanish) →",
+      },
     },
     entries: [
       { monthLabel: "Octubre 2026", title: "El frío no pudo apagar mi señal", slug: "el-frio-no-pudo-apagar-mi-senal", published: true },
