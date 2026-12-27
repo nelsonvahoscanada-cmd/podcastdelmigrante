@@ -27,7 +27,7 @@ const [periodistico, publicidad] = art.bodyHtml.split('<aside class="article-pat
 const texto = (h) => h.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
 test("portada: sale del bloque destacado con el informe del Mosaic Theatre (29-11-2026), sigue publicada y conserva su URL y su ilustración", () => {
-  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  assert.equal(ctx.H.main.slug, "recuerdas-a-que-viniste-a-canada");
   assert.ok(!ctx.H.secondary.some((s) => s.slug === SLUG), "ya no aparece entre las destacadas");
   assert.ok(art && !art.draft && art.demo === false, "sigue publicada");
   assert.ok(existsSync(join(ROOT, `articulo-${SLUG}.html`)), "y conserva su URL");

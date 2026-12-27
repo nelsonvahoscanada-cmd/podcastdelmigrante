@@ -76,6 +76,7 @@ test("columna Entre dos mundos: capítulo 1 en octubre y capítulo 2 en noviembr
   assert.deepEqual(JSON.parse(JSON.stringify(col.entries.map((e) => [e.monthLabel, e.slug, e.published]))), [
     ["Octubre 2026", "el-frio-no-pudo-apagar-mi-senal", true],
     ["Noviembre 2026", SLUG, true],
+    ["Diciembre 2026", "recuerdas-a-que-viniste-a-canada", true],
   ]);
   assert.equal(col.entries[1].title, art.title);
 });
@@ -90,7 +91,7 @@ test("edición de noviembre (borrador): incluye el capítulo; la de octubre no c
 });
 
 test("portada: la noticia principal y las destacadas no cambian", () => {
-  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  assert.equal(ctx.H.main.slug, "recuerdas-a-que-viniste-a-canada");
   assert.deepEqual(Array.from(ctx.H.secondary, (s) => s.slug), ["recien-llegados-canada-beneficios-cra-cgeb-ccb", "canada-33000-residencias-permanentes-trabajadores-2026", "canada-suplemento-alimentos-679-presupuesto-2026", "alberta-rent-assistance-benefit-ayuda-alquiler", "masterclass-gratuita-ley-intrinseca-creacion-eder-campos"]);
 });
 

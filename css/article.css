@@ -495,6 +495,7 @@ a.article-column-badge:hover { background: #82b204; }
 a.column-masthead__name:hover { color: var(--negro); }
 .column-masthead__chapter { display: block; margin-top: 2px; font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--gris-600); }
 .column-masthead__by { display: block; margin-top: 4px; font-size: 0.96rem; color: var(--gris-600); }
+.column-masthead__role { display: block; margin-top: 2px; font-size: 0.86rem; color: var(--gris-600); }
 
 .article-page--autor-columna .article-title { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.12; }
 .article-page--autor-columna .article-dek { font-size: 1.12rem; }
@@ -733,3 +734,24 @@ a.column-masthead__name:hover { color: var(--negro); }
 .en-list__meta { font-size: 0.82rem; color: var(--gris-texto); }
 .en-list__excerpt { font-size: 0.95rem; }
 .article-translation-note { font-size: 0.9rem; color: var(--gris-texto); }
+
+/* Módulo «Lee o escucha» (video.position "escucha", js/article.js) */
+.article-listen {
+  display: grid; gap: 18px; align-items: center;
+  margin: 26px 0 0; padding: 20px;
+  background: var(--verde-suave); border-left: 4px solid var(--verde); border-radius: var(--radius-s);
+}
+.article-listen__heading { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; line-height: 1.2; margin: 0 0 8px; }
+.article-listen__text { font-size: 0.96rem; line-height: 1.55; margin: 0 0 14px; }
+.article-listen__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.article-listen__btn {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px;
+  border: 1px solid var(--negro); border-radius: var(--radius-s);
+  background: var(--blanco); color: var(--negro); font-size: 0.88rem; font-weight: 700;
+}
+.article-listen__btn:hover { background: var(--negro); color: var(--blanco); }
+.article-listen__btn:focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
+.article-listen__anchor { scroll-margin-top: calc(var(--header-offset, 0px) + 16px); }
+.article-listen__anchor:focus { outline: none; }
+@media (min-width: 760px) { .article-listen { grid-template-columns: 1fr 1.15fr; gap: 24px; padding: 24px; } }
+.article-page--autor-columna .article-body hr { margin: 36px 0 20px; border: 0; border-top: var(--border); }

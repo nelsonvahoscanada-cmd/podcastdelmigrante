@@ -31,7 +31,7 @@ const OFICIALES = [
 
 test("publicada el 9-11-2026 (tercera más reciente, tras las del 16-11 y 11-11-2026), en Finanzas, sin duplicados", () => {
   assert.ok(art && !art.draft && !art.demo);
-  assert.equal(ctx.A[3].slug, SLUG);
+  assert.equal(ctx.A[4].slug, SLUG);
   assert.equal(art.id, "ART-2026-042");
   assert.equal(art.contentType, "Noticia");
   assert.equal(art.category, "Finanzas");
@@ -42,7 +42,7 @@ test("publicada el 9-11-2026 (tercera más reciente, tras las del 16-11 y 11-11-
 });
 
 test("portada: segunda tarjeta destacada (principal: beneficios de la CRA, 16-11-2026; primera: 33.000 residencias); las anteriores siguen publicadas", () => {
-  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  assert.equal(ctx.H.main.slug, "recuerdas-a-que-viniste-a-canada");
   assert.equal(ctx.H.secondary[2].slug, SLUG);
   assert.equal(ctx.H.secondary[2].title, art.title);
   assert.equal(ctx.H.secondary[2].image, `url('${IMG}')`);

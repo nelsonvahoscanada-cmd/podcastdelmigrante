@@ -49,6 +49,11 @@
                               `id` del colaborador en CONTRIBUTORS
                               (js/data.js), para uso futuro (listar sus
                               demás artículos) sin romper nada hoy.
+                              role y profilePath (opcionales, layout
+                              "columna-autor"): cargo bajo la firma y perfil
+                              público del autor en los datos estructurados.
+  partnerMedia      String  — [OPCIONAL] medio para el que se escribe la
+                              columna (datos estructurados).
   columnName        String | null   — [OPCIONAL] nombre de la columna
                               editorial recurrente (ej. "Tu dinero en
                               Canadá"), si el artículo pertenece a una.
@@ -92,6 +97,12 @@
                               position "intro" = antes del primer subtítulo;
                               "antes-de" + beforeHeading: "<texto exacto de
                               un <h2>>" = justo antes de ese subtítulo.
+                              "Lee o escucha" (YouTube): { position:
+                              "escucha", youtubeId, title, heading?, text?,
+                              uploadDate?, duration? } = módulo con el
+                              reproductor antes del primer párrafo. Solo se
+                              muestra si youtubeId es válido (11 caracteres).
+                              Con uploadDate se añaden datos VideoObject.
   prerender         Boolean — [OPCIONAL] true = la página generada
                               (articulo-<slug>.html) trae el contenido del
                               artículo y sus datos estructurados (JSON-LD)
@@ -185,6 +196,117 @@ const DISCLAIMERS = {
    describe hechos, cifras ni declaraciones reales.
 ========================================================= */
 const ARTICLES = [
+  {
+    /* «Entre dos mundos»: columna de Nelson Vahos para el Magazín Latino
+       (orden de la dirección del 27-12-2026). Texto íntegro del autor. Video
+       propio: publicado en YouTube el 27-12-2026, 7 min 26 s. */
+    id: "ART-2026-047",
+    slug: "recuerdas-a-que-viniste-a-canada",
+    layout: "columna-autor",
+    category: "Comunidad",
+    contentType: "Columna",
+    columnName: "Entre dos mundos",
+    title: "¿Recuerdas a qué viniste a Canadá?",
+    dek: "Entre las promesas que hicimos en el aeropuerto y la comodidad que nos hizo olvidar nuestros sueños.",
+    excerpt: "Entre las promesas que hicimos en el aeropuerto y la comodidad que nos hizo olvidar nuestros sueños.",
+    author: { mode: "colaborador", name: "Nelson Vahos", role: "Director de El Podcast del Migrante", profilePath: "perfil-nelson-vahos" },
+    partnerMedia: "Magazín Latino",
+    publishedAt: "2026-12-27T14:26:00-06:00",
+    updatedAt: null,
+    readingTimeOverride: null,
+    location: null,
+    demo: false,
+    heroImage: {
+      background: "url('assets/entre-dos-mundos-recalcula-tu-ruta.webp')",
+      aspectRatio: "1672/941",
+      alt: "Entre dos mundos, columna de Nelson Vahos: No cambies tu destino, recalcula tu ruta",
+      socialArea: "0% 100%",
+    },
+    bodyHtml: `
+      <p>Son muchas las razones por las cuales emigramos a un país como Canadá. Sin embargo, hoy no quiero hablar de los motivos que nos llevaron a abandonar nuestra tierra, sino de las promesas que hicimos antes de partir y de los sueños que, con el paso del tiempo, comenzamos a olvidar.</p>
+      <p>Antes de emigrar teníamos una profesión, un oficio, una experiencia y, en muchos casos, un trabajo que nos apasionaba.</p>
+      <p>Nos despedimos de nuestros padres, de nuestros hijos y de nuestros seres queridos con la promesa de construir un futuro mejor. Sabíamos que tendríamos que comenzar desde abajo, aprender otro idioma y aceptar trabajos diferentes a nuestra profesión.</p>
+      <p>Pero estábamos convencidos de que sería temporal.</p>
+      <p>En mi caso, salí de Colombia con una meta clara: continuar mi carrera en las comunicaciones y construir un gran medio de comunicación en Canadá.</p>
+      <p>Me subí a aquel avión con la nostalgia de dejar mi país, pero con la ilusión intacta de continuar siendo lo que siempre había sido: un comunicador.</p>
+      <h2>Cuando volvemos a ser niños</h2>
+      <p>Llegar a Canadá es, en cierta manera, volver a ser niños. Tenemos que aprender nuevamente cómo desenvolvernos en una sociedad diferente, cómo conducir, cómo arrendar una vivienda, cómo relacionarnos con las autoridades y cómo entender un nuevo sistema.</p>
+      <p>Celebramos nuestro primer trabajo, nuestra primera vivienda y nuestros primeros ingresos en dólares.</p>
+      <p>Comenzamos a experimentar una independencia económica que, para muchos, era difícil alcanzar en nuestros países de origen.</p>
+      <p>En aquellos primeros meses, nuestros sueños siguen intactos. Todavía encontramos tiempo para pensar en nuestros proyectos, investigar oportunidades y planificar nuestro futuro profesional.</p>
+      <p>Pero, poco a poco, algo comienza a cambiar.</p>
+      <h2>La trampa de la estabilidad</h2>
+      <p>Cuando llegamos, muchos tenemos pocos compromisos financieros en Canadá. El dinero parece alcanzarnos para todo, incluso para ayudar a nuestras familias en nuestros países de origen.</p>
+      <p>Después llega el primer vehículo, las tarjetas de crédito, los nuevos compromisos económicos y el deseo de mejorar nuestra calidad de vida.</p>
+      <p>Trabajamos ocho, diez o doce horas. Llegamos agotados a casa y esperamos el fin de semana para descansar.</p>
+      <p>Aquello que prometimos construir comienza a aplazarse.</p>
+      <p>Esta semana no pude. El próximo mes comenzaré. Cuando termine de pagar el carro. Cuando tenga más tiempo. Cuando mejore mi inglés.</p>
+      <p>Y así transcurren los meses y los años.</p>
+      <p>Sin darnos cuenta, podemos terminar construyendo nuestra vida alrededor de las obligaciones económicas y no alrededor de nuestros sueños.</p>
+      <p><strong>Llegamos dispuestos a sacrificar nuestra comodidad para alcanzar nuestros sueños, pero terminamos sacrificando nuestros sueños para conservar nuestra comodidad.</strong></p>
+      <p>No hay nada indigno en ejercer un trabajo diferente a nuestra profesión. Todo trabajo honesto merece respeto. El problema aparece cuando dejamos de avanzar hacia aquello que verdaderamente deseábamos construir.</p>
+      <p>Tampoco podemos responsabilizar a Canadá por todas nuestras decisiones. Este país nos ofrece oportunidades y herramientas financieras, pero también debemos aprender a utilizarlas con inteligencia y responsabilidad.</p>
+      <p>Existen barreras reales: el idioma, la validación de nuestros títulos, las responsabilidades familiares y el agotamiento. Reconocerlas es necesario, pero no significa que debamos renunciar definitivamente a nuestros propósitos.</p>
+      <h2>La vida es como un GPS</h2>
+      <p>Siempre he pensado que nuestra vida debería funcionar como un GPS.</p>
+      <p>Cuando programamos un viaje del punto A al punto B, podemos encontrarnos con carreteras cerradas, accidentes, obstáculos y desvíos.</p>
+      <p>¿Qué hace el GPS?</p>
+      <p>Recalcula la ruta, pero conserva el destino.</p>
+      <p>¿Por qué nosotros, cuando encontramos dificultades, terminamos cambiando nuestro destino en lugar de recalcular nuestra ruta?</p>
+      <p>El trabajo que conseguimos al llegar a Canadá puede ser precisamente ese desvío necesario para alcanzar nuestros objetivos.</p>
+      <p>No tenemos que despreciarlo. Tenemos que agradecerlo, aprender de él y aprovecharlo como una oportunidad de crecimiento.</p>
+      <p><strong>No hay nada de malo en comenzar desde abajo. El problema es olvidar hacia dónde queríamos subir.</strong></p>
+      <h2>Yo también he perdido el horizonte</h2>
+      <p>Sería injusto escribir estas palabras sin reconocer que también he vivido esta realidad.</p>
+      <p>Actualmente continúo trabajando en JBS, una compañía a la que agradezco profundamente la oportunidad que me ha brindado.</p>
+      <p>Cada jornada laboral me ha enseñado el valor de la organización, la disciplina, la responsabilidad y la importancia de dar siempre la milla extra.</p>
+      <p>Son enseñanzas que hoy aplico en la construcción de mi propia empresa.</p>
+      <p>También he tenido momentos en los que el cansancio y las responsabilidades me han hecho perder de vista mis objetivos. Soy humano y no estoy exento de esas dificultades.</p>
+      <p>Pero cuando eso sucede, miro hacia atrás, recuerdo lo que he construido y vuelvo a preguntarme hacia dónde quiero ir.</p>
+      <p>Después de cumplir mi jornada laboral, dedico tres o cuatro horas adicionales a desarrollar mis proyectos de comunicación.</p>
+      <p>Mientras podría dedicar ese tiempo a ver una serie de televisión, decido invertirlo en construir la vida profesional que siempre he deseado.</p>
+      <p>No lo considero únicamente un sacrificio. Es una expresión de mi vocación.</p>
+      <p>Creo profundamente en las capacidades que Dios nos ha dado, pero también entiendo que la fe, los sueños y el talento necesitan estar acompañados de disciplina y acción.</p>
+      <p>No todos disponemos del mismo tiempo ni de las mismas circunstancias. Pero incluso dedicar una pequeña parte de nuestro día a estudiar, aprender inglés, recuperar nuestra profesión o desarrollar un proyecto puede representar un avance significativo.</p>
+      <h2>Todavía estás a tiempo</h2>
+      <p>Si llevas cinco, diez, quince o veinte años en Canadá, no pienses que es demasiado tarde para recuperar tus sueños.</p>
+      <p>No necesitas abandonar mañana tu trabajo ni poner en riesgo la estabilidad de tu familia. Necesitas recuperar tu propósito y comenzar a construir una ruta que te permita avanzar hacia él.</p>
+      <p>Si hoy pudiera encontrarme nuevamente con aquel Nelson que estaba en el aeropuerto de Colombia, lleno de ilusiones y promesas, le diría:</p>
+      <p><em>Nelson, encontrarás momentos difíciles. Llegarás a un país que no es perfecto, pero que ha confiado en ti. Conocerás personas maravillosas y enfrentarás situaciones que pondrán a prueba tu carácter.</em></p>
+      <p><em>No tengas miedo. Confía en las capacidades que Dios te ha dado. Recuerda quién eres, de dónde vienes y hacia dónde vas. No permitas que las dificultades te hagan olvidar aquello que prometiste construir.</em></p>
+      <p><em>Lo vas a lograr.</em></p>
+      <p>Hoy quiero invitarte a hacer ese mismo ejercicio.</p>
+      <p>Cierra los ojos por un instante y regresa mentalmente a aquel aeropuerto. Recuerda las despedidas, los abrazos, las promesas y aquella persona llena de ilusiones que se subió a un avión rumbo a Canadá.</p>
+      <p>Y pregúntate:</p>
+      <p><strong>¿Estás construyendo la vida que le prometiste a aquella persona que un día fuiste?</strong></p>
+      <p>Si la respuesta es no, todavía estás a tiempo.</p>
+      <p>No cambies tu destino. Recalcula tu ruta.</p>
+      <hr>
+      <p><strong>Entre dos mundos</strong> es una columna de <strong>Nelson Vahos para el Magazín Latino</strong>.</p>
+    `,
+    video: {
+      position: "escucha",
+      youtubeId: "rRPH6yUV5n8",
+      title: "No cambies tu destino, recalcula tu ruta | Entre Dos Mundos con Nelson Vahos",
+      heading: "🎧 Escucha esta columna",
+      text: "Ahora también puedes escuchar <em>Entre dos mundos</em> en la voz de su autor, Nelson Vahos. Disfruta esta columna mientras conduces, trabajas, caminas o descansas, siempre que sea seguro hacerlo.",
+      uploadDate: "2026-12-27",
+      duration: "PT7M26S",
+    },
+    sources: [],
+    correctionNote: null,
+    disclaimerCategory: null,
+    relatedSlugs: [],
+    showNewsletter: true,
+    sponsored: false,
+    translationSlug: null,
+    lang: "es",
+    seo: {
+      fullTitle: "¿Recuerdas a qué viniste a Canadá? | Nelson Vahos",
+      description: "Nelson Vahos reflexiona sobre los sueños, los sacrificios y las promesas de quienes emigraron a Canadá. Lee o escucha su columna Entre dos mundos.",
+      canonicalPath: "/columnas/entre-dos-mundos/recuerdas-a-que-viniste-a-canada/",
+    },
+  },
   {
     /* Informe especial de cierre de temporada (noviembre de 2026): reportaje
        de Nelson Vahos en el Mosaic Theatre de Brooks, con la traducción y el

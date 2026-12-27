@@ -21,7 +21,7 @@ const [informativo, publicidad] = art.bodyHtml.split('<aside class="article-patr
 const texto = informativo.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 test("portada: sale del bloque destacado con la noticia del suplemento (9-11-2026) y sigue publicada", () => {
-  assert.equal(ctx.H.main.slug, "brooks-mosaic-theatre-cine-une-culturas");
+  assert.equal(ctx.H.main.slug, "recuerdas-a-que-viniste-a-canada");
   assert.equal(ctx.H.secondary.length, 5);
   assert.ok(!ctx.H.secondary.some((s) => s.slug === SLUG), "ya no aparece entre las destacadas");
   assert.ok(art && !art.draft, "sigue publicada");

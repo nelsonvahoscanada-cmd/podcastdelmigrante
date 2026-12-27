@@ -614,6 +614,9 @@ a.lang-switch__opt:focus-visible { outline: 2px solid var(--verde-oscuro); outli
   max-width: 62ch;
 }
 
+.hero-main__badge { background: var(--negro); color: var(--blanco); margin-left: 6px; }
+.hero-main__cta { margin-top: 16px; }
+
 .hero-secondary {
   display: flex;
   flex-direction: column;

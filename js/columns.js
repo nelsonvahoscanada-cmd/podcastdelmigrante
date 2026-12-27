@@ -3,8 +3,9 @@
   ======================================================================
   Una "columna" es una serie firmada y recurrente (a diferencia de un
   artículo suelto). Vive completamente separada del sistema de
-  noticias/artículos (js/articles.js) y del HOME: una columna NUNCA
-  aparece en el hero ni en "Últimas noticias" — su lugar propio es su
+  noticias/artículos (js/articles.js) y del HOME: una columna no
+  aparece en el hero (salvo orden expresa de la dirección, en HERO de
+  js/data.js) ni en "Últimas noticias" — su lugar propio es su
   propia página (columna.html) y, más adelante, un enlace editorial
   donde el cliente decida (todavía no en el menú principal, a la
   espera de aprobación visual).
@@ -100,6 +101,7 @@ const COLUMNS = [
     entries: [
       { monthLabel: "Octubre 2026", title: "El frío no pudo apagar mi señal", slug: "el-frio-no-pudo-apagar-mi-senal", published: true },
       { monthLabel: "Noviembre 2026", title: "Canadá también puede convertirse en un infierno", slug: "canada-tambien-puede-convertirse-en-un-infierno", published: true },
+      { monthLabel: "Diciembre 2026", title: "¿Recuerdas a qué viniste a Canadá?", slug: "recuerdas-a-que-viniste-a-canada", published: true },
     ],
   },
 ];

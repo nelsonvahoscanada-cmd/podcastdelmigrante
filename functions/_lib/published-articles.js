@@ -1,5 +1,6 @@
 /* Generado por scripts/build-article-pages.mjs a partir de js/articles.js. No editar a mano. */
 export const PUBLISHED_ARTICLES = new Set([
+  "recuerdas-a-que-viniste-a-canada",
   "brooks-mosaic-theatre-cine-une-culturas",
   "recien-llegados-canada-beneficios-cra-cgeb-ccb",
   "canada-33000-residencias-permanentes-trabajadores-2026",
