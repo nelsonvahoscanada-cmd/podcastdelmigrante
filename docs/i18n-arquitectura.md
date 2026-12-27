@@ -126,7 +126,7 @@ Documento interno. La carpeta `docs/` no se publica: responde 404.
    - Solo se traduce el texto; **no se añade ni se quita información**. Los nombres propios, las marcas, los teléfonos, las direcciones y los enlaces no se traducen.
    - Al inicio del cuerpo va la nota «Translated from the original Spanish report» con el enlace al original.
    - Si el video está en español, el título del bloque lo indica: «(in Spanish)».
-3. **Revisión humana:** la traducción se revisa en el PR antes de fusionar. Si no está revisada, no se publica: no hay traducciones parciales publicadas.
+3. **Revisión humana:** la traducción se revisa en el PR antes de fusionar. Si no está revisada, no se publica: no hay traducciones parciales publicadas. Las columnas periodísticas siguen además la sección 4 bis, que define quién aprueba y la única excepción.
 4. Ejecutar:
 
    ```
@@ -137,6 +137,42 @@ Documento interno. La carpeta `docs/` no se publica: responde 404.
    Esto genera la página, los `hreflang` recíprocos y las listas de `/en/` y `/en/news`.
 5. Añadir la URL inglesa al sitemap, que hasta su automatización (auditoría SEO) se edita a mano.
 6. **Corregir el original:** la traducción se actualiza en el mismo PR (`updatedAt` en ambos objetos).
+
+## 4 bis. Estándar permanente de las columnas periodísticas
+
+Establecido por la dirección el 27-12-2026. En las columnas prevalece sobre la sección 4 si hay diferencias.
+
+### Estándar editorial
+
+- Publicación simultánea en español e inglés.
+- Conservación íntegra del contenido original: sin resumir ni eliminar párrafos.
+- Traducción profesional al inglés canadiense.
+- Versión narrada mediante YouTube, opcional: `video.position: "escucha"` en `js/articles.js`. Sin un video válido, el módulo no aparece.
+- Identificación clara del idioma de la narración: en el texto del módulo y en `video.audioLang`.
+- Metadatos independientes para cada idioma.
+- Reutilización de los componentes editoriales existentes.
+
+### Aprobación editorial
+
+- **Regla general:** el director aprueba la traducción inglesa antes de publicarla. Las dos versiones se publican a la vez, después de esa aprobación.
+- **Excepción:** si Nelson Vahos autoriza expresamente la publicación inmediata en ambos idiomas, se puede publicar sin revisión editorial previa.
+- **Constancia:** en ese caso, la autorización y su fecha se anotan en el PR y en la tabla siguiente.
+
+| Fecha | Columna | Autorización | Revisión de la traducción |
+|---|---|---|---|
+| 27-12-2026 | «¿Recuerdas a qué viniste a Canadá?» / *Do You Remember Why You Came to Canada?* (PR #163 y #164) | Publicación simultánea ordenada por la dirección | Pendiente |
+
+### Pendientes documentados, sin autorización de ejecución
+
+Que figuren aquí **no autoriza a ejecutarlos**: cada uno necesita una orden expresa de la dirección.
+
+- Revisión editorial de la traducción inglesa de *Do You Remember Why You Came to Canada?*
+- Versión en inglés de la sección general Entre dos mundos (`/columna?slug=entre-dos-mundos`).
+- Pruebas antiguas de navegador que fallan: `e2e-ticker`, `e2e-descubre-canada`, `e2e-menu` y `e2e-i18n`. El 27-12-2026 fallaban igual antes de publicar la columna.
+
+### Confidencialidad
+
+El repositorio es público. Este documento no debe incluir información confidencial, credenciales, estrategias comerciales reservadas ni datos personales innecesarios.
 
 ## 5. Fases siguientes (no incluidas en la fase 1)
 
