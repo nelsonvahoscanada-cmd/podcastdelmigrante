@@ -114,7 +114,7 @@ test("botones de contratación: formulario existente con el plan Premium y medic
   for (const [l, h] of Object.entries(PAGES)) {
     const links = [...h.matchAll(/<a [^>]*href="\/registra-tu-empresa\?plan=([a-z]+)"[^>]*>/g)];
     assert.ok(links.every((m) => m[1] === "premium"), `${l}: solo Premium`);
-    assert.deepEqual(links.map((m) => m[0].match(/data-track-target="([a-z]+)"/)[1]), ["portada", "precio", "cierre", "barra"], `${l}: Premium`);
+    assert.deepEqual(links.map((m) => m[0].match(/data-track-target="([a-z]+)"/)[1]), ["portada", "demostracion", "precio", "cierre", "barra"], `${l}: Premium`);
     for (const m of links) assert.match(m[0], /data-track="miniweb_cta_premium"/);
     /* Plan gratuito cerrado a nuevas inscripciones desde el 14-12-2026 */
     assert.doesNotMatch(h, /plan=gratuito|miniweb_cta_gratis|lp-freebox/, `${l}: sin opción gratuita`);
@@ -152,10 +152,16 @@ test("avisos de la plataforma: marcas, sin garantía de posiciones, estadística
   assert.match(EN, /<details class="lp-more"><summary>Trademark notice and limitations<\/summary>/);
 });
 
-test("nada que Dirección excluyó: precio final, comisiones, reporte mensual, NFC, demo ni perfiles reales", () => {
+test("nada que Dirección excluyó: precio final, comisiones, reporte mensual, PVC ni perfiles reales; NFC solo como complemento opcional", () => {
   for (const [l, h] of Object.entries(PAGES)) {
     const t = texto(h);
-    assert.doesNotMatch(t, /precio final|final price|comisi[oó]n|commission|fee per lead|reporte mensual|monthly report|\bNFC\b|\bPVC\b|\bdemo\b|demostraci[oó]n|garantizad[oa]s? (resultados|ventas)|guaranteed results/i, l);
+    assert.doesNotMatch(t, /precio final|final price|comisi[oó]n|commission|fee per lead|reporte mensual|monthly report|\bPVC\b|garantizad[oa]s? (resultados|ventas)|guaranteed results/i, l);
+    /* CD-01 (29-12-2026): la demostración real y la tarjeta NFC como complemento
+       opcional, sin precio ni disponibilidad (decisión D-12) */
+    const nfc = [...t.matchAll(/[^.]*\bNFC\b[^.]*\./g)].map((m) => m[0]);
+    assert.ok(nfc.length >= 1 && nfc.length <= 2, `${l}: NFC en un solo aviso`);
+    assert.match(t, l === "es" ? /Complemento opcional: tarjeta NFC\. .* No está incluida en la suscripción/ : /Optional add-on: NFC card\. .* It is not included in the subscription/);
+    for (const x of nfc) assert.doesNotMatch(x, /\$|CAD|disponible|available|stock/i, `${l}: NFC sin precio ni disponibilidad`);
     assert.doesNotMatch(h.slice(h.indexOf("<main"), h.indexOf("</main>")), /href="\/?perfil-|Tomás Velázquez|Carlos D\. Castillo|Santa Latino|1JuanRomero1|Sol Andino|Norte Verde|Estudio Aurora|Brillo Total/, `${l}: sin perfiles ni nombres reales o anteriores`);
   }
 });
@@ -163,7 +169,7 @@ test("nada que Dirección excluyó: precio final, comisiones, reporte mensual, N
 test("preguntas frecuentes nativas (<details>), siete por idioma", () => {
   for (const [l, h] of Object.entries(PAGES)) {
     const faq = h.slice(h.indexOf('<div class="lp-faq">'), h.indexOf("</div>", h.indexOf('<div class="lp-faq">')));
-    assert.equal((faq.match(/<details><summary>[^<]+<\/summary><p>[^<]+<\/p><\/details>/g) || []).length, 7, l);
+    assert.equal((faq.match(/<details(?: data-cd="faq-pago")?><summary>[^<]+<\/summary><p>[^<]+<\/p><\/details>/g) || []).length, 7, l);
   }
   assert.match(ES, /<summary>¿Qué incluye la suscripción\?<\/summary>/);
   assert.match(EN, /<summary>What does the subscription include\?<\/summary>/);

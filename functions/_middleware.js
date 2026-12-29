@@ -31,6 +31,12 @@
   válido, la página se sirve exactamente como antes.
   - Sin dependencias, sin claves, sin almacenamiento.
 
+  Contratación directa (CD-01): /miniweb, /en/miniweb y /planes-directorio
+  pasan por aquí para poder mostrar, solo cuando el interruptor
+  CONTRATACION_DIRECTA lo permita, los textos y botones de la contratación
+  en línea. Apagado (valor por defecto), se sirve el archivo estático tal
+  cual. Ver functions/_lib/contratacion-env.js.
+
   Carpetas internas: Cloudflare Pages publica la raíz del repositorio, así
   que admin-worker/, db/, docs/, tests/, scripts/, functions/ y .github/
   quedarían accesibles como archivos. No contienen claves, pero no son
@@ -40,6 +46,7 @@
 
 import { PUBLISHED_ARTICLES } from "./_lib/published-articles.js";
 import { RUTAS_VALIDAS } from "./_lib/rutas-validas.js";
+import { RUTAS as RUTAS_CONTRATACION, landingContratacion } from "./_lib/contratacion-landing.js";
 
 const TEMPLATE_PATHS = new Set(["/articulo", "/articulo.html", "/articulo/"]);
 
@@ -84,6 +91,9 @@ export async function onRequest(context) {
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
     });
   }
+  /* Landing y planes (CD-01): sin cambios salvo con la contratación directa
+     activa o en la vista previa de revisión. Ver functions/_lib/contratacion-landing.js */
+  if (RUTAS_CONTRATACION.has(url.pathname)) return landingContratacion(context, url);
   const slug = url.searchParams.get("slug");
   const method = context.request.method;
 
