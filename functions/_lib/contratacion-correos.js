@@ -1,0 +1,132 @@
+/*
+  functions/_lib/contratacion-correos.js — Correos de la contratación directa (CD-02)
+  ======================================================================
+  Se envían SOLO a la dirección escrita en el formulario (nunca se muestra
+  nada de una cuenta en la pantalla). Así nadie puede recuperar el enlace de
+  pago de otra persona ni entrar en su portal de Stripe escribiendo su correo.
+
+    recuperacion   contratación abandonada: el MISMO enlace de pago vigente
+                   (regenerado: el anterior queda revocado; nunca hay dos válidos)
+    portal         ya tiene una suscripción: enlace de acceso al portal de Stripe,
+                   que exige el código que Stripe envía a ese correo
+    asesor         un asesor continuará (venta asistida): perfiles protegidos,
+                   cortesías o una solicitud abierta por el formulario actual
+
+  Usa sendEmail de correos.js (sin modificarlo). Textos sujetos a la revisión
+  de Dirección; la versión inglesa, a la revisión jurídica (D-8).
+*/
+import { sendEmail } from "./correos.js";
+
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const TEXTOS = {
+  es: {
+    firma: "El Podcast del Migrante · Directorio Empresarial",
+    noFuiYo: "Si no fuiste tú, ignora este correo: no se realizó ningún cobro.",
+    recuperacion: {
+      asunto: "Continúa tu contratación de Miniweb Premium",
+      titulo: "Continúa tu contratación",
+      parrafos: (d) => [
+        `Recibimos una solicitud para continuar la contratación de Miniweb Premium de «${d.negocio}».`,
+        "Usa este enlace personal para revisar las condiciones completas y pagar con tarjeta a través de Stripe. Es el único enlace válido: cualquier enlace anterior ya no funciona.",
+        `El enlace vence el ${d.vence}. Todavía no se ha realizado ningún cobro.`,
+      ],
+      boton: "Continuar al pago seguro",
+    },
+    portal: {
+      asunto: "Tu suscripción de Miniweb Premium ya está activa",
+      titulo: "Ya tienes una suscripción",
+      parrafos: () => [
+        "Recibimos una solicitud de contratación con este correo, pero ya tienes una suscripción de Miniweb Premium. No es necesario contratar otra vez y no se realizó ningún cobro.",
+        "Para ver tus facturas, actualizar tu tarjeta o cancelar, entra al portal seguro de Stripe. Stripe te enviará un código a este correo para comprobar que eres tú.",
+      ],
+      boton: "Entrar al portal seguro",
+      sinPortal: "Para gestionar tu suscripción, responde a este correo y te ayudamos.",
+    },
+    asesor: {
+      asunto: "Recibimos tu interés en Miniweb Premium",
+      titulo: "Te escribiremos pronto",
+      parrafos: () => [
+        "Recibimos una solicitud de contratación con este correo. Un asesor de El Podcast del Migrante revisará tu caso y te escribirá para explicarte los siguientes pasos.",
+        "No se realizó ningún cobro.",
+      ],
+    },
+  },
+  en: {
+    firma: "El Podcast del Migrante · Business Directory",
+    noFuiYo: "If this was not you, ignore this email: no charge was made.",
+    recuperacion: {
+      asunto: "Continue your Miniweb Premium subscription",
+      titulo: "Continue your subscription",
+      parrafos: (d) => [
+        `We received a request to continue the Miniweb Premium subscription for “${d.negocio}”.`,
+        "Use this personal link to review the full terms and pay by card through Stripe. It is the only valid link: any previous link no longer works.",
+        `The link expires on ${d.vence}. No charge has been made yet.`,
+      ],
+      boton: "Continue to secure payment",
+    },
+    portal: {
+      asunto: "Your Miniweb Premium subscription is already active",
+      titulo: "You already have a subscription",
+      parrafos: () => [
+        "We received a subscription request with this email, but you already have a Miniweb Premium subscription. You do not need to subscribe again and no charge was made.",
+        "To see your invoices, update your card or cancel, sign in to the secure Stripe portal. Stripe will send a code to this email to confirm it is you.",
+      ],
+      boton: "Sign in to the secure portal",
+      sinPortal: "To manage your subscription, reply to this email and we will help you.",
+    },
+    asesor: {
+      asunto: "We received your interest in Miniweb Premium",
+      titulo: "We will write to you soon",
+      parrafos: () => [
+        "We received a subscription request with this email. An El Podcast del Migrante advisor will review your case and write to you to explain the next steps.",
+        "No charge was made.",
+      ],
+    },
+  },
+};
+
+function mensaje(lang, tipo, datos = {}) {
+  const T = TEXTOS[lang === "en" ? "en" : "es"];
+  const t = T[tipo];
+  const parrafos = t.parrafos(datos);
+  const boton = datos.url && t.boton ? { texto: t.boton, url: datos.url } : null;
+  if (tipo === "portal" && !boton) parrafos.push(t.sinPortal);
+  parrafos.push(T.noFuiYo);
+  const html = `<!doctype html><html lang="${lang === "en" ? "en" : "es"}"><body style="margin:0;background:#f4f4f0;font-family:Arial,sans-serif;color:#111">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" style="max-width:560px;background:#fff;border-radius:8px" cellpadding="0" cellspacing="0">
+<tr><td style="padding:24px 28px 8px"><h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:24px">${esc(t.titulo)}</h1>
+${parrafos.map((p) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.6">${esc(p)}</p>`).join("\n")}
+${boton ? `<p style="margin:18px 0 22px"><a href="${esc(boton.url)}" style="background:#8fc31f;color:#111;font-weight:700;text-decoration:none;padding:12px 18px;border-radius:6px;display:inline-block">${esc(boton.texto)}</a></p>` : ""}
+<p style="margin:0 0 20px;font-size:13px;color:#555">${esc(T.firma)}</p></td></tr></table></td></tr></table></body></html>`;
+  const text = [t.titulo, "", ...parrafos.flatMap((p) => [p, ""]), ...(boton ? [boton.url, ""] : []), T.firma].join("\n");
+  return { subject: t.asunto, html, text };
+}
+
+export const correoContratacion = mensaje;
+
+/* Envía el correo; un fallo no interrumpe la respuesta (queda en los registros sin datos personales). */
+export async function enviarCorreoContratacion(env, { lang, tipo, para, datos, clave }) {
+  try {
+    const m = mensaje(lang, tipo, datos);
+    await sendEmail(env, { from: env.MAIL_FROM, to: [para], reply_to: env.MAIL_REPLY_TO || env.MAIL_INTERNAL_TO, ...m }, clave);
+    return true;
+  } catch (e) {
+    console.error("Contratación directa: correo no enviado", tipo, String((e && e.message) || e).slice(0, 120));
+    return false;
+  }
+}
+
+/* Aviso interno al equipo (sin datos sensibles más allá de los del formulario). */
+export async function avisoInterno(env, { motivo, solicitud, negocio, clave }) {
+  if (!env.MAIL_INTERNAL_TO) return false;
+  try {
+    const text = `Contratación directa: revisión manual necesaria.\nMotivo: ${motivo}\nNegocio: ${negocio}\n${solicitud ? `Solicitud: ${solicitud}\n` : ""}Revisar en el panel. No se generó ningún enlace de pago nuevo.`;
+    await sendEmail(env, { from: env.MAIL_FROM, to: [env.MAIL_INTERNAL_TO], subject: `Contratación directa: revisión manual (${motivo})`, text, html: `<pre style="font:14px/1.5 monospace">${esc(text)}</pre>` }, clave);
+    return true;
+  } catch (e) {
+    console.error("Contratación directa: aviso interno no enviado", String((e && e.message) || e).slice(0, 120));
+    return false;
+  }
+}

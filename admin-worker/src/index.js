@@ -63,7 +63,7 @@ import { verifyAccess, localDevIdentity, canViewBusiness } from "./auth.js";
 import { canManageBilling } from "./facturacion.js";
 import { parseMonth, DEFAULT_TIMEZONE } from "./period.js";
 import { listBusinesses, businessStats, BUSINESS_ID_RE } from "./stats.js";
-import { listApplications, getApplication, applicationImage, applicationExtraImage, updateApplication, publicationPackage, applicationHistory } from "./solicitudes.js";
+import { listApplications, getApplication, applicationImage, applicationExtraImage, updateApplication, publicationPackage, applicationHistory, materialesPendientes, MATERIALES_PENDIENTES } from "./solicitudes.js";
 import { deletionState, scheduleDeletion, cancelDeletion, executeDeletion, listDeletions, markDeletionStep } from "./eliminaciones.js";
 import { emailConfig, sendReportEmail, MAX_BODY_BYTES } from "./reportes.js";
 import { overview, createInvitation, revokeInvitation, renewInvitation, prepareSchema, membershipAction, membershipHistory } from "./membresias.js";
@@ -261,7 +261,7 @@ export default {
       }
       const row = await getApplication(env.DIRECTORIO_DB, id);
       if (!row) return deny(404, "Solicitud no encontrada");
-      if (action === "paquete") return json(publicationPackage(row));
+      if (action === "paquete") return materialesPendientes(row) ? deny(409, MATERIALES_PENDIENTES) : json(publicationPackage(row));
       return json({ application: row, history: await applicationHistory(env.DIRECTORIO_DB, id), deletion: await deletionState(env.DIRECTORIO_DB, id) });
     }
 

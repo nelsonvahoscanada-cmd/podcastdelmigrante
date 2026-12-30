@@ -87,10 +87,20 @@ export async function applicationExtraImage(env, id, n) {
   });
 }
 
+/* Contratación directa (CD-02): la solicitud nace con valores provisionales
+   (sin reseña ni imagen) y los materiales llegan después (CD-04). Mientras
+   falten, no se puede aprobar, publicar ni generar la ficha: nada
+   provisional llega al directorio, al sitemap ni a las estadísticas. */
+export function materialesPendientes(row) {
+  if (!row || row.canal !== "directo") return false;
+  return !row.materials_received_at || !(Number(row.image_bytes) > 0) || !String(row.summary || "").trim();
+}
+export const MATERIALES_PENDIENTES = "Contratación directa con materiales pendientes: falta la reseña, la imagen o la confirmación de materiales. No se puede aprobar, publicar ni preparar la ficha todavía.";
+
 export async function applicationImage(env, id) {
   if (!REQUEST_ID_RE.test(id || "")) return null;
   const row = await env.DIRECTORIO_DB.prepare("SELECT image_key, image_type FROM business_applications WHERE id = ?").bind(id).first();
-  if (!row) return null;
+  if (!row || !row.image_key) return null;
   const obj = await env.SOLICITUDES.get(row.image_key);
   if (!obj) return null;
   return new Response(obj.body, {
@@ -117,6 +127,9 @@ export async function updateApplication(db, id, input, identity) {
   }
   if ((next === "aprobada" || next === "publicada") && next !== row.status && (await hasOpenDeletion(db, id))) {
     return { ok: false, status: 409, error: "Hay un pedido de eliminación abierto: no se puede aprobar ni publicar. Ejecútalo o cancélalo primero." };
+  }
+  if ((next === "aprobada" || next === "publicada") && next !== row.status && materialesPendientes(row)) {
+    return { ok: false, status: 409, error: MATERIALES_PENDIENTES };
   }
   if (next === "aprobada" && !ownerApproved) {
     return { ok: false, status: 409, error: "Antes de aprobar, marca que el empresario aprobó la vista previa del perfil." };
