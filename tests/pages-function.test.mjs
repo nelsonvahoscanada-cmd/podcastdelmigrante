@@ -68,7 +68,7 @@ test("la lista de publicados coincide con las páginas generadas", async () => {
 test("_routes.json limita las funciones a las plantillas, al contador de visualizaciones, al registro, a los pagos y a las carpetas internas", () => {
   const routes = JSON.parse(readFileSync(new URL("_routes.json", ROOT), "utf8"));
   assert.equal(routes.version, 1);
-  assert.deepEqual([...routes.include].sort(), ["/articulo", "/articulo.html", "/articulo/", "/guia", "/guia.html", "/guia-ruta", "/guia-ruta.html", "/historia", "/historia.html", "/historia-vida", "/historia-vida.html", "/columna", "/columna.html", "/colaborador", "/colaborador.html", "/business-profile", "/business-profile.html", "/api/vistas/*", "/registro/*", "/pagos/*", "/admin-worker/*", "/analytics-worker/*", "/db/*", "/docs/*", "/tests/*", "/scripts/*", "/functions/*", "/.github/*"].sort());
+  assert.deepEqual([...routes.include].sort(), ["/articulo", "/articulo.html", "/articulo/", "/guia", "/guia.html", "/guia-ruta", "/guia-ruta.html", "/historia", "/historia.html", "/historia-vida", "/historia-vida.html", "/columna", "/columna.html", "/colaborador", "/colaborador.html", "/business-profile", "/business-profile.html", "/api/vistas/*", "/registro/*", "/pagos/*", "/miniweb", "/en/miniweb", "/planes-directorio", "/admin-worker/*", "/analytics-worker/*", "/db/*", "/docs/*", "/tests/*", "/scripts/*", "/functions/*", "/.github/*"].sort());
 });
 
 test("carpetas internas del repositorio → 404 (no forman parte del sitio)", async () => {

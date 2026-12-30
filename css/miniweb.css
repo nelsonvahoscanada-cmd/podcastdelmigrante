@@ -116,3 +116,26 @@ body.con-barra{padding-bottom:72px}
 .lp-faq summary::-webkit-details-marker{display:none}
 .lp-more summary{list-style:none}.lp-more summary::-webkit-details-marker{display:none}
 .lp-btn{text-align:center}
+/* ---- CD-01: embudo comercial (atajos, NFC opcional, demostración real) ---- */
+.lp-jump{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.lp-jump a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);color:#fff;font-weight:700;font-size:.85rem;text-decoration:none}
+.lp-jump a:hover,.lp-jump a:focus-visible{border-color:var(--lp-vivo);color:var(--lp-vivo)}
+.lp-nfc{display:flex;gap:10px;align-items:flex-start;margin:18px 0 0;padding:12px 14px;border:1px dashed var(--lp-g200);border-radius:12px;font-size:.9rem;color:var(--lp-g600)}
+.lp-nfc .lp-ico{color:var(--lp-verde)}
+.lp-nfc b{color:var(--lp-negro)}
+.lp-demo{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:0 0 22px}
+.lp-demo figure{margin:0;background:var(--lp-negro);border-radius:22px;padding:8px;box-shadow:0 10px 26px rgba(0,0,0,.14)}
+.lp-demo img{display:block;width:100%;height:auto;border-radius:15px}
+.lp-demo figcaption{color:#fff;font-size:.8rem;font-weight:700;text-align:center;padding:8px 4px 2px}
+.lp-try{display:grid;gap:8px;max-width:720px;margin:0 0 22px;padding:18px;border:2px solid var(--lp-vivo);border-radius:16px;background:var(--lp-crema)}
+.lp-try[hidden]{display:none}
+.lp-try label{font-weight:800}
+.lp-try__row{display:flex;flex-direction:column;gap:10px}
+.lp-try select{min-height:48px;padding:0 12px;border:1.5px solid var(--lp-g600);border-radius:10px;background:#fff;font:inherit;font-size:1rem;color:var(--lp-negro)}
+.lp-try .lp-btn--sec{color:var(--lp-negro)}
+.lp-try .lp-fine{margin:0}
+@media (min-width:700px){.lp-try__row{flex-direction:row}
+.lp-try select{flex:1}
+}
+@media (min-width:1024px){.lp-demo{grid-template-columns:repeat(4,1fr);gap:18px}
+}

@@ -203,15 +203,20 @@ test("JavaScript de la demostración: sin innerHTML, sin red, sin almacenamiento
 test("fuera del sitemap, del directorio y de los menús", () => {
   assert.doesNotMatch(read("sitemap.xml"), /demo-premium/);
   assert.doesNotMatch(read("robots.txt"), /demo-premium/, "no se bloquea en robots.txt (Google debe poder leer el noindex)");
-  for (const f of ["js/businesses.js", "negocios-premium.json", "js/nav.js", "index.html", "en/index.html", "miniweb.html", "en/miniweb.html"]) {
+  for (const f of ["js/businesses.js", "negocios-premium.json", "js/nav.js", "index.html", "en/index.html"]) {
     assert.doesNotMatch(read(f), /demo-premium/, f);
   }
+  /* CD-01 (orden de Dirección del 29-12-2026, «Demostraciones reales del producto»):
+     la landing es la ÚNICA página que abre la demostración, siempre con un enlace
+     válido que arma js/miniweb-demo.js. La demostración sigue sin indexarse. */
+  const LANDING = ["miniweb.html", "en/miniweb.html"];
   const enlazan = [];
   for (const f of [...readdirSync(ROOT).filter((x) => x.endsWith(".html")), ...readdirSync(join(ROOT, "en")).map((x) => "en/" + x)]) {
-    if (PAGES.includes(f)) continue;
+    if (PAGES.includes(f) || LANDING.includes(f)) continue;
     if (/demo-premium/.test(read(f))) enlazan.push(f);
   }
-  assert.deepEqual(enlazan, [], "ninguna página enlaza la demostración");
+  assert.deepEqual(enlazan, [], "ninguna otra página enlaza la demostración");
+  for (const f of LANDING) assert.equal((read(f).match(/demo-premium/g) || []).length, 1, `${f}: un solo enlace, el del selector`);
 });
 
 test("_headers: SOLO las rutas de la demostración, con noindex y CSP estricta", () => {
@@ -236,13 +241,14 @@ test("_headers: SOLO las rutas de la demostración, con noindex y CSP estricta",
   }
 });
 
-test("la landing publicada no cambia (byte a byte)", () => {
-  /* Huellas actualizadas el 14-12-2026 por el cierre del plan gratuito
-     (sin «Empezar gratis» ni el recuadro gratuito; FAQ del plan gratuito
-     reescrita). La demo no debe tocar la landing. */
+test("la landing: solo los cambios aprobados de CD-01 (byte a byte)", () => {
+  /* Huellas actualizadas el 29-12-2026 por CD-01 (embudo comercial bilingüe):
+     demostración real, para quién es, NFC opcional, atajos y marcas data-cd
+     del interruptor de contratación directa. Antes: 14-12-2026 (cierre del
+     plan gratuito). La demo no debe tocar la landing por su cuenta. */
   const sha = (f) => createHash("sha256").update(readFileSync(join(ROOT, f))).digest("hex");
-  assert.equal(sha("miniweb.html"), "a54db3e71e7e4bb51df718d23f6548d0b26e32a1a2731c6b9ac03917ce30113b");
-  assert.equal(sha("en/miniweb.html"), "91050a21bde43919bb7f80534a2a621536452d29014c6754d422caf82f98b74c");
+  assert.equal(sha("miniweb.html"), "83523e3dd0abe81f7a79b72e10d2b7e877547deb0471876d1e8e4b71d331e992");
+  assert.equal(sha("en/miniweb.html"), "d1ad9c75ff562e54e26919f6c7d0131f8a4a257980d3a65a09a54268ea997df4");
 });
 
 test("dist/: se publican las páginas, el CSS, el JS y _headers", () => {
