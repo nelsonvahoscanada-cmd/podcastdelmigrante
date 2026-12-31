@@ -131,6 +131,7 @@ async function llenar(pg, d) {
     await pg.waitForSelector("#ctForm", { state: "hidden" });
     assert.match(await pg.textContent("#ctStatus"), /Revisa tu correo/);
     assert.equal(new URL(pg.url()).pathname, "/contratar", "sin enlace en pantalla");
+    assert.ok(await pg.locator("#ctStatus").evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), "el mensaje queda a la vista");
     await foto(pg, "es-escritorio-5-revisa-tu-correo");
     if (DB_CMD) assert.equal(sql(`SELECT COUNT(*) AS n FROM business_applications WHERE email = 'e2e-es-escritorio-${run}@example.com'`)[0].n, 1);
     ok("mismo correo y negocio desde otro navegador: «revisa tu correo», sin enlace en pantalla ni solicitud nueva");

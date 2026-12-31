@@ -200,13 +200,15 @@ async function enviar(ev) {
     /* «Revisa tu correo» o la vista previa: el formulario se cierra. */
     form.hidden = true;
     mostrarEstado(res.mensaje || "", res.simulado ? "notice" : "ok");
-    estado.focus();
+    /* El formulario largo desaparece: se lleva la vista al mensaje (en el celular quedaba en el pie). */
+    estado.scrollIntoView({ block: "center" });
+    estado.focus({ preventScroll: true });
     return;
   }
   if (!res) return mostrarEstado(UI.red);
   mostrarEstado(res.error || UI.red);
   if (res.errors) marcarErrores(res.errors);
-  if (res.code === "no_disponible") { form.hidden = true; $("#ctCerrado").hidden = false; }
+  if (res.code === "no_disponible") { form.hidden = true; $("#ctCerrado").hidden = false; estado.scrollIntoView({ block: "center" }); }
   /* Un rechazo de Turnstile o de los límites pide otra verificación;
      un error de los datos conserva la clave (no se crea nada nuevo). */
   if (!vista && r && r.status !== 400 && r.status !== 409) renovarTurnstile();
