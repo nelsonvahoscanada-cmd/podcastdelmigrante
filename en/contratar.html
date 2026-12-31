@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Subscribe to your Premium Mini Website | El Podcast del Migrante</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Online subscription to the El Podcast del Migrante Premium Mini Website.">
+<!-- Contratación directa (CD-02). Página privada del proceso: noindex, fuera del sitemap y sin medición.
+     El formulario solo aparece si /contratar/config responde abierta (interruptor de CD-01, desactivado en producción). -->
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/favicon.png">
+<link rel="preload" href="/assets/fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/styles.css?v=20261009">
+<link rel="stylesheet" href="/css/contratar.css?v=20261230">
+</head>
+<body class="ct">
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="ct-top">
+  <a class="ct-brand" href="/en/" aria-label="El Podcast del Migrante Magazine — home"><img src="/assets/directorio/logo-pdm-128.webp" alt="" width="40" height="40"><span>El Podcast del Migrante</span></a>
+  <a class="ct-lang" href="/contratar" hreflang="es" lang="es">ES<span class="ct-sr"> · Versión en español</span></a>
+</header>
+<p class="ct-vista" id="ctVista" role="note" hidden>Review preview: the form checks your details, but saves nothing, sends no email and charges nothing.</p>
+
+<main id="main" class="ct-wrap">
+  <p class="ct-k">Premium Mini Website · Online subscription</p>
+  <h1 class="ct-h1">Subscribe to your Premium Mini Website</h1>
+  <p class="ct-lead">Fill in these details to continue. In the next step you review the full terms and pay by card through Stripe.</p>
+  <p class="ct-price"><b>$24.99</b><span>CAD per month · No minimum commitment · Cancel anytime</span></p>
+  <ol class="ct-steps" aria-label="Steps"><li aria-current="step"><i>1</i>Your details</li><li><i>2</i>Terms and payment</li><li><i>3</i>Materials</li></ol>
+
+  <section class="ct-card" aria-labelledby="ctFormTitle">
+    <h2 class="ct-sr" id="ctFormTitle">Your details</h2>
+    <p class="ct-status ct-status--notice" id="ctCargando">Loading the form…</p>
+    <noscript><p class="ct-status ct-status--notice">To subscribe online you need to turn on JavaScript. You can also send your request with the <a href="/registra-tu-empresa?plan=premium" hreflang="es">current form (in Spanish)</a>.</p></noscript>
+    <p class="ct-status ct-status--notice" id="ctCerrado" role="status" hidden>Online subscription is not available yet. You can send your request with the <a href="/registra-tu-empresa?plan=premium" hreflang="es">current form (in Spanish)</a> and we will help you with the next steps.</p>
+    <p class="ct-status" id="ctStatus" role="alert" tabindex="-1" hidden></p>
+
+    <form id="ctForm" novalidate hidden>
+      <div class="ct-honey" aria-hidden="true"><label>Do not fill in this field <input type="text" name="company_website" tabindex="-1" autocomplete="off"></label></div>
+
+      <fieldset class="ct-fs">
+        <legend class="ct-legend">How are you subscribing? <span class="ct-req" aria-hidden="true">*</span></legend>
+        <div class="ct-tipos">
+            <label class="ct-tipo"><input type="radio" name="tipo" value="empresa" checked><span><strong>Business or shop</strong><small>You have a business, a shop or a company, incorporated or not.</small></span></label>
+            <label class="ct-tipo"><input type="radio" name="tipo" value="profesional"><span><strong>Professional</strong><small>Advisor, consultant, agent or specialist.</small></span></label>
+            <label class="ct-tipo"><input type="radio" name="tipo" value="independiente"><span><strong>Independent worker or entrepreneur</strong><small>You work on your own, without needing a company.</small></span></label>
+            <label class="ct-tipo"><input type="radio" name="tipo" value="persona"><span><strong>Individual</strong><small>You want your mini website in a personal capacity, even without a commercial activity.</small></span></label>
+        </div>
+        <p class="ct-err" data-err="tipo" hidden></p>
+      </fieldset>
+
+      <fieldset class="ct-fs">
+        <legend class="ct-legend">Your details</legend>
+        <div class="ct-grid">
+            <div class="ct-field ct-field--full">
+              <label for="ctName" id="ctNameLabel">Business name <span class="ct-req" aria-hidden="true">*</span></label>
+              <input id="ctName" name="name" type="text" maxlength="120" required autocomplete="organization" aria-describedby="ctNameHint ctNameErr">
+              <p class="ct-hint" id="ctNameHint">The name your clients know you by.</p>
+              <p class="ct-err" data-err="name" id="ctNameErr" hidden></p>
+            </div>
+            <div class="ct-field">
+              <label for="ctRep">Your first and last name <span class="ct-req" aria-hidden="true">*</span></label>
+              <input id="ctRep" name="representative" type="text" maxlength="120" required autocomplete="name" aria-describedby="ctRepHint ctRepErr">
+              <p class="ct-hint" id="ctRepHint">Person responsible for the subscription.</p>
+              <p class="ct-err" data-err="representative" id="ctRepErr" hidden></p>
+            </div>
+            <div class="ct-field">
+              <label for="ctEmail">Email <span class="ct-req" aria-hidden="true">*</span></label>
+              <input id="ctEmail" name="email" type="email" maxlength="200" required inputmode="email" autocapitalize="off" spellcheck="false" autocomplete="email" aria-describedby="ctEmailHint ctEmailErr">
+              <p class="ct-hint" id="ctEmailHint">You will receive the receipt and next steps here. It is not published.</p>
+              <p class="ct-err" data-err="email" id="ctEmailErr" hidden></p>
+            </div>
+            <div class="ct-field">
+              <label for="ctProvince">Province or territory <span class="ct-req" aria-hidden="true">*</span></label>
+              <select id="ctProvince" name="province" required aria-describedby="ctProvinceErr"><option value="">Choose the province or territory</option></select>
+              <p class="ct-err" data-err="province" id="ctProvinceErr" hidden></p>
+            </div>
+            <div class="ct-field">
+              <label for="ctCity">City <span class="ct-req" aria-hidden="true">*</span></label>
+              <input id="ctCity" name="city" type="text" maxlength="120" required autocomplete="address-level2" aria-describedby="ctCityHint ctCityErr">
+              <p class="ct-err" data-err="city" id="ctCityErr" hidden></p>
+            </div>
+            <div class="ct-field ct-field--full">
+              <label for="ctCategory">Category <span class="ct-req" aria-hidden="true">*</span></label>
+              <select id="ctCategory" name="category" required aria-describedby="ctCategoryErr"><option value="">Choose a category</option></select>
+              <p class="ct-err" data-err="category" id="ctCategoryErr" hidden></p>
+            </div>
+            <div class="ct-field ct-field--full" id="ctOtherBox" hidden>
+              <label for="ctOther">What do you do? <span class="ct-req" aria-hidden="true">*</span></label>
+              <input id="ctOther" name="categoryOther" type="text" maxlength="80" aria-describedby="ctOtherErr">
+              <p class="ct-err" data-err="categoryOther" id="ctOtherErr" hidden></p>
+            </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="ct-fs">
+        <legend class="ct-legend">Declaration and data</legend>
+        <label class="ct-check"><input type="checkbox" name="declaracion" required aria-describedby="ctDeclErr"><span id="ctDeclText">I declare that the business operates in Canada, that its activity is lawful, and that the information I submit is true, not misleading and does not infringe third-party rights, as required by the Terms and Conditions.</span></label>
+        <p class="ct-hint" style="margin:-6px 0 10px 30px"><a href="/terminos" hreflang="es" target="_blank" rel="noopener">Terms and Conditions (in Spanish)</a></p>
+        <p class="ct-err" data-err="declaracion" id="ctDeclErr" hidden></p>
+        <label class="ct-check"><input type="checkbox" name="consentData" required aria-describedby="ctConsErr"><span>I authorize eRadio Global Corp. (El Podcast del Migrante) to process the data in this request to manage it, as explained in the <a href="/privacidad" hreflang="es" target="_blank" rel="noopener">Privacy Policy (in Spanish)</a>, including its processing by Cloudflare, Resend and Gmail (Google), which may take place outside Canada.</span></label>
+        <p class="ct-err" data-err="consentData" id="ctConsErr" hidden></p>
+      </fieldset>
+
+      <div class="ct-ts" id="ctTurnstile"></div>
+      <button class="ct-btn" type="submit" id="ctSubmit">Continue to secure payment</button>
+      <p class="ct-small">This step makes no charge. You will see the full terms before you pay. Payment is made on Stripe’s secure page: we never see or store your card details.</p>
+    </form>
+  </section>
+  <p class="ct-foot">Would you rather have an advisor help you? <a href="/registra-tu-empresa?plan=premium" hreflang="es">Send your request</a> and we will help you. Questions? Write to <a href="mailto:podcastdelmigrante@gmail.com?subject=Premium%20Mini%20Website%20subscription">podcastdelmigrante@gmail.com</a>.</p>
+</main>
+
+<footer class="site-footer" data-sin-barra lang="en">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <img src="/assets/directorio/logo-pdm-128.webp" width="40" height="40" loading="lazy" decoding="async" alt="El Podcast del Migrante">
+        <p>El Podcast del Migrante Magazine<br>A publication of eRadio Global Corp.<br>Canada</p>
+      </div>
+      <div class="footer-col">
+        <h2 class="footer-col__title">Sections</h2>
+        <a href="/en/news">News in English</a>
+        <a href="/guia?categoria=migracion" hreflang="es">Immigration guides (ES)</a>
+        <a href="/desafio-100-empresas/" hreflang="es">100 Business Challenge (ES)</a>
+        <a href="/en/business-directory">Business directory</a>
+        <a href="/en/cine-latino-christmas-without-borders">Cine Latino · December 24</a>
+        <a href="/canada-en-datos/" hreflang="es">Canada in Data (ES)</a>
+      </div>
+      <div class="footer-col">
+        <h2 class="footer-col__title">About us</h2>
+        <a href="/perfil-nelson-vahos" hreflang="es">Founder (ES)</a>
+        <a href="mailto:podcastdelmigrante@gmail.com?subject=Advertising">Advertising</a>
+        <a href="mailto:podcastdelmigrante@gmail.com">Contact</a>
+        <a href="/" hreflang="es">Spanish edition</a>
+      </div>
+      <!-- Legal: las versiones inglesas están PENDIENTES DE REVISIÓN LEGAL (docs/i18n-arquitectura.md, fase 3). Hasta entonces se enlaza el texto vigente en español. -->
+      <div class="footer-col">
+        <h2 class="footer-col__title">Legal (in Spanish)</h2>
+        <a href="/politica-editorial" hreflang="es">Legal notice and editorial policy</a>
+        <a href="/privacidad" hreflang="es">Privacy policy</a>
+        <a href="/cookies" hreflang="es">Cookie policy</a>
+        <a href="/terminos" hreflang="es">Terms and conditions</a>
+        <a href="/publicidad" hreflang="es">Advertising and sponsored content</a>
+        <a href="/derechos-de-autor" hreflang="es">Copyright</a>
+        <a href="/correcciones" hreflang="es">Corrections</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span id="yearNow"></span> eRadio Global Corp. All rights reserved. <a class="footer-admin" href="https://admin.podcastdelmigrante.com" rel="nofollow noopener">Private panel</a></span>
+      <div class="footer-social">
+        <a href="https://facebook.com/eradioglobal" aria-label="Facebook"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-7.5H16l.5-3.5h-3V7.8c0-1 .3-1.7 1.7-1.7H16.6V3.1C16.3 3 15.3 3 14.2 3c-2.4 0-4 1.5-4 4.2v2.8H7.7v3.5h2.5V21h3.3z"/></svg></a>
+        <a href="https://instagram.com/eradioglobal" aria-label="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg></a>
+        <a href="https://youtube.com/@eradioglobal4291" aria-label="YouTube"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 7.2s-.2-1.5-.8-2.1c-.8-.8-1.7-.8-2.1-.9C15.9 4 12 4 12 4s-3.9 0-6.7.2c-.4 0-1.3.1-2.1.9-.6.6-.8 2.1-.8 2.1S2.2 9 2.2 10.8v1.4c0 1.8.2 3.6.2 3.6s.2 1.5.8 2.1c.8.8 1.9.8 2.4.9 1.7.2 7.4.2 7.4.2s3.9 0 6.7-.2c.4 0 1.3-.1 2.1-.9.6-.6.8-2.1.8-2.1s.2-1.8.2-3.6v-1.4c0-1.8-.2-3.6-.2-3.6zM9.9 14.6V8.9l5.4 2.9-5.4 2.8z"/></svg></a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>document.getElementById("yearNow").textContent = new Date().getFullYear();</script>
+<script type="module" src="/js/contratar.js?v=20261230"></script>
+</body>
+</html>

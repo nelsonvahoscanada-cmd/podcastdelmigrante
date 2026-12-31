@@ -37,6 +37,11 @@
   en línea. Apagado (valor por defecto), se sirve el archivo estático tal
   cual. Ver functions/_lib/contratacion-env.js.
 
+  Formulario de contratación directa (CD-02): /contratar y /en/contratar se
+  sirven como archivo estático con cabeceras privadas (noindex, sin
+  Referer, sin caché). El propio formulario consulta /contratar/config y
+  solo se muestra con la contratación abierta.
+
   Carpetas internas: Cloudflare Pages publica la raíz del repositorio, así
   que admin-worker/, db/, docs/, tests/, scripts/, functions/ y .github/
   quedarían accesibles como archivos. No contienen claves, pero no son
@@ -81,6 +86,18 @@ async function noEncontrado(context, url, method) {
   return new Response(method === "HEAD" ? null : "Página no encontrada", { status: 404, headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } });
 }
 
+/* Formulario de contratación directa (CD-02): página privada del proceso. */
+const PAGINAS_FORMULARIO = new Set(["/contratar", "/contratar.html", "/en/contratar", "/en/contratar.html"]);
+async function paginaPrivada(context) {
+  const r = await context.next();
+  const h = new Headers(r.headers);
+  h.set("X-Robots-Tag", "noindex, nofollow");
+  h.set("Referrer-Policy", "no-referrer");
+  h.set("Cache-Control", "no-store");
+  h.set("X-Frame-Options", "DENY");
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
+
 const INTERNAL_PATH = /^\/(?:admin-worker|analytics-worker|db|docs|tests|scripts|functions|\.github)(?:\/|$)/;
 
 export async function onRequest(context) {
@@ -94,6 +111,7 @@ export async function onRequest(context) {
   /* Landing y planes (CD-01): sin cambios salvo con la contratación directa
      activa o en la vista previa de revisión. Ver functions/_lib/contratacion-landing.js */
   if (RUTAS_CONTRATACION.has(url.pathname)) return landingContratacion(context, url);
+  if (PAGINAS_FORMULARIO.has(url.pathname)) return paginaPrivada(context);
   const slug = url.searchParams.get("slug");
   const method = context.request.method;
 

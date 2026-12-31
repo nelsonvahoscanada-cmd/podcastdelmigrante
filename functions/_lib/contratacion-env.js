@@ -12,18 +12,37 @@
                              jurídica de la traducción, decisión D-8)
 
   Además de la variable, la landing solo cambia si:
-    - existe el destino (DESTINO_DISPONIBLE, que CD-02 pondrá en true cuando
-      publique /contratar): nunca habrá botones hacia un proceso inexistente;
+    - existe el destino (DESTINO_DISPONIBLE, que sigue en false hasta la activación;
+      en pruebas, destinoPruebas): nunca habrá botones hacia un proceso inexistente;
     - las ventas están abiertas (PAGOS_ABIERTOS = "1"), igual que en /pagos/*.
 
   Vista previa de revisión (solo despliegues de prueba de Cloudflare Pages,
   nunca el dominio de producción): ?vista=contratacion-directa muestra los
   textos futuros con un aviso visible. No cambia nada más.
   Sin dependencias, sin claves, sin almacenamiento.
+
+  CD-02 (formulario /contratar, ver functions/contratar/enviar.js):
+    DESTINO_DISPONIBLE sigue en false: la activación real exige CD-03 (la
+    aceptación con las tres casillas en /pago) y la revisión jurídica.
+    En un ENTORNO DE PRUEBAS el destino se habilita con
+      CONTRATACION_DIRECTA_PRUEBAS = "1"
+    y solo si PAGOS_MODO = "test". Con PAGOS_MODO = "live" (producción) esa
+    variable no tiene ningún efecto.
 ========================================================================= */
 
-/* CD-02 lo cambiará a true al publicar /contratar y /en/contratar. */
+/* Destino público (/contratar). Sigue en false hasta la autorización de
+   activación (requiere CD-03 y la revisión jurídica). */
 export const DESTINO_DISPONIBLE = false;
+
+/* ¿Entorno de pruebas con el destino habilitado? Nunca con pagos reales. */
+export function destinoPruebas(env) {
+  return !!env && String(env.CONTRATACION_DIRECTA_PRUEBAS || "").trim() === "1" && env.PAGOS_MODO === "test";
+}
+
+/* Destino disponible en este entorno: el público (DESTINO_DISPONIBLE) o el de pruebas. */
+export function destinoDisponible(env) {
+  return DESTINO_DISPONIBLE || destinoPruebas(env);
+}
 
 export const PARAM_VISTA = "vista";
 export const VALOR_VISTA = "contratacion-directa";
@@ -38,11 +57,11 @@ export function contratacionStatus(env) {
   const modo = v === "1" ? "abierta" : v === "piloto" ? "piloto" : "apagada";
   const en = !!env && String(env.CONTRATACION_DIRECTA_EN || "").trim() === "1";
   const ventas = !!env && env.PAGOS_ABIERTOS === "1";
-  return { modo, en, ventas, destino: DESTINO_DISPONIBLE };
+  return { modo, en, ventas, destino: destinoDisponible(env) };
 }
 
 /* ¿La landing pública de este idioma muestra la contratación directa? */
-export function landingDirecta(env, lang, destino = DESTINO_DISPONIBLE) {
+export function landingDirecta(env, lang, destino = destinoDisponible(env)) {
   const s = contratacionStatus(env);
   if (s.modo !== "abierta" || !destino || !s.ventas) return false;
   return lang === "en" ? s.en : true;

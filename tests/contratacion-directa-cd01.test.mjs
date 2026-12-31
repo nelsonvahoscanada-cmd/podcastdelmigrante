@@ -95,8 +95,11 @@ test("vista previa de revisión: textos futuros, aviso visible, sin indexar, sin
     assert.equal(r.headers.get("ETag"), null);
     assert.match(out, /<div id="cd01-vista-previa" role="note"/);
     assert.match(out, /<meta name="robots" content="noindex, nofollow">/);
-    assert.doesNotMatch(out, /data-cd="cta(?:-barra)?" href="(?!#cd01-vista-previa)/, `${ruta}: los botones apuntan al aviso`);
-    assert.doesNotMatch(out, /href="\/(en\/)?contratar/, `${ruta}: /contratar no existe todavía`);
+    /* CD-02: en la vista previa, los botones abren el formulario en modo de revisión (no guarda ni cobra) */
+    const destino = lang === "en" ? "/en/contratar?vista=contratacion-directa" : "/contratar?vista=contratacion-directa";
+    const hrefs = [...out.matchAll(/data-cd="cta(?:-barra)?" href="([^"]*)"/g)].map((m) => m[1]);
+    assert.ok(hrefs.length >= 3, ruta);
+    for (const h of hrefs) assert.equal(h, destino, `${ruta}: los botones abren el formulario de revisión`);
     if (lang === "en") assert.doesNotMatch(out, /data-cd="cta"[^>]*hreflang="es"/);
   }
   const c = ctx(PRUEBA + "/miniweb" + VISTA, {}, ES, { method: "POST" });
@@ -135,9 +138,10 @@ test("textos nuevos: sin «precio final», sin precios ni condiciones distintas 
   assert.doesNotMatch(todo, /precio final|final price/i, "P-1");
   assert.doesNotMatch(todo, /\$\s?\d|\bCAD\b/, "ni precios");
   assert.doesNotMatch(todo, /prueba gratis|free trial|cr[eé]dito|\bcredit|prorrat|prorat|aplaza|defer/i, "ni créditos, prorrateos ni aplazamientos (D-15)");
-  assert.match(TEXTOS.es.pasos[0][1], /Tu suscripción empieza con el primer pago\./, "D-5");
-  assert.match(TEXTOS.en.pasos[0][1], /Your subscription starts with the first payment\./);
-  assert.match(TEXTOS.es.pasos[2][1], /máximo de 10 días hábiles, contados desde el primer pago y la recepción completa de tus materiales/, "condición vigente de entrega");
+  /* Precisiones de la tabla 1 aprobadas por Dirección (P-5, CD-02) */
+  assert.match(TEXTOS.es.pasos[0][1], /Tu suscripción empieza el día en que se confirma tu primer pago\./, "D-5");
+  assert.match(TEXTOS.en.pasos[0][1], /Your subscription starts on the day your first payment is confirmed\./);
+  assert.match(TEXTOS.es.pasos[2][1], /plazo máximo de 10 días hábiles, contados a partir de la confirmación del primer pago y de la recepción completa de todos los materiales necesarios/, "condición vigente de entrega");
   assert.match(TEXTOS.es.aviso, /te devolvemos el 100 % del primer pago/);
   assert.match(TEXTOS.en.aviso, /we refund 100% of the first payment/);
   for (const lang of ["es", "en"]) assert.equal(TEXTOS[lang].pasos.length, 4);
