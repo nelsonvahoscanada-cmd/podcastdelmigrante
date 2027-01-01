@@ -29,20 +29,34 @@
        negocio (dos envíos simultáneos no crean dos solicitudes).
     8. Enlace de pago con crearEnlacePago (SIN MODIFICAR): una membresía
        PREMIUM_PAID por solicitud y un solo enlace válido.
-    9. Respuesta: { siguiente: "/pago#t=…" } (el token solo en el fragmento).
+    9. Constancia (CD-03 simplificado): texto exacto, versión, idioma, fecha e
+       identidad de cada aceptación (declaración, datos y autorización de
+       cobros recurrentes P-4), vinculada a la solicitud, la membresía y el
+       enlace de pago. Se guarda como un registro JSON de una sola escritura en
+       el bucket privado (constancias/SOL-…/<enlace>.json, nunca se
+       sobrescribe) y su huella SHA-256 queda en el historial de la solicitud.
+       Sin tablas ni disparadores nuevos en D1 (la base es la misma que la de
+       pagos y su verificador exige su estructura exacta). Si la constancia no
+       se puede guardar, el enlace se revoca (revocarEnlace, sin modificar) y
+       no se continúa.
+   10. Respuesta: { siguiente: "/pago#t=…" } (el token solo en el fragmento),
+       una copia del MISMO enlace al correo del contratante y, si la solicitud
+       es nueva, un aviso interno «INICIADA · pago pendiente» (no es un pago).
+       Con CONTRATACION_SOLO_CORREO=1 el enlace va solo por correo y todas las
+       respuestas son iguales («revisa tu correo»): sin enumeración de correos.
 
   Usa PAGOS_DB (la misma base que DIRECTORIO_DB en cada entorno), porque la
   solicitud, la membresía y el enlace deben quedar en la misma base.
 */
-import { normalizar, validar, idioma, ADMISSION_VERSION, CONSENT_VERSION } from "../../js/directorio/contratar-core.js";
+import { normalizar, validar, idioma, textosAceptados, ADMISSION_VERSION, CONSENT_VERSION, AUTORIZACION_VERSION } from "../../js/directorio/contratar-core.js";
 import { newRequestId } from "../../js/directorio/solicitud-core.js";
 import { verifyTurnstile } from "../registro/enviar.js";
 import { missingConfig as faltaRegistro } from "./registro-env.js";
 import { pagosStatus } from "./pagos-env.js";
-import { crearEnlacePago, SUSCRIPCION_CONTRATADA } from "./pagos.js";
+import { crearEnlacePago, revocarEnlace, SUSCRIPCION_CONTRATADA } from "./pagos.js";
 import { recordEvent } from "./historial.js";
 import { contratacionStatus, destinoDisponible, destinoPruebas, vistaPrevia } from "./contratacion-env.js";
-import { enviarCorreoContratacion, avisoInterno } from "./contratacion-correos.js";
+import { enviarCorreoContratacion, avisoInterno, avisoIniciada, fechaVencimiento } from "./contratacion-correos.js";
 import { portalDe } from "./pagos-mensajes.js";
 
 export const LIMITE_IP_HORA = 5;
@@ -55,6 +69,9 @@ export const ESPERA_SIMULTANEA_MS = 20 * 1000;
    día por membresía (evita que alguien revoque una y otra vez el enlace de otro). */
 export const ESPERA_RECUPERACION_MS = 10 * 60 * 1000;
 export const RECUPERACIONES_DIA = 3;
+/* Copias del enlace al correo: como mucho esta cantidad de enlaces por
+   membresía en 24 horas (cada copia lleva el único enlace válido). */
+export const COPIAS_DIA = 3;
 const ACTOR = "sistema:contratacion-directa";
 const ORIGENES = ["https://podcastdelmigrante.com", "https://www.podcastdelmigrante.com"];
 const HOST_PRUEBA = /^https:\/\/[a-z0-9][a-z0-9-]{0,62}\.podcastdelmigrante\.pages\.dev$/;
@@ -108,6 +125,9 @@ export async function esquemaListo(db) {
   }
 }
 
+/* Enlace solo por correo (todas las respuestas iguales). */
+export const soloCorreo = (env) => String(env.CONTRATACION_SOLO_CORREO || "").trim() === "1";
+
 /* Interruptor completo para un idioma. Devuelve { abierta, motivo }. */
 export function contratacionAbierta(env, lang, { invitacionValida = false } = {}) {
   const s = contratacionStatus(env);
@@ -118,6 +138,8 @@ export function contratacionAbierta(env, lang, { invitacionValida = false } = {}
   if (!pagosStatus(env).open) return { abierta: false, motivo: "ventas" };
   if (faltaRegistro(env).length) return { abierta: false, motivo: "configuracion" };
   if (!env.PAGOS_DB) return { abierta: false, motivo: "configuracion" };
+  /* Sin el bucket privado no se pueden guardar las constancias: cerrado. */
+  if (!env.SOLICITUDES || typeof env.SOLICITUDES.put !== "function") return { abierta: false, motivo: "configuracion" };
   return { abierta: true, motivo: "" };
 }
 
@@ -137,13 +159,69 @@ export function origenPermitido(env, origin, url) {
   return false;
 }
 
-const fechaLarga = (iso, lang) => {
-  try {
-    return new Intl.DateTimeFormat(lang === "en" ? "en-CA" : "es-CA", { dateStyle: "long", timeZone: "America/Edmonton" }).format(new Date(iso));
-  } catch {
-    return iso.slice(0, 10);
+/* ---------- C-5: los cinco perfiles especiales ----------
+   BIZ-001 a BIZ-005 (billing_protected). Nombres, representantes y correos
+   PÚBLICOS de js/businesses.js (una prueba comprueba que coinciden). Una
+   coincidencia NO bloquea: lleva a revisión humana («un asesor te escribirá»,
+   aviso interno con los datos de contacto y sin enlace de pago). */
+export const PERFILES_ESPECIALES = [
+  { id: "BIZ-001", nombres: ["Tomás Velázquez"], correos: ["tomasvl1977@gmail.com"] },
+  { id: "BIZ-002", nombres: ["Carlos D. Castillo"], correos: ["advice@carlosdar.io"] },
+  { id: "BIZ-003", nombres: ["Santa Latino", "Héctor Rivero"], correos: ["santalatinoon@gmail.com"] },
+  { id: "BIZ-004", nombres: ["1JuanRomero1 Inc.", "Juan Sebastián Vahos Alvarado"], correos: ["contact1juanromero1@gmail.com"] },
+  { id: "BIZ-005", nombres: ["Nelson Vahos", "eRadio Global Corp."], correos: ["eradioglobal@gmail.com"] },
+];
+/* Sin tildes, mayúsculas, signos, iniciales ni sufijos legales; z = s (Velázquez / Velásquez). */
+export function nombreComparable(v) {
+  return String(v || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/z/g, "s").replace(/[^a-z0-9]+/g, " ")
+    .split(" ").filter((t) => t.length > 1 && !["inc", "corp", "ltd", "llc", "ltda", "co"].includes(t))
+    .join(" ");
+}
+export function perfilEspecial(data) {
+  const correo = String(data.email || "").toLowerCase();
+  const nombre = nombreComparable(data.name);
+  const responsable = nombreComparable(data.representative);
+  for (const p of PERFILES_ESPECIALES) {
+    if (p.correos.includes(correo)) return { id: p.id, por: "correo" };
+    const nombres = p.nombres.map(nombreComparable);
+    if (nombre && nombres.includes(nombre)) return { id: p.id, por: "nombre" };
+    if (responsable && nombres.includes(responsable)) return { id: p.id, por: "responsable" };
   }
-};
+  return null;
+}
+
+/* ---------- C-6: límite por conexión para TODAS las respuestas ----------
+   Se aplica antes de mirar si el correo ya es cliente. Cuenta las solicitudes
+   nuevas de la conexión (D1) y todos los envíos procesados (contador por
+   hora en la caché de Cloudflare, del mismo sitio). Como todas las
+   respuestas gastan el mismo cupo, el límite no revela nada. */
+async function contadorConexion(ctx, sumar) {
+  const { ipHash, now, base } = ctx;
+  if (!ipHash || typeof caches === "undefined" || !caches.default) return 0;
+  const key = new Request(`${base}/__limites/contratacion/${ipHash}/${now.toISOString().slice(0, 13)}`);
+  try {
+    const r = await caches.default.match(key);
+    let n = r ? Number(await r.text()) || 0 : 0;
+    if (sumar) {
+      n += 1;
+      await caches.default.put(key, new Response(String(n), { headers: { "Cache-Control": "max-age=3600" } }));
+    }
+    return n;
+  } catch {
+    return 0;
+  }
+}
+async function cupoConexionAgotado(ctx) {
+  const { db, ipHash, now } = ctx;
+  if (!ipHash) return false;
+  const r = await db.prepare("SELECT COUNT(*) AS n FROM business_applications WHERE ip_hash = ? AND created_at > ?").bind(ipHash, new Date(now.getTime() - 3600e3).toISOString()).first();
+  const previos = Math.max((r && r.n) || 0, await contadorConexion(ctx, false));
+  if (previos >= LIMITE_IP_HORA) return true;
+  await contadorConexion(ctx, true);
+  return false;
+}
 
 /* ---------- Relaciones previas con ese correo ---------- */
 async function suscripcionVigente(db, email) {
@@ -241,28 +319,32 @@ export async function procesarContratacion({ request, env, waitUntil }) {
 
     const now = new Date();
     const ipHash = ip ? await sha256(env.IP_HASH_SALT + "|" + ip) : null;
-    const ctx = { env, db, data, lang, now, ipHash, base: url.origin, waitUntil, M };
+    const ua = request.headers.get("User-Agent") || "";
+    const ctx = { env, db, data, lang, now, ipHash, uaHash: ua ? await sha256(ua) : null, base: url.origin, waitUntil, M };
 
     /* 1. El mismo envío (misma clave): reintento o doble clic. */
     const previa = await db.prepare("SELECT id, status, canal, ip_hash, email, name, created_at FROM business_applications WHERE idempotency_key = ?").bind(data.idempotencyKey).first();
     if (previa) return resolverExistente(ctx, previa, { mismoNavegador: previa.canal === "directo" && !!ipHash && previa.ip_hash === ipHash && previa.email === data.email });
 
+    /* C-6: el límite por conexión vale para todas las respuestas, también para correos que ya son clientes. */
+    if (await cupoConexionAgotado(ctx)) return json({ ok: false, code: "limite", error: M.ip }, 429);
+
     /* 2. Relaciones previas con ese correo. */
     if (await suscripcionVigente(db, data.email)) return correoNeutral(ctx, "portal", null);
     if (await perfilProtegido(db, data.email)) return correoNeutral(ctx, "asesor", null, "perfil protegido o cortesía");
+    /* C-5: posible perfil especial (BIZ-001 a BIZ-005) por correo, nombre o responsable: revisión humana. */
+    const especial = perfilEspecial(data);
+    if (especial) return correoNeutral(ctx, "asesor", null, `posible perfil especial ${especial.id} (coincidencia por ${especial.por}); revisión humana`);
 
     /* 3. Mismo correo y negocio con una solicitud abierta. */
     const abierta = await db
-      .prepare("SELECT id, status, canal, ip_hash, email, name, created_at FROM business_applications WHERE email = ? AND lower(name) = lower(?) AND status IN ('pendiente','en_revision','aprobada') ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT id, status, canal, ip_hash, email, name, created_at, idempotency_key FROM business_applications WHERE email = ? AND lower(name) = lower(?) AND status IN ('pendiente','en_revision','aprobada') ORDER BY created_at DESC LIMIT 1")
       .bind(data.email, data.name)
       .first();
-    if (abierta) return resolverExistente(ctx, abierta, { mismoNavegador: false });
+    /* Si es el MISMO envío (misma clave) que se creó en paralelo, se trata como doble clic (CD-03: corrige la carrera). */
+    if (abierta) return resolverExistente(ctx, abierta, { mismoNavegador: abierta.idempotency_key === data.idempotencyKey && abierta.canal === "directo" && !!ipHash && abierta.ip_hash === ipHash });
 
-    /* 4. Límites (solo cuentan las solicitudes nuevas). */
-    if (ipHash) {
-      const r = await db.prepare("SELECT COUNT(*) AS n FROM business_applications WHERE ip_hash = ? AND created_at > ?").bind(ipHash, new Date(now.getTime() - 3600e3).toISOString()).first();
-      if (r && r.n >= LIMITE_IP_HORA) return json({ ok: false, code: "limite", error: M.ip }, 429);
-    }
+    /* 4. Límite por correo (solicitudes nuevas; el de la conexión ya se aplicó, C-6). */
     const r2 = await db.prepare("SELECT COUNT(*) AS n FROM business_applications WHERE email = ? AND created_at > ?").bind(data.email, new Date(now.getTime() - 86400e3).toISOString()).first();
     if (r2 && r2.n >= LIMITE_CORREO_DIA) return json({ ok: false, code: "limite", error: M.limiteCorreo }, 429);
 
@@ -275,7 +357,7 @@ export async function procesarContratacion({ request, env, waitUntil }) {
     if (!id) return json({ ok: false, error: M.error }, 500);
     const iso = now.toISOString();
     const categoria = data.category === "otra" ? data.categoryOther : data.category;
-    const notas = `Plan solicitado: Plan Premium ($24.99 CAD al mes). Canal: contratación directa (CD-02). Contratante: ${data.tipo}. Idioma: ${lang}. Declaración ${ADMISSION_VERSION}. Materiales pendientes (CD-04).`;
+    const notas = `Plan solicitado: Plan Premium ($24.99 CAD al mes). Canal: contratación directa (CD-02). Contratante: ${data.tipo}. Idioma: ${lang}. Declaración ${ADMISSION_VERSION}. Autorización de cobros ${AUTORIZACION_VERSION}. Materiales pendientes (CD-04).`;
     try {
       await db
         .prepare(
@@ -291,8 +373,8 @@ export async function procesarContratacion({ request, env, waitUntil }) {
       if (/UNIQUE|constraint/i.test(String(e && e.message))) return json({ ok: false, code: "en_proceso", error: M.proceso }, 409);
       throw e;
     }
-    await recordEvent(db, { id, at: iso, actor: ACTOR, action: "recibida", to: "en_revision", detail: `Contratación directa (${lang}) · ${data.tipo} · ${categoria} · Declaración ${ADMISSION_VERSION} · Datos ${CONSENT_VERSION} · Materiales pendientes` });
-    return generarEnlace(ctx, id, { responderConEnlace: true });
+    await recordEvent(db, { id, at: iso, actor: ACTOR, action: "recibida", to: "en_revision", detail: `Contratación directa (${lang}) · ${data.tipo} · ${categoria} · Declaración ${ADMISSION_VERSION} · Datos ${CONSENT_VERSION} · Cobros ${AUTORIZACION_VERSION} · Materiales pendientes` });
+    return generarEnlace(ctx, id, { responderConEnlace: true, nueva: true });
   } catch (e) {
     console.error("Error inesperado en /contratar/enviar:", String((e && e.message) || e).slice(0, 160));
     return json({ ok: false, error: MENSAJES[lang].error }, 500);
@@ -321,7 +403,7 @@ async function resolverExistente(ctx, app, { mismoNavegador }) {
 
 /* crearEnlacePago (sin cambios): revoca el enlace pendiente anterior y crea
    uno nuevo; nunca dos válidos a la vez ni una segunda membresía. */
-async function generarEnlace(ctx, appId, { responderConEnlace }) {
+async function generarEnlace(ctx, appId, { responderConEnlace, nueva = false }) {
   const { env, db, lang, M, base } = ctx;
   let l;
   try {
@@ -335,24 +417,86 @@ async function generarEnlace(ctx, appId, { responderConEnlace }) {
     }
     throw e;
   }
+  /* Sin constancia no hay contratación: el enlace se revoca y no se entrega. */
+  try {
+    await guardarConstancias(ctx, appId, l);
+  } catch (e) {
+    console.error("Contratación directa: constancias no guardadas; enlace revocado", String((e && e.message) || e).slice(0, 120));
+    await revocarEnlace(db, { linkId: l.linkId, actor: ACTOR }).catch(() => {});
+    return json({ ok: false, error: M.error }, 500);
+  }
   const siguiente = `/pago#t=${l.token}`;
-  if (responderConEnlace) return json({ ok: true, requestId: appId, siguiente }, 201);
-  const app = await db.prepare("SELECT name, email FROM business_applications WHERE id = ?").bind(appId).first();
-  const envio = enviarCorreoContratacion(env, { lang, tipo: "recuperacion", para: app.email, datos: { negocio: app.name, vence: fechaLarga(l.expiresAt, lang), url: base + siguiente }, clave: `cd02-recuperacion-${l.linkId}` });
-  if (ctx.waitUntil) ctx.waitUntil(envio);
-  else await envio;
+  const enPantalla = responderConEnlace && !soloCorreo(env);
+  const app = await db.prepare("SELECT name, email, representative, city, province, category, category_other, contratante_tipo FROM business_applications WHERE id = ?").bind(appId).first();
+  const trabajos = [];
+  /* Copia del MISMO enlace (o el enlace, si no se muestra en pantalla). Una por enlace, con límite diario. */
+  if (!enPantalla || (await enlacesUltimoDia(db, l.membershipId, ctx.now)) <= COPIAS_DIA) {
+    const tipo = responderConEnlace ? "copia" : "recuperacion";
+    trabajos.push(enviarCorreoContratacion(env, { lang, tipo, para: app.email, datos: { negocio: app.name, vence: fechaVencimiento(l.expiresAt, lang), url: base + siguiente }, clave: `cd03-${tipo}-${l.linkId}` }));
+  }
+  if (nueva) trabajos.push(avisoIniciada(env, { solicitud: appId, app, lang, vence: l.expiresAt, clave: `cd03-iniciada-${appId}` }));
+  const todo = Promise.all(trabajos);
+  if (ctx.waitUntil) ctx.waitUntil(todo);
+  else await todo;
+  if (enPantalla) return json({ ok: true, requestId: appId, siguiente, copia: true }, 201);
   return json({ ok: true, estado: "revisa_correo", mensaje: M.correo }, 202);
+}
+
+/* Constancia de una sola escritura en el bucket privado + huella en el historial. */
+export const PREFIJO_CONSTANCIAS = "constancias/";
+export async function guardarConstancias(ctx, appId, l) {
+  const { env, db, data, lang, now, ipHash, uaHash } = ctx;
+  const iso = now.toISOString();
+  const textos = [];
+  for (const t of textosAceptados(lang, data.tipo)) textos.push({ kind: t.kind, version: t.version, sha256: await sha256(t.texto), texto: t.texto });
+  const registro = {
+    tipo: "constancia-contratacion-directa",
+    formato: 1,
+    accepted_at: iso,
+    lang,
+    application_id: appId,
+    membership_id: l.membershipId,
+    payment_link_id: l.linkId,
+    identidad: {
+      contratante_tipo: data.tipo,
+      nombre: data.name,
+      responsable: data.representative,
+      email: data.email,
+      email_sha256: await sha256(String(data.email || "").toLowerCase()),
+    },
+    ip_hash: ipHash,
+    ua_sha256: uaHash,
+    textos,
+  };
+  const cuerpo = JSON.stringify(registro, null, 2);
+  const huella = await sha256(cuerpo);
+  const key = `${PREFIJO_CONSTANCIAS}${appId}/${l.linkId}.json`;
+  /* Una sola escritura: el identificador del enlace es único; si ya existiera, es un error. */
+  if (await env.SOLICITUDES.get(key)) throw new Error("constancia_existente");
+  await env.SOLICITUDES.put(key, new TextEncoder().encode(cuerpo), { httpMetadata: { contentType: "application/json" }, customMetadata: { sha256: huella, application: appId } });
+  /* Historial: la tabla solo admite recibida|correos|estado|revision (CHECK de 0002); se usa «revision». */
+  const anotada = await recordEvent(db, {
+    id: appId,
+    at: iso,
+    actor: ACTOR,
+    action: "revision",
+    to: "en_revision",
+    detail: `Constancia ${key} · sha256 ${huella} · ${lang} · ${textos.map((t) => `${t.kind} ${t.version} ${t.sha256.slice(0, 16)}`).join(" · ")}`,
+  });
+  if (!anotada) throw new Error("constancia_sin_historial");
 }
 
 /* Respuesta neutral («revisa tu correo») + el correo que corresponde. */
 async function correoNeutral(ctx, tipo, appId, motivo) {
   const { env, data, lang, M, now } = ctx;
   const dia = now.toISOString().slice(0, 10);
-  const clave = `cd02-${tipo}-${(await sha256(data.email + "|" + data.name.toLowerCase())).slice(0, 24)}-${dia}`;
+  /* C-6: como máximo un correo de cada tipo al día por dirección, cambie o no el nombre del negocio. */
+  const clave = `cd03-${tipo}-${(await sha256(data.email)).slice(0, 24)}-${dia}`;
+  const claveInterna = `cd03-interno-${(await sha256(data.email + "|" + data.name.toLowerCase())).slice(0, 24)}-${dia}`;
   const trabajos = [
     enviarCorreoContratacion(env, { lang, tipo, para: data.email, datos: tipo === "portal" ? { url: portalDe(env) } : {}, clave }),
   ];
-  if (tipo === "asesor") trabajos.push(avisoInterno(env, { motivo: motivo || "revisión manual", solicitud: appId, negocio: data.name, clave: clave + "-interno" }));
+  if (tipo === "asesor") trabajos.push(avisoInterno(env, { motivo: motivo || "revisión manual", solicitud: appId, negocio: data.name, contacto: `${data.representative || "—"} · ${data.email}`, clave: claveInterna }));
   const todo = Promise.all(trabajos);
   if (ctx.waitUntil) ctx.waitUntil(todo);
   else await todo;

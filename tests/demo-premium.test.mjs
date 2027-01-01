@@ -242,12 +242,15 @@ test("_headers: SOLO las rutas de la demostración, con noindex y CSP estricta",
 });
 
 test("la landing: solo los cambios aprobados de CD-01 (byte a byte)", () => {
-  /* Huellas actualizadas el 29-12-2026 por CD-01 (embudo comercial bilingüe):
+  /* Huella de miniweb.html actualizada el 01-01-2027 por la corrección C-7
+     autorizada por Dirección (solo texto en español: «Miniweb Premium» en la
+     tarjeta de precio y en una respuesta; en inglés, sin cambios).
+     Huellas actualizadas el 29-12-2026 por CD-01 (embudo comercial bilingüe):
      demostración real, para quién es, NFC opcional, atajos y marcas data-cd
      del interruptor de contratación directa. Antes: 14-12-2026 (cierre del
      plan gratuito). La demo no debe tocar la landing por su cuenta. */
   const sha = (f) => createHash("sha256").update(readFileSync(join(ROOT, f))).digest("hex");
-  assert.equal(sha("miniweb.html"), "83523e3dd0abe81f7a79b72e10d2b7e877547deb0471876d1e8e4b71d331e992");
+  assert.equal(sha("miniweb.html"), "5976d100fd33ed51df22e5cee88d51fddba55945322f27fb9dd1ad1870449e2c");
   assert.equal(sha("en/miniweb.html"), "d1ad9c75ff562e54e26919f6c7d0131f8a4a257980d3a65a09a54268ea997df4");
 });
 

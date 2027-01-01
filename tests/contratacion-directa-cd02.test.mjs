@@ -37,7 +37,7 @@ function entorno(over = {}) {
 let clave = 0;
 const datos = (over = {}) => ({
   lang: "es", tipo: "empresa", name: "Sabores de Mi Tierra", representative: "Ana Pérez", email: "ana@example.com",
-  province: "Alberta", city: "Calgary", category: "eventos-celebraciones", declaracion: true, consentData: true,
+  province: "Alberta", city: "Calgary", category: "eventos-celebraciones", declaracion: true, consentData: true, autorizaCobros: true,
   "cf-turnstile-response": "token-ok", idempotencyKey: "clave-prueba-" + String(++clave).padStart(8, "0"), ...over,
 });
 function peticion(body, { ip = "203.0.113.7", origin = SITE, url = SITE + "/contratar/enviar", headers = {} } = {}) {
@@ -134,8 +134,14 @@ test("alta: crea UNA solicitud en_revision (canal directo), UNA membresía PREMI
   assert.equal(l.link.business_name, "Sabores de Mi Tierra");
   /* El token nunca se guarda en claro */
   assert.equal(n("SELECT COUNT(*) AS n FROM billing_payment_links WHERE token_sha256 = ?", token(r.body.siguiente)), 0);
-  /* No se envían correos en el alta normal (la confirmación llega con el pago, CD-06) */
-  assert.equal(F.sent.length, 0);
+  /* CD-03: dos correos en el alta: la copia del MISMO enlace al cliente y el aviso interno «INICIADA · pago pendiente» */
+  assert.equal(F.sent.length, 2);
+  const copia = F.sent.find((m) => m.body.to[0] === "ana@example.com");
+  assert.match(copia.body.subject, /Tu enlace de pago/);
+  assert.equal(/\/pago#t=([A-Za-z0-9_-]{32})/.exec(copia.body.text)[1], token(r.body.siguiente), "la copia lleva el mismo enlace de la pantalla");
+  const interno = F.sent.find((m) => m.body.to[0] === "podcastdelmigrante@gmail.com");
+  assert.match(interno.body.subject, /INICIADA · pago PENDIENTE/);
+  assert.match(interno.body.text, /NO es un pago confirmado/);
   assert.equal(r.headers.get("Cache-Control"), "no-store");
 });
 
@@ -158,9 +164,9 @@ test("contratantes: empresa, profesional, independiente y persona natural (sin a
 });
 
 test("validación: los 6 datos, tipo, declaración y autorización son obligatorios, en el idioma del formulario; campos desconocidos (ref, utm) se descartan", async () => {
-  const r = await post(datos({ name: "", email: "no-es-correo", province: "Texas", category: "x", declaracion: false, consentData: false, tipo: "", representative: "", city: "" }));
+  const r = await post(datos({ name: "", email: "no-es-correo", province: "Texas", category: "x", declaracion: false, consentData: false, autorizaCobros: false, tipo: "", representative: "", city: "" }));
   assert.equal(r.status, 400);
-  assert.deepEqual(Object.keys(r.body.errors).sort(), ["category", "city", "consentData", "declaracion", "email", "name", "province", "representative", "tipo"]);
+  assert.deepEqual(Object.keys(r.body.errors).sort(), ["autorizaCobros", "category", "city", "consentData", "declaracion", "email", "name", "province", "representative", "tipo"]);
   const en = await post(datos({ lang: "en", city: "" }));
   assert.equal(en.body.errors.city, "Enter the city.");
   assert.equal((await post(datos({ category: "otra", categoryOther: "" }))).body.errors.categoryOther, "Indica a qué te dedicas.");
@@ -247,6 +253,7 @@ test("reintento del mismo navegador (misma clave y conexión) pasados 20 s: el M
 test("la misma clave desde OTRA conexión no recibe el enlace en pantalla (solo por correo a la dirección de la solicitud)", async () => {
   const body = datos();
   await post(body);
+  F.sent.length = 0;
   db._db.prepare("UPDATE billing_payment_links SET created_at = ?").run(new Date(Date.now() - 11 * 60e3).toISOString());
   const r = await post(body, { ip: "198.51.100.99" });
   assert.equal(r.status, 202);
@@ -260,6 +267,7 @@ test("la misma clave desde OTRA conexión no recibe el enlace en pantalla (solo 
 test("recuperación: contratación abandonada (mismo correo y negocio, otro navegador) → correo con el enlace regenerado en la MISMA solicitud y membresía; pantalla neutral", async () => {
   const r1 = await post(datos());
   const appId = r1.body.requestId;
+  F.sent.length = 0;
   db._db.prepare("UPDATE billing_payment_links SET created_at = ?").run(new Date(Date.now() - 2 * 3600e3).toISOString());
   const r2 = await post(datos({ name: "sabores de mi tierra" }), { ip: "198.51.100.5" });
   assert.equal(r2.status, 202);
@@ -281,6 +289,7 @@ test("recuperación: contratación abandonada (mismo correo y negocio, otro nave
 
 test("recuperación con límites: no más de un enlace nuevo cada 10 minutos ni 3 al día por membresía (evita revocar una y otra vez el enlace de otro)", async () => {
   await post(datos());
+  F.sent.length = 0;
   /* Menos de 10 minutos: no se regenera ni se envía nada */
   const r = await post(datos(), { ip: "198.51.100.5" });
   assert.equal(r.status, 202);
@@ -309,6 +318,7 @@ async function conSuscripcion(email = "ana@example.com") {
 
 test("portal: con una suscripción vigente, la pantalla NO muestra el portal ni datos de la cuenta; el acceso va solo por correo y Stripe exige un código", async () => {
   await conSuscripcion();
+  F.sent.length = 0;
   const otro = await post(datos({ name: "Otro negocio" }), { ip: "198.51.100.77" });
   assert.equal(otro.status, 202);
   const crudo = JSON.stringify(otro.body);

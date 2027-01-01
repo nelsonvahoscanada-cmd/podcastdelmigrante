@@ -90,20 +90,23 @@
               <p class="ct-err" data-err="category" id="ctCategoryErr" hidden></p>
             </div>
             <div class="ct-field ct-field--full" id="ctOtherBox" hidden>
-              <label for="ctOther">¿A qué te dedicas? <span class="ct-req" aria-hidden="true">*</span></label>
-              <input id="ctOther" name="categoryOther" type="text" maxlength="80" aria-describedby="ctOtherErr">
+              <label for="ctOther" id="ctOtherLabel">¿A qué te dedicas? <span class="ct-req" aria-hidden="true">*</span></label>
+              <input id="ctOther" name="categoryOther" type="text" maxlength="80" aria-describedby="ctOtherHint ctOtherErr">
+              <p class="ct-hint" id="ctOtherHint" hidden></p>
               <p class="ct-err" data-err="categoryOther" id="ctOtherErr" hidden></p>
             </div>
         </div>
       </fieldset>
 
       <fieldset class="ct-fs">
-        <legend class="ct-legend">Declaración y datos</legend>
+        <legend class="ct-legend">Declaración, datos y autorización de cobros</legend>
         <label class="ct-check"><input type="checkbox" name="declaracion" required aria-describedby="ctDeclErr"><span id="ctDeclText">Declaro que el negocio opera en Canadá, que su actividad es lícita y que la información que envío es verdadera, no es engañosa y no infringe derechos de terceros, como exigen los Términos y condiciones.</span></label>
         <p class="ct-hint" style="margin:-6px 0 10px 30px"><a href="/terminos" target="_blank" rel="noopener">Términos y condiciones</a></p>
         <p class="ct-err" data-err="declaracion" id="ctDeclErr" hidden></p>
         <label class="ct-check"><input type="checkbox" name="consentData" required aria-describedby="ctConsErr"><span>Autorizo a eRadio Global Corp. (El Podcast del Migrante) a tratar los datos de esta solicitud para gestionarla, como se explica en la <a href="/privacidad" target="_blank" rel="noopener">Política de privacidad</a>, incluido su tratamiento por Cloudflare, Resend y Gmail (Google), que puede ocurrir fuera de Canadá.</span></label>
         <p class="ct-err" data-err="consentData" id="ctConsErr" hidden></p>
+        <label class="ct-check ct-check--cobros"><input type="checkbox" name="autorizaCobros" required aria-describedby="ctCobrosErr"><span>Autorizo a eRadio Global Corp. a realizar cobros recurrentes de $24.99 CAD mensuales a través de Stripe, utilizando la tarjeta que registre, hasta que cancele mi suscripción conforme a estas condiciones y a los <a href="/terminos" target="_blank" rel="noopener">Términos y condiciones</a>.</span></label>
+        <p class="ct-err" data-err="autorizaCobros" id="ctCobrosErr" hidden></p>
       </fieldset>
 
       <div class="ct-ts" id="ctTurnstile"></div>
@@ -168,6 +171,6 @@
 </footer>
 
 <script>document.getElementById("yearNow").textContent = new Date().getFullYear();</script>
-<script type="module" src="/js/contratar.js?v=20261230"></script>
+<script type="module" src="/js/contratar.js?v=20270101"></script>
 </body>
 </html>

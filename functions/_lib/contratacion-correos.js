@@ -5,6 +5,8 @@
   nada de una cuenta en la pantalla). Así nadie puede recuperar el enlace de
   pago de otra persona ni entrar en su portal de Stripe escribiendo su correo.
 
+    copia          (CD-03) copia del enlace de pago que se acaba de mostrar en
+                   pantalla: el MISMO token, sin membresía ni enlace nuevos
     recuperacion   contratación abandonada: el MISMO enlace de pago vigente
                    (regenerado: el anterior queda revocado; nunca hay dos válidos)
     portal         ya tiene una suscripción: enlace de acceso al portal de Stripe,
@@ -17,12 +19,35 @@
 */
 import { sendEmail } from "./correos.js";
 
+/* C-1: una sola forma de escribir el vencimiento, la misma para el cliente y
+   para el equipo: fecha y hora de Alberta (p. ej. «8 de enero de 2027, 20:30
+   (hora de Alberta)»). */
+export function fechaVencimiento(iso, lang) {
+  const en = lang === "en";
+  try {
+    const t = new Intl.DateTimeFormat(en ? "en-CA" : "es-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Edmonton" }).format(new Date(iso));
+    return `${t} (${en ? "Alberta time" : "hora de Alberta"})`;
+  } catch {
+    return String(iso || "").slice(0, 16).replace("T", " ") + " UTC";
+  }
+}
+
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const TEXTOS = {
   es: {
     firma: "El Podcast del Migrante · Directorio Empresarial",
     noFuiYo: "Si no fuiste tú, ignora este correo: no se realizó ningún cobro.",
+    copia: {
+      asunto: "Tu enlace de pago de Miniweb Premium",
+      titulo: "Tu enlace de pago",
+      parrafos: (d) => [
+        `Recibimos tu contratación de Miniweb Premium para «${d.negocio}». Te enviamos una copia de tu enlace personal de pago por si cierras la página antes de pagar.`,
+        "Con este enlace revisas las condiciones completas y pagas con tarjeta a través de Stripe. Es el único enlace válido: si pides uno nuevo, este deja de funcionar.",
+        `El enlace vence el ${d.vence}. Todavía no se ha realizado ningún cobro.`,
+      ],
+      boton: "Continuar al pago seguro",
+    },
     recuperacion: {
       asunto: "Continúa tu contratación de Miniweb Premium",
       titulo: "Continúa tu contratación",
@@ -55,6 +80,16 @@ const TEXTOS = {
   en: {
     firma: "El Podcast del Migrante · Business Directory",
     noFuiYo: "If this was not you, ignore this email: no charge was made.",
+    copia: {
+      asunto: "Your Miniweb Premium payment link",
+      titulo: "Your payment link",
+      parrafos: (d) => [
+        `We received your Miniweb Premium subscription for “${d.negocio}”. Here is a copy of your personal payment link in case you close the page before paying.`,
+        "With this link you review the full terms and pay by card through Stripe. It is the only valid link: if you request a new one, this one stops working.",
+        `The link expires on ${d.vence}. No charge has been made yet.`,
+      ],
+      boton: "Continue to secure payment",
+    },
     recuperacion: {
       asunto: "Continue your Miniweb Premium subscription",
       titulo: "Continue your subscription",
@@ -119,14 +154,50 @@ export async function enviarCorreoContratacion(env, { lang, tipo, para, datos, c
 }
 
 /* Aviso interno al equipo (sin datos sensibles más allá de los del formulario). */
-export async function avisoInterno(env, { motivo, solicitud, negocio, clave }) {
+export async function avisoInterno(env, { motivo, solicitud, negocio, contacto, clave }) {
   if (!env.MAIL_INTERNAL_TO) return false;
   try {
-    const text = `Contratación directa: revisión manual necesaria.\nMotivo: ${motivo}\nNegocio: ${negocio}\n${solicitud ? `Solicitud: ${solicitud}\n` : ""}Revisar en el panel. No se generó ningún enlace de pago nuevo.`;
+    const text = `Contratación directa: revisión manual necesaria.\nMotivo: ${motivo}\nNegocio: ${negocio}\n${contacto ? `Contacto: ${contacto}\n` : ""}${solicitud ? `Solicitud: ${solicitud}\n` : ""}Revisar en el panel. No se generó ningún enlace de pago nuevo.`;
     await sendEmail(env, { from: env.MAIL_FROM, to: [env.MAIL_INTERNAL_TO], subject: `Contratación directa: revisión manual (${motivo})`, text, html: `<pre style="font:14px/1.5 monospace">${esc(text)}</pre>` }, clave);
     return true;
   } catch (e) {
     console.error("Contratación directa: aviso interno no enviado", String((e && e.message) || e).slice(0, 120));
+    return false;
+  }
+}
+
+/* Aviso interno (CD-03): contratación directa INICIADA. NO es un pago: el pago
+   confirmado solo lo acredita el sistema de pagos (webhook firmado de Stripe),
+   y se ve en el panel (Facturación: «Pagado»; Solicitudes: «Pago confirmado»). */
+export function textoIniciada({ solicitud, app, lang, vence, panel }) {
+  const cat = app.category === "otra" ? `Otra: ${app.category_other || ""}` : app.category;
+  const lineas = [
+    "CONTRATACIÓN DIRECTA INICIADA — PAGO PENDIENTE",
+    "Esto NO es un pago confirmado. No prepares la miniweb todavía.",
+    "",
+    `Solicitud: ${solicitud}`,
+    `Nombre: ${app.name}`,
+    `Contratante: ${app.contratante_tipo || "—"} · Idioma: ${lang}`,
+    `Responsable: ${app.representative}`,
+    `Correo: ${app.email}`,
+    `Ciudad: ${app.city}, ${app.province} · Categoría: ${cat}`,
+    `Enlace de pago individual generado automáticamente. Vence el ${fechaVencimiento(vence, "es")}, la misma fecha que recibió el cliente en su copia.`,
+    "",
+    "El pago se confirma solo en el panel: Facturación → «Pagado» (y Solicitudes → «Pago confirmado»).",
+    "Después del pago: pide los materiales al cliente y regístralos en el panel (Solicitudes → Materiales).",
+    panel ? `Panel: ${panel}/solicitudes` : "",
+  ].filter((x, i, a) => x !== "" || a[i - 1] !== "");
+  return { subject: `Contratación directa INICIADA · pago PENDIENTE · ${solicitud}`, text: lineas.join("\n") };
+}
+
+export async function avisoIniciada(env, { solicitud, app, lang, vence, clave }) {
+  if (!env.MAIL_INTERNAL_TO) return false;
+  try {
+    const { subject, text } = textoIniciada({ solicitud, app, lang, vence, panel: env.PANEL_URL || "" });
+    await sendEmail(env, { from: env.MAIL_FROM, to: [env.MAIL_INTERNAL_TO], subject, text, html: `<pre style="font:14px/1.5 monospace;white-space:pre-wrap">${esc(text)}</pre>` }, clave);
+    return true;
+  } catch (e) {
+    console.error("Contratación directa: aviso de iniciada no enviado", String((e && e.message) || e).slice(0, 120));
     return false;
   }
 }

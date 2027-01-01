@@ -41,7 +41,13 @@ test("con los materiales recibidos se aplican las reglas de siempre", async () =
   const e = env();
   e.DIRECTORIO_DB._db.prepare("UPDATE business_applications SET summary = 'Reseña', image_key = 'solicitudes/x/imagen.png', image_type = 'image/png', image_bytes = 10, materials_received_at = 'x' WHERE id = ?").run(ID);
   assert.equal((await estado(e, { status: "aprobada" })).status, 409, "sigue exigiendo la aprobación del empresario");
-  assert.equal((await estado(e, { status: "aprobada", ownerApproved: true })).status, 200);
+  /* CD-03: sin pago confirmado por el sistema de pagos, una contratación directa no se aprueba */
+  let r = await estado(e, { status: "aprobada", ownerApproved: true });
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).error, /sin pago confirmado/);
+  e.DIRECTORIO_DB._db.prepare("INSERT INTO business_memberships (id, application_id, plan, status, business_name, created_at, updated_at) VALUES ('MEM-DIRECTA', ?, 'PREMIUM_PAID', 'en_revision', 'Sabores', 'x', 'x')").run(ID);
+  e.DIRECTORIO_DB._db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id) VALUES ('x', 'stripe', 'primer_pago_confirmado', 'MEM-DIRECTA')").run();
+  assert.equal((await estado(e, { status: "aprobada", ownerApproved: true, aprobacion: { medio: "correo", fecha: "2026-12-31", referencia: "Respuesta al correo de la vista previa" } })).status, 200);
 });
 
 test("las solicitudes del formulario actual (sin canal) no cambian", () => {
