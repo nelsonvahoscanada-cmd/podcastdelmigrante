@@ -33,6 +33,10 @@ import { TEXTOS, AUTORIZACION_VERSION, ADMISSION_VERSION, CONSENT_VERSION } from
 import { TEXTOS as LANDING } from "../functions/_lib/contratacion-landing.js";
 import { accion as accionFacturacion } from "../admin-worker/src/facturacion.js";
 import worker from "../admin-worker/src/index.js";
+import { fechaVencimiento } from "../functions/_lib/contratacion-correos.js";
+import { PERFILES_ESPECIALES, perfilEspecial } from "../functions/_lib/contratacion-alta.js";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 
 const fakeKey = (kind, mode) => [kind, mode, "PRUEBAfalsa" + "0".repeat(16)].join("_");
 const WHSEC = ["whsec", "pruebaLocalCD03"].join("_");
@@ -369,7 +373,12 @@ test("recorrido completo: formulario → /pago (sin cambios) → Stripe simulado
   assert.equal(d.application.business_id, null);
   /* Aprobación: sigue exigiendo la aprobación de la vista previa por el cliente */
   assert.equal((await panelJson(`/api/solicitudes/${appId}/estado`, { status: "aprobada" })).status, 409);
-  assert.equal((await panelJson(`/api/solicitudes/${appId}/estado`, { status: "aprobada", ownerApproved: true })).status, 200);
+  /* C-3: además, cómo aprobó el cliente (medio, fecha y referencia), que queda en el historial */
+  const sinRegistro = await panelJson(`/api/solicitudes/${appId}/estado`, { status: "aprobada", ownerApproved: true });
+  assert.equal(sinRegistro.status, 400);
+  assert.match((await sinRegistro.json()).error, /por qué medio/);
+  assert.equal((await panelJson(`/api/solicitudes/${appId}/estado`, { status: "aprobada", ownerApproved: true, aprobacion: { medio: "correo", fecha: "2026-12-31", referencia: "Respuesta al correo de la vista previa" } })).status, 200);
+  assert.ok(rows("SELECT detail FROM application_events WHERE application_id = ? AND action = 'estado'", appId).some((e) => /Aprobación de la vista previa por el cliente: Correo electrónico · 2026-12-31 · Ref\.: Respuesta al correo de la vista previa/.test(e.detail || "")));
   assert.equal((await panel(`/api/solicitudes/${appId}/paquete`)).status, 200);
   assert.equal(row("SELECT status FROM business_applications WHERE id = ?", appId).status, "aprobada", "publicar sigue siendo el Pull Request y el BIZ-id");
   /* Un solo cobro, una sola suscripción, un solo correo de confirmación del sistema de pagos */
@@ -495,4 +504,107 @@ test("landing (con la contratación activa): incluye a las personas naturales y 
   assert.match(LANDING.es.aviso, /Si tu solicitud no puede aprobarse/);
   assert.match(LANDING.en.aviso, /If your request cannot be approved/);
   for (const T of [LANDING.es, LANDING.en]) assert.doesNotMatch(JSON.stringify(T), /precio final|final price/i);
+});
+
+/* ---------- Correcciones C-1, C-5 y C-6 (revisión de Dirección) ---------- */
+const INTERNO = "podcastdelmigrante@gmail.com";
+const paraCliente = (correo) => sent.filter((m) => (m.body.to || []).includes(correo));
+const internos = () => sent.filter((m) => (m.body.to || []).includes(INTERNO));
+
+test("C-1: el cliente y el equipo reciben la MISMA fecha y hora de vencimiento (hora de Alberta)", async () => {
+  const r = await alta();
+  assert.equal(r.status, 201);
+  const l = row("SELECT expires_at FROM billing_payment_links ORDER BY rowid DESC LIMIT 1");
+  const fecha = fechaVencimiento(l.expires_at, "es");
+  assert.match(fecha, /^\d{1,2} de [a-z]+ de \d{4}.*\d{1,2}:\d{2}.*\(hora de Alberta\)$/);
+  const copia = paraCliente("ana@example.com").find((m) => /enlace de pago/i.test(m.body.subject));
+  const aviso = internos().find((m) => /INICIADA/.test(m.body.subject));
+  assert.ok(copia && aviso);
+  assert.ok(copia.body.text.includes(`El enlace vence el ${fecha}.`), copia.body.text);
+  assert.ok(aviso.body.text.includes(`Vence el ${fecha},`), aviso.body.text);
+  assert.doesNotMatch(aviso.body.text, /vence \d{4}-\d{2}-\d{2}/, "ya no usa la fecha UTC");
+  /* Un vencimiento a las 03:30 UTC del día 9 es el día 8 en Alberta, para ambos. */
+  assert.match(fechaVencimiento("2027-01-09T03:30:00Z", "es"), /^8 de enero de 2027/);
+  assert.match(fechaVencimiento("2027-01-09T03:30:00Z", "en"), /^January 8, 2027.*\(Alberta time\)$/);
+});
+
+test("C-5: la lista de perfiles especiales coincide con los datos públicos de BIZ-001 a BIZ-005 y con la migración 0006", () => {
+  const c = {};
+  vm.createContext(c);
+  vm.runInContext(readFileSync(new URL("../js/businesses.js", import.meta.url), "utf8") + ";globalThis.__B = BUSINESSES;", c);
+  const mig = readFileSync(new URL("../db/directorio/0006_facturacion.sql", import.meta.url), "utf8");
+  const protegidos = [...mig.matchAll(/\('(BIZ-\d{3})', '(fundador|cortesia|institucional)'/g)].map((m) => m[1]);
+  assert.deepEqual(PERFILES_ESPECIALES.map((p) => p.id), protegidos);
+  for (const p of PERFILES_ESPECIALES) {
+    const b = c.__B.find((x) => x.id === p.id);
+    assert.ok(b, p.id);
+    assert.ok(p.nombres.includes(b.name), `${p.id}: nombre`);
+    if (b.representative) assert.ok(p.nombres.includes(b.representative), `${p.id}: representante`);
+    if (b.email) assert.ok(p.correos.includes(b.email.toLowerCase()), `${p.id}: correo`);
+  }
+});
+
+test("C-5: una coincidencia con un perfil especial (correo, nombre o responsable) va a revisión humana: sin solicitud, sin enlace, con aviso interno", async () => {
+  const casos = [
+    [{ name: "Tomas Velasquez", email: "tomas.otro@example.com" }, "BIZ-001", "nombre"],
+    [{ name: "Latino Eventos", representative: "hector rivero", email: "h.otro@example.com" }, "BIZ-003", "responsable"],
+    [{ name: "Otro Negocio", email: "SantaLatinoON@gmail.com" }, "BIZ-003", "correo"],
+    [{ name: "1JuanRomero1", email: "jr.otro@example.com" }, "BIZ-004", "nombre"],
+  ];
+  let ip = 10;
+  for (const [over, id, por] of casos) {
+    sent.length = 0;
+    const r = await alta(datos(over), { ip: `198.51.100.${ip++}` });
+    assert.equal(r.status, 202, JSON.stringify(over));
+    assert.equal(r.body.estado, "revisa_correo");
+    assert.equal(r.body.siguiente, undefined, "sin enlace de pago");
+    const aviso = internos().find((m) => /revisión manual/.test(m.body.subject));
+    assert.ok(aviso, "aviso interno");
+    assert.match(aviso.body.text, new RegExp(`posible perfil especial ${id} \\(coincidencia por ${por}\\); revisión humana`));
+    assert.match(aviso.body.text, /Contacto: .* · .*@/);
+    assert.match(aviso.body.text, /No se generó ningún enlace de pago nuevo/);
+  }
+  assert.equal(n("SELECT COUNT(*) AS n FROM business_applications"), 0);
+  assert.equal(n("SELECT COUNT(*) AS n FROM billing_payment_links"), 0);
+  assert.equal(n("SELECT COUNT(*) AS n FROM business_memberships"), 0);
+  /* Nombres parecidos pero distintos siguen el camino normal. */
+  assert.equal(perfilEspecial({ name: "Santa Latina Bakery", representative: "Ana Pérez", email: "x@example.com" }), null);
+  assert.equal((await alta(datos({ name: "Santa Latina Bakery" }), { ip: "198.51.100.50" })).status, 201);
+});
+
+test("C-6: el límite por conexión vale también para correos que ya son clientes (D1: solicitudes nuevas)", async () => {
+  /* Un cliente con suscripción vigente. */
+  assert.equal((await alta(datos({ email: "cliente@example.com", name: "Cliente SA" }), { ip: "192.0.2.1" })).status, 201);
+  const m = row("SELECT id FROM business_memberships LIMIT 1");
+  db._db.prepare("INSERT INTO billing_subscriptions (stripe_subscription_id, membership_id, stripe_customer_id, status, livemode, created_at, updated_at) VALUES ('sub_c6', ?, 'cus_c6', 'active', 0, 'x', 'x')").run(m.id);
+  /* Otra conexión agota su cupo con solicitudes nuevas... */
+  for (let i = 0; i < 5; i++) assert.equal((await alta(datos({ email: `n${i}@example.com`, name: `Negocio ${i}` }), { ip: "192.0.2.99" })).status, 201);
+  /* ...y ya no puede consultar el correo del cliente: la misma respuesta 429 que cualquiera. */
+  const r = await alta(datos({ email: "cliente@example.com", name: "Cliente SA" }), { ip: "192.0.2.99" });
+  assert.equal(r.status, 429);
+  assert.equal(r.body.code, "limite");
+});
+
+test("C-6: cada respuesta gasta el cupo de la conexión (contador por hora) y a un titular le llega como máximo un correo de cada tipo al día", async () => {
+  const guardado = globalThis.caches;
+  const mem = new Map();
+  globalThis.caches = { default: { match: async (k) => (mem.has(k.url) ? new Response(mem.get(k.url)) : undefined), put: async (k, r) => { mem.set(k.url, await r.text()); } } };
+  try {
+    assert.equal((await alta(datos({ email: "cliente@example.com", name: "Cliente SA" }), { ip: "192.0.2.1" })).status, 201);
+    const m = row("SELECT id FROM business_memberships LIMIT 1");
+    db._db.prepare("INSERT INTO billing_subscriptions (stripe_subscription_id, membership_id, stripe_customer_id, status, livemode, created_at, updated_at) VALUES ('sub_c6b', ?, 'cus_c6b', 'active', 0, 'x', 'x')").run(m.id);
+    sent.length = 0;
+    /* Cinco consultas del correo del cliente con nombres distintos: 202, pero a él le llega UN solo correo (misma clave de idempotencia). */
+    for (let i = 0; i < 5; i++) assert.equal((await alta(datos({ email: "cliente@example.com", name: `Nombre ${i}` }), { ip: "192.0.2.77" })).status, 202);
+    const claves = new Set(paraCliente("cliente@example.com").map((x) => x.headers["Idempotency-Key"]));
+    assert.equal(claves.size, 1, "un solo correo «portal» al día por dirección");
+    /* La sexta consulta desde esa conexión, sea o no de un cliente: 429. */
+    assert.equal((await alta(datos({ email: "cliente@example.com", name: "Nombre 6" }), { ip: "192.0.2.77" })).status, 429);
+    assert.equal((await alta(datos({ email: "nuevo@example.com", name: "Nuevo" }), { ip: "192.0.2.77" })).status, 429);
+    /* Otra conexión no se ve afectada. */
+    assert.equal((await alta(datos({ email: "nuevo@example.com", name: "Nuevo" }), { ip: "192.0.2.78" })).status, 201);
+  } finally {
+    if (guardado === undefined) delete globalThis.caches;
+    else globalThis.caches = guardado;
+  }
 });

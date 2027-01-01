@@ -151,3 +151,82 @@ test("constancias: el panel las muestra y detecta cualquier alteración del regi
   assert.equal(c.integra, false);
   assert.equal(c.enHistorial, false);
 });
+
+/* ---------- Correcciones C-2, C-3 y C-4 (revisión de Dirección) ---------- */
+function completa(e, over = {}) {
+  e.DIRECTORIO_DB._db
+    .prepare("UPDATE business_applications SET summary = 'Reseña', services = 'Tortas', instagram = 'https://www.instagram.com/sabores/', image_key = 'solicitudes/x/imagen.png', image_type = 'image/png', image_bytes = 10, materials_received_at = '2027-01-02T10:00:00.000Z' WHERE id = ?")
+    .run(ID);
+  for (const [k, v] of Object.entries(over)) e.DIRECTORIO_DB._db.prepare(`UPDATE business_applications SET ${k} = ? WHERE id = ?`).run(v, ID);
+}
+const pagado = (e) => {
+  e.DIRECTORIO_DB._db.prepare("INSERT INTO business_memberships (id, application_id, plan, status, business_name, created_at, updated_at) VALUES ('MEM-C', ?, 'PREMIUM_PAID', 'en_revision', 'Sabores', 'x', 'x')").run(ID);
+  e.DIRECTORIO_DB._db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id) VALUES ('x', 'stripe', 'primer_pago_confirmado', 'MEM-C')").run();
+};
+const eventos = (e) => e.DIRECTORIO_DB._db.prepare("SELECT action, detail FROM application_events WHERE application_id = ? ORDER BY id").all(ID);
+
+test("C-2: persona natural: servicios opcionales y contacto público; a las empresas se les sigue exigiendo todo", () => {
+  const base = { summary: "Reseña", image_bytes: 10, image_type: "image/png", services: "", instagram: "https://www.instagram.com/ana/" };
+  assert.deepEqual(faltantes({ ...base, contratante_tipo: "persona" }), []);
+  assert.deepEqual(faltantes({ ...base, contratante_tipo: "empresa" }), ["servicios"]);
+  assert.deepEqual(faltantes({ ...base, contratante_tipo: "persona", instagram: "" }), ["contacto público"]);
+  assert.deepEqual(faltantes({ ...base, contratante_tipo: "profesional", instagram: "" }), ["servicios", "contacto comercial"]);
+});
+
+test("C-2: una persona natural sin servicios puede marcar sus materiales como completos", async () => {
+  const e = env();
+  completa(e, { contratante_tipo: "persona", services: null, materials_received_at: null });
+  const r = await post(e, `/api/solicitudes/${ID}/materiales/confirmar`, { origen: "Correo de la clienta del 02-01-2027", derechos: true, publicacion: true });
+  assert.equal(r.status, 200);
+  assert.ok(fila(e).materials_received_at);
+});
+
+test("C-4: cambiar textos, imagen o fotografías después de confirmar deja sin efecto la confirmación y bloquea la aprobación", async () => {
+  const e = env();
+  completa(e);
+  pagado(e);
+  let r = await post(e, `/api/solicitudes/${ID}/materiales`, { summary: "Reseña corregida", services: "Tortas", instagram: "@sabores" });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).reconfirmar, true);
+  assert.equal(fila(e).materials_received_at, null);
+  assert.match(eventos(e).at(-1).detail, /Materiales actualizados: summary · La confirmación anterior de materiales queda sin efecto/);
+  r = await post(e, `/api/solicitudes/${ID}/estado`, { status: "aprobada", ownerApproved: true, aprobacion: { medio: "correo", fecha: "2026-12-31", referencia: "Respuesta al correo" } });
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).error, /materiales/i);
+  /* Nueva confirmación → ya se puede aprobar */
+  r = await post(e, `/api/solicitudes/${ID}/materiales/confirmar`, { origen: "Correo del cliente del 03-01-2027", derechos: true, publicacion: true });
+  assert.equal(r.status, 200);
+  /* La imagen principal también anula la confirmación */
+  r = await subir(e, ID, "slot=principal&kind=logo", png());
+  assert.equal(r.status, 200);
+  assert.equal(fila(e).materials_received_at, null);
+  assert.match(eventos(e).at(-1).detail, /Imagen principal .* queda sin efecto/);
+  /* Sin confirmación previa no se añade nada */
+  r = await post(e, `/api/solicitudes/${ID}/materiales`, { summary: "Otra reseña", services: "Tortas", instagram: "@sabores" });
+  assert.equal((await r.json()).reconfirmar, false);
+  assert.doesNotMatch(eventos(e).at(-1).detail, /sin efecto/);
+});
+
+test("C-3: aprobar una contratación directa exige medio, fecha y referencia de la aprobación del cliente, y queda en el historial", async () => {
+  const e = env();
+  completa(e);
+  pagado(e);
+  const intento = async (aprobacion) => post(e, `/api/solicitudes/${ID}/estado`, { status: "aprobada", ownerApproved: true, ...(aprobacion ? { aprobacion } : {}) });
+  assert.equal((await intento()).status, 400);
+  assert.equal((await intento({ medio: "paloma", fecha: "2026-12-31", referencia: "abc" })).status, 400);
+  assert.equal((await intento({ medio: "correo", fecha: "2099-01-01", referencia: "abc" })).status, 400, "no se acepta una fecha futura");
+  assert.equal((await intento({ medio: "correo", fecha: "2026-12-31", referencia: "" })).status, 400);
+  assert.equal(fila(e).status, "en_revision");
+  const r = await intento({ medio: "whatsapp", fecha: "2026-12-31", referencia: "Mensaje «Aprobado, adelante»" });
+  assert.equal(r.status, 200);
+  const ev = eventos(e).at(-1);
+  assert.equal(ev.action, "estado");
+  assert.match(ev.detail, /Aprobación de la vista previa por el cliente: WhatsApp · 2026-12-31 · Ref\.: Mensaje «Aprobado, adelante»/);
+  assert.equal(fila(e).status, "aprobada", "aprueba, pero NO publica");
+});
+
+test("C-3: las solicitudes del formulario actual siguen con la regla de siempre (sin registro adicional)", async () => {
+  const e = env();
+  const r = await post(e, `/api/solicitudes/${ASIST}/estado`, { status: "aprobada", ownerApproved: true });
+  assert.equal(r.status, 200);
+});

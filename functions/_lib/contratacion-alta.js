@@ -56,7 +56,7 @@ import { pagosStatus } from "./pagos-env.js";
 import { crearEnlacePago, revocarEnlace, SUSCRIPCION_CONTRATADA } from "./pagos.js";
 import { recordEvent } from "./historial.js";
 import { contratacionStatus, destinoDisponible, destinoPruebas, vistaPrevia } from "./contratacion-env.js";
-import { enviarCorreoContratacion, avisoInterno, avisoIniciada } from "./contratacion-correos.js";
+import { enviarCorreoContratacion, avisoInterno, avisoIniciada, fechaVencimiento } from "./contratacion-correos.js";
 import { portalDe } from "./pagos-mensajes.js";
 
 export const LIMITE_IP_HORA = 5;
@@ -159,13 +159,69 @@ export function origenPermitido(env, origin, url) {
   return false;
 }
 
-const fechaLarga = (iso, lang) => {
-  try {
-    return new Intl.DateTimeFormat(lang === "en" ? "en-CA" : "es-CA", { dateStyle: "long", timeZone: "America/Edmonton" }).format(new Date(iso));
-  } catch {
-    return iso.slice(0, 10);
+/* ---------- C-5: los cinco perfiles especiales ----------
+   BIZ-001 a BIZ-005 (billing_protected). Nombres, representantes y correos
+   PÚBLICOS de js/businesses.js (una prueba comprueba que coinciden). Una
+   coincidencia NO bloquea: lleva a revisión humana («un asesor te escribirá»,
+   aviso interno con los datos de contacto y sin enlace de pago). */
+export const PERFILES_ESPECIALES = [
+  { id: "BIZ-001", nombres: ["Tomás Velázquez"], correos: ["tomasvl1977@gmail.com"] },
+  { id: "BIZ-002", nombres: ["Carlos D. Castillo"], correos: ["advice@carlosdar.io"] },
+  { id: "BIZ-003", nombres: ["Santa Latino", "Héctor Rivero"], correos: ["santalatinoon@gmail.com"] },
+  { id: "BIZ-004", nombres: ["1JuanRomero1 Inc.", "Juan Sebastián Vahos Alvarado"], correos: ["contact1juanromero1@gmail.com"] },
+  { id: "BIZ-005", nombres: ["Nelson Vahos", "eRadio Global Corp."], correos: ["eradioglobal@gmail.com"] },
+];
+/* Sin tildes, mayúsculas, signos, iniciales ni sufijos legales; z = s (Velázquez / Velásquez). */
+export function nombreComparable(v) {
+  return String(v || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().replace(/z/g, "s").replace(/[^a-z0-9]+/g, " ")
+    .split(" ").filter((t) => t.length > 1 && !["inc", "corp", "ltd", "llc", "ltda", "co"].includes(t))
+    .join(" ");
+}
+export function perfilEspecial(data) {
+  const correo = String(data.email || "").toLowerCase();
+  const nombre = nombreComparable(data.name);
+  const responsable = nombreComparable(data.representative);
+  for (const p of PERFILES_ESPECIALES) {
+    if (p.correos.includes(correo)) return { id: p.id, por: "correo" };
+    const nombres = p.nombres.map(nombreComparable);
+    if (nombre && nombres.includes(nombre)) return { id: p.id, por: "nombre" };
+    if (responsable && nombres.includes(responsable)) return { id: p.id, por: "responsable" };
   }
-};
+  return null;
+}
+
+/* ---------- C-6: límite por conexión para TODAS las respuestas ----------
+   Se aplica antes de mirar si el correo ya es cliente. Cuenta las solicitudes
+   nuevas de la conexión (D1) y todos los envíos procesados (contador por
+   hora en la caché de Cloudflare, del mismo sitio). Como todas las
+   respuestas gastan el mismo cupo, el límite no revela nada. */
+async function contadorConexion(ctx, sumar) {
+  const { ipHash, now, base } = ctx;
+  if (!ipHash || typeof caches === "undefined" || !caches.default) return 0;
+  const key = new Request(`${base}/__limites/contratacion/${ipHash}/${now.toISOString().slice(0, 13)}`);
+  try {
+    const r = await caches.default.match(key);
+    let n = r ? Number(await r.text()) || 0 : 0;
+    if (sumar) {
+      n += 1;
+      await caches.default.put(key, new Response(String(n), { headers: { "Cache-Control": "max-age=3600" } }));
+    }
+    return n;
+  } catch {
+    return 0;
+  }
+}
+async function cupoConexionAgotado(ctx) {
+  const { db, ipHash, now } = ctx;
+  if (!ipHash) return false;
+  const r = await db.prepare("SELECT COUNT(*) AS n FROM business_applications WHERE ip_hash = ? AND created_at > ?").bind(ipHash, new Date(now.getTime() - 3600e3).toISOString()).first();
+  const previos = Math.max((r && r.n) || 0, await contadorConexion(ctx, false));
+  if (previos >= LIMITE_IP_HORA) return true;
+  await contadorConexion(ctx, true);
+  return false;
+}
 
 /* ---------- Relaciones previas con ese correo ---------- */
 async function suscripcionVigente(db, email) {
@@ -270,9 +326,15 @@ export async function procesarContratacion({ request, env, waitUntil }) {
     const previa = await db.prepare("SELECT id, status, canal, ip_hash, email, name, created_at FROM business_applications WHERE idempotency_key = ?").bind(data.idempotencyKey).first();
     if (previa) return resolverExistente(ctx, previa, { mismoNavegador: previa.canal === "directo" && !!ipHash && previa.ip_hash === ipHash && previa.email === data.email });
 
+    /* C-6: el límite por conexión vale para todas las respuestas, también para correos que ya son clientes. */
+    if (await cupoConexionAgotado(ctx)) return json({ ok: false, code: "limite", error: M.ip }, 429);
+
     /* 2. Relaciones previas con ese correo. */
     if (await suscripcionVigente(db, data.email)) return correoNeutral(ctx, "portal", null);
     if (await perfilProtegido(db, data.email)) return correoNeutral(ctx, "asesor", null, "perfil protegido o cortesía");
+    /* C-5: posible perfil especial (BIZ-001 a BIZ-005) por correo, nombre o responsable: revisión humana. */
+    const especial = perfilEspecial(data);
+    if (especial) return correoNeutral(ctx, "asesor", null, `posible perfil especial ${especial.id} (coincidencia por ${especial.por}); revisión humana`);
 
     /* 3. Mismo correo y negocio con una solicitud abierta. */
     const abierta = await db
@@ -282,11 +344,7 @@ export async function procesarContratacion({ request, env, waitUntil }) {
     /* Si es el MISMO envío (misma clave) que se creó en paralelo, se trata como doble clic (CD-03: corrige la carrera). */
     if (abierta) return resolverExistente(ctx, abierta, { mismoNavegador: abierta.idempotency_key === data.idempotencyKey && abierta.canal === "directo" && !!ipHash && abierta.ip_hash === ipHash });
 
-    /* 4. Límites (solo cuentan las solicitudes nuevas). */
-    if (ipHash) {
-      const r = await db.prepare("SELECT COUNT(*) AS n FROM business_applications WHERE ip_hash = ? AND created_at > ?").bind(ipHash, new Date(now.getTime() - 3600e3).toISOString()).first();
-      if (r && r.n >= LIMITE_IP_HORA) return json({ ok: false, code: "limite", error: M.ip }, 429);
-    }
+    /* 4. Límite por correo (solicitudes nuevas; el de la conexión ya se aplicó, C-6). */
     const r2 = await db.prepare("SELECT COUNT(*) AS n FROM business_applications WHERE email = ? AND created_at > ?").bind(data.email, new Date(now.getTime() - 86400e3).toISOString()).first();
     if (r2 && r2.n >= LIMITE_CORREO_DIA) return json({ ok: false, code: "limite", error: M.limiteCorreo }, 429);
 
@@ -374,7 +432,7 @@ async function generarEnlace(ctx, appId, { responderConEnlace, nueva = false }) 
   /* Copia del MISMO enlace (o el enlace, si no se muestra en pantalla). Una por enlace, con límite diario. */
   if (!enPantalla || (await enlacesUltimoDia(db, l.membershipId, ctx.now)) <= COPIAS_DIA) {
     const tipo = responderConEnlace ? "copia" : "recuperacion";
-    trabajos.push(enviarCorreoContratacion(env, { lang, tipo, para: app.email, datos: { negocio: app.name, vence: fechaLarga(l.expiresAt, lang), url: base + siguiente }, clave: `cd03-${tipo}-${l.linkId}` }));
+    trabajos.push(enviarCorreoContratacion(env, { lang, tipo, para: app.email, datos: { negocio: app.name, vence: fechaVencimiento(l.expiresAt, lang), url: base + siguiente }, clave: `cd03-${tipo}-${l.linkId}` }));
   }
   if (nueva) trabajos.push(avisoIniciada(env, { solicitud: appId, app, lang, vence: l.expiresAt, clave: `cd03-iniciada-${appId}` }));
   const todo = Promise.all(trabajos);
@@ -432,11 +490,13 @@ export async function guardarConstancias(ctx, appId, l) {
 async function correoNeutral(ctx, tipo, appId, motivo) {
   const { env, data, lang, M, now } = ctx;
   const dia = now.toISOString().slice(0, 10);
-  const clave = `cd02-${tipo}-${(await sha256(data.email + "|" + data.name.toLowerCase())).slice(0, 24)}-${dia}`;
+  /* C-6: como máximo un correo de cada tipo al día por dirección, cambie o no el nombre del negocio. */
+  const clave = `cd03-${tipo}-${(await sha256(data.email)).slice(0, 24)}-${dia}`;
+  const claveInterna = `cd03-interno-${(await sha256(data.email + "|" + data.name.toLowerCase())).slice(0, 24)}-${dia}`;
   const trabajos = [
     enviarCorreoContratacion(env, { lang, tipo, para: data.email, datos: tipo === "portal" ? { url: portalDe(env) } : {}, clave }),
   ];
-  if (tipo === "asesor") trabajos.push(avisoInterno(env, { motivo: motivo || "revisión manual", solicitud: appId, negocio: data.name, clave: clave + "-interno" }));
+  if (tipo === "asesor") trabajos.push(avisoInterno(env, { motivo: motivo || "revisión manual", solicitud: appId, negocio: data.name, contacto: `${data.representative || "—"} · ${data.email}`, clave: claveInterna }));
   const todo = Promise.all(trabajos);
   if (ctx.waitUntil) ctx.waitUntil(todo);
   else await todo;

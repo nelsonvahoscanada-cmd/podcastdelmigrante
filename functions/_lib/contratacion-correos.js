@@ -19,6 +19,19 @@
 */
 import { sendEmail } from "./correos.js";
 
+/* C-1: una sola forma de escribir el vencimiento, la misma para el cliente y
+   para el equipo: fecha y hora de Alberta (p. ej. «8 de enero de 2027, 20:30
+   (hora de Alberta)»). */
+export function fechaVencimiento(iso, lang) {
+  const en = lang === "en";
+  try {
+    const t = new Intl.DateTimeFormat(en ? "en-CA" : "es-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Edmonton" }).format(new Date(iso));
+    return `${t} (${en ? "Alberta time" : "hora de Alberta"})`;
+  } catch {
+    return String(iso || "").slice(0, 16).replace("T", " ") + " UTC";
+  }
+}
+
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const TEXTOS = {
@@ -141,10 +154,10 @@ export async function enviarCorreoContratacion(env, { lang, tipo, para, datos, c
 }
 
 /* Aviso interno al equipo (sin datos sensibles más allá de los del formulario). */
-export async function avisoInterno(env, { motivo, solicitud, negocio, clave }) {
+export async function avisoInterno(env, { motivo, solicitud, negocio, contacto, clave }) {
   if (!env.MAIL_INTERNAL_TO) return false;
   try {
-    const text = `Contratación directa: revisión manual necesaria.\nMotivo: ${motivo}\nNegocio: ${negocio}\n${solicitud ? `Solicitud: ${solicitud}\n` : ""}Revisar en el panel. No se generó ningún enlace de pago nuevo.`;
+    const text = `Contratación directa: revisión manual necesaria.\nMotivo: ${motivo}\nNegocio: ${negocio}\n${contacto ? `Contacto: ${contacto}\n` : ""}${solicitud ? `Solicitud: ${solicitud}\n` : ""}Revisar en el panel. No se generó ningún enlace de pago nuevo.`;
     await sendEmail(env, { from: env.MAIL_FROM, to: [env.MAIL_INTERNAL_TO], subject: `Contratación directa: revisión manual (${motivo})`, text, html: `<pre style="font:14px/1.5 monospace">${esc(text)}</pre>` }, clave);
     return true;
   } catch (e) {
@@ -168,7 +181,7 @@ export function textoIniciada({ solicitud, app, lang, vence, panel }) {
     `Responsable: ${app.representative}`,
     `Correo: ${app.email}`,
     `Ciudad: ${app.city}, ${app.province} · Categoría: ${cat}`,
-    `Enlace de pago individual generado automáticamente (vence ${String(vence).slice(0, 10)}). El cliente recibió una copia en su correo.`,
+    `Enlace de pago individual generado automáticamente. Vence el ${fechaVencimiento(vence, "es")}, la misma fecha que recibió el cliente en su copia.`,
     "",
     "El pago se confirma solo en el panel: Facturación → «Pagado» (y Solicitudes → «Pago confirmado»).",
     "Después del pago: pide los materiales al cliente y regístralos en el panel (Solicitudes → Materiales).",

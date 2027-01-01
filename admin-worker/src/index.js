@@ -273,7 +273,7 @@ export default {
         }
         if (!out.ok) return out.errors ? json({ error: out.error, errors: out.errors }, out.status) : deny(out.status, out.error);
         const row = await getApplication(env.DIRECTORIO_DB, mid);
-        return json({ ok: true, application: row, directa: await estadoDirecta(env.DIRECTORIO_DB, row), history: await applicationHistory(env.DIRECTORIO_DB, mid) });
+        return json({ ok: true, reconfirmar: !!out.reconfirmar, application: row, directa: await estadoDirecta(env.DIRECTORIO_DB, row), history: await applicationHistory(env.DIRECTORIO_DB, mid) });
       }
       const m = url.pathname.match(/^\/api\/solicitudes\/([^/]+)(?:\/(imagen|paquete|estado|eliminacion))?$/);
       if (!m) return deny(404, "No encontrado");

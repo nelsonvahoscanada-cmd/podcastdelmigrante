@@ -20,7 +20,10 @@
     · «Materiales completos» exige reseña, servicios, imagen principal y un
       contacto comercial publicable, más la constancia de cómo los envió el
       cliente y de que declaró tener derecho a usar las imágenes y autorizó
-      publicar la información comercial.
+      publicar la información comercial. C-2: a una persona natural se le
+      piden reseña, imagen y un contacto público; los servicios son opcionales.
+    · C-4: si se cambia algo después de confirmar, la confirmación queda sin
+      efecto y hay que confirmar de nuevo antes de aprobar.
     · NADA de esto aprueba ni publica: la solicitud sigue en su estado. Para
       aprobar hacen falta además el pago confirmado, la aprobación de la vista
       previa por el cliente y el cambio de estado manual; para publicar, el
@@ -66,15 +69,25 @@ export async function pagoConfirmado(db, appId) {
   return !!r;
 }
 
-/* Qué falta para «materiales completos». */
+/* Qué falta para «materiales completos».
+   C-2: a una persona natural no se le exigen productos o servicios (es
+   opcional), y el contacto es «público», no «comercial» (una red social basta). */
+export const esPersona = (row) => !!row && row.contratante_tipo === "persona";
 export function faltantes(row) {
   const f = [];
+  const persona = esPersona(row);
   if (!String(row.summary || "").trim()) f.push("reseña");
-  if (!String(row.services || "").trim()) f.push("servicios");
+  if (!persona && !String(row.services || "").trim()) f.push("servicios");
   if (!(Number(row.image_bytes) > 0) || !row.image_type) f.push("imagen principal");
-  if (!CONTACTO.some((k) => String(row[k] || "").trim())) f.push("contacto comercial");
+  if (!CONTACTO.some((k) => String(row[k] || "").trim())) f.push(persona ? "contacto público" : "contacto comercial");
   return f;
 }
+
+/* C-4: cualquier cambio en materiales ya confirmados deja sin efecto la
+   confirmación; hay que volver a marcarlos como completos antes de aprobar. */
+const RECONFIRMAR = " · La confirmación anterior de materiales queda sin efecto: hay que volver a marcarlos como completos";
+const anulaConfirmacion = (row) => (row.materials_received_at ? ", materials_received_at = NULL" : "");
+const notaReconfirmar = (row) => (row.materials_received_at ? RECONFIRMAR : "");
 
 export async function estadoDirecta(db, row) {
   if (!row || row.canal !== "directo") return null;
@@ -162,11 +175,11 @@ export async function guardarTextos(db, id, input, identity) {
   const now = new Date().toISOString();
   await db.batch([
     db
-      .prepare(`UPDATE business_applications SET ${CAMPOS.map((k) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ? AND canal = 'directo' AND status IN ('pendiente','en_revision')`)
+      .prepare(`UPDATE business_applications SET ${CAMPOS.map((k) => `${k} = ?`).join(", ")}${anulaConfirmacion(row)}, updated_at = ? WHERE id = ? AND canal = 'directo' AND status IN ('pendiente','en_revision')`)
       .bind(...CAMPOS.map((k) => data[k] || null), now, id),
-    evento(db, id, now, identity.email, "materiales", row.status, `Materiales actualizados: ${cambios.join(", ")}`),
+    evento(db, id, now, identity.email, "materiales", row.status, `Materiales actualizados: ${cambios.join(", ")}${notaReconfirmar(row)}`),
   ]);
-  return { ok: true, cambios };
+  return { ok: true, cambios, reconfirmar: !!row.materials_received_at };
 }
 
 /* ---------- Imágenes ---------- */
@@ -185,12 +198,12 @@ export async function subirImagen(env, id, { slot, kind, bytes }, identity) {
     await env.SOLICITUDES.put(key, bytes, { httpMetadata: { contentType: info.type } });
     await db.batch([
       db
-        .prepare("UPDATE business_applications SET image_kind = ?, image_key = ?, image_type = ?, image_bytes = ?, image_width = ?, image_height = ?, updated_at = ? WHERE id = ? AND canal = 'directo'")
+        .prepare(`UPDATE business_applications SET image_kind = ?, image_key = ?, image_type = ?, image_bytes = ?, image_width = ?, image_height = ?${anulaConfirmacion(row)}, updated_at = ? WHERE id = ? AND canal = 'directo'`)
         .bind(kind, key, info.type, info.size, info.width, info.height, now, id),
-      evento(db, id, now, identity.email, "materiales", row.status, `Imagen principal (${IMAGE_KINDS[kind]}): ${info.type}, ${info.width}×${info.height} px, ${info.size} bytes`),
+      evento(db, id, now, identity.email, "materiales", row.status, `Imagen principal (${IMAGE_KINDS[kind]}): ${info.type}, ${info.width}×${info.height} px, ${info.size} bytes${notaReconfirmar(row)}`),
     ]);
     if (row.image_key && row.image_key !== key && row.image_key.startsWith(`solicitudes/${id}/`)) await env.SOLICITUDES.delete(row.image_key);
-    return { ok: true };
+    return { ok: true, reconfirmar: !!row.materials_received_at };
   }
   const n = Number(slot);
   const lista = extras(row);
@@ -200,11 +213,11 @@ export async function subirImagen(env, id, { slot, kind, bytes }, identity) {
   const anterior = lista[n - 1];
   lista[n - 1] = { key, type: info.type, bytes: info.size, width: info.width, height: info.height };
   await db.batch([
-    db.prepare("UPDATE business_applications SET extra_images = ?, updated_at = ? WHERE id = ? AND canal = 'directo'").bind(JSON.stringify(lista), now, id),
-    evento(db, id, now, identity.email, "materiales", row.status, `Fotografía adicional ${n}: ${info.type}, ${info.width}×${info.height} px`),
+    db.prepare(`UPDATE business_applications SET extra_images = ?${anulaConfirmacion(row)}, updated_at = ? WHERE id = ? AND canal = 'directo'`).bind(JSON.stringify(lista), now, id),
+    evento(db, id, now, identity.email, "materiales", row.status, `Fotografía adicional ${n}: ${info.type}, ${info.width}×${info.height} px${notaReconfirmar(row)}`),
   ]);
   if (anterior && anterior.key !== key && String(anterior.key).startsWith(`solicitudes/${id}/`)) await env.SOLICITUDES.delete(anterior.key);
-  return { ok: true };
+  return { ok: true, reconfirmar: !!row.materials_received_at };
 }
 
 export async function quitarAdicional(env, id, input, identity) {
@@ -218,11 +231,11 @@ export async function quitarAdicional(env, id, input, identity) {
   const [quitada] = lista.splice(n - 1, 1);
   const now = new Date().toISOString();
   await db.batch([
-    db.prepare("UPDATE business_applications SET extra_images = ?, updated_at = ? WHERE id = ? AND canal = 'directo'").bind(lista.length ? JSON.stringify(lista) : null, now, id),
-    evento(db, id, now, identity.email, "materiales", row.status, `Fotografía adicional ${n} quitada`),
+    db.prepare(`UPDATE business_applications SET extra_images = ?${anulaConfirmacion(row)}, updated_at = ? WHERE id = ? AND canal = 'directo'`).bind(lista.length ? JSON.stringify(lista) : null, now, id),
+    evento(db, id, now, identity.email, "materiales", row.status, `Fotografía adicional ${n} quitada${notaReconfirmar(row)}`),
   ]);
   if (quitada && String(quitada.key).startsWith(`solicitudes/${id}/`)) await env.SOLICITUDES.delete(quitada.key);
-  return { ok: true };
+  return { ok: true, reconfirmar: !!row.materials_received_at };
 }
 
 /* ---------- Materiales completos ---------- */

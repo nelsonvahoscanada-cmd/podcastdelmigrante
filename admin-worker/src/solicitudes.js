@@ -116,6 +116,21 @@ export async function applicationImage(env, id) {
   });
 }
 
+/* C-3: cómo aprobó el cliente la vista previa (solo contrataciones directas).
+   Medio, fecha y referencia quedan en el historial; no hay otro sistema de aprobación. */
+export const MEDIOS_APROBACION = { correo: "Correo electrónico", whatsapp: "WhatsApp", telefono: "Teléfono", en_persona: "En persona", otro: "Otro" };
+export function validarAprobacion(input, now = new Date()) {
+  const a = input && typeof input === "object" ? input : {};
+  const medio = String(a.medio || "");
+  const fecha = String(a.fecha || "");
+  const referencia = String(a.referencia || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
+  const manana = new Date(now.getTime() + 86400e3).toISOString().slice(0, 10);
+  if (!MEDIOS_APROBACION[medio]) return { error: "Indica por qué medio aprobó el cliente la vista previa." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || Number.isNaN(Date.parse(fecha + "T00:00:00Z")) || fecha > manana) return { error: "Indica la fecha en que el cliente aprobó la vista previa." };
+  if (referencia.length < 3) return { error: "Indica una referencia de la aprobación (por ejemplo: «respuesta al correo de la vista previa»)." };
+  return { texto: `Aprobación de la vista previa por el cliente: ${MEDIOS_APROBACION[medio]} · ${fecha} · Ref.: ${referencia}` };
+}
+
 /* Cambia el estado aplicando las reglas. Devuelve { ok, row } o { ok:false, error } */
 export async function updateApplication(db, id, input, identity) {
   const row = await getApplication(db, id);
@@ -143,6 +158,12 @@ export async function updateApplication(db, id, input, identity) {
   if (next === "aprobada" && !ownerApproved) {
     return { ok: false, status: 409, error: "Antes de aprobar, marca que el empresario aprobó la vista previa del perfil." };
   }
+  let aprobacion = null;
+  if (next === "aprobada" && next !== row.status && row.canal === "directo") {
+    const v = validarAprobacion(input.aprobacion);
+    if (v.error) return { ok: false, status: 400, error: v.error };
+    aprobacion = v.texto;
+  }
   if (next === "publicada") {
     if (!/^BIZ-\d{3,6}$/.test(businessId) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(businessSlug)) {
       return { ok: false, status: 409, error: "Para marcar como publicada indica el BIZ-id y el slug del perfil ya publicado." };
@@ -151,6 +172,7 @@ export async function updateApplication(db, id, input, identity) {
   /* Qué cambia (para el historial). Sin cambios no se escribe nada. */
   const changes = [];
   if (ownerApproved !== row.owner_approved) changes.push(`Aprobación del empresario: ${ownerApproved ? "sí" : "no"}`);
+  if (aprobacion) changes.push(aprobacion);
   if (businessId !== (row.business_id || "")) changes.push(`BIZ-id: ${businessId || "—"}`);
   if (businessSlug !== (row.business_slug || "")) changes.push(`Slug: ${businessSlug || "—"}`);
   if (notes !== (row.review_notes || "")) changes.push(notes ? `Notas: ${notes.slice(0, 300)}` : "Notas borradas");

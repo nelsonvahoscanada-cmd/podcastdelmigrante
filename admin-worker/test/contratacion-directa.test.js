@@ -47,7 +47,7 @@ test("con los materiales recibidos se aplican las reglas de siempre", async () =
   assert.match((await r.json()).error, /sin pago confirmado/);
   e.DIRECTORIO_DB._db.prepare("INSERT INTO business_memberships (id, application_id, plan, status, business_name, created_at, updated_at) VALUES ('MEM-DIRECTA', ?, 'PREMIUM_PAID', 'en_revision', 'Sabores', 'x', 'x')").run(ID);
   e.DIRECTORIO_DB._db.prepare("INSERT INTO billing_audit (at, actor, action, membership_id) VALUES ('x', 'stripe', 'primer_pago_confirmado', 'MEM-DIRECTA')").run();
-  assert.equal((await estado(e, { status: "aprobada", ownerApproved: true })).status, 200);
+  assert.equal((await estado(e, { status: "aprobada", ownerApproved: true, aprobacion: { medio: "correo", fecha: "2026-12-31", referencia: "Respuesta al correo de la vista previa" } })).status, 200);
 });
 
 test("las solicitudes del formulario actual (sin canal) no cambian", () => {

@@ -13,6 +13,7 @@
     rechazada: "Rechazada",
     duplicada: "Duplicada",
   };
+  const MEDIO_APR = { correo: "Correo electrónico", whatsapp: "WhatsApp", telefono: "Teléfono", en_persona: "En persona", otro: "Otro" };
   const MAIL = { enviado: "Enviado", error: "Error", pendiente: "Pendiente" };
   const ACTION = { recibida: "Solicitud recibida", correos: "Correos", estado: "Cambio de estado", revision: "Revisión" };
   /* Contratación directa (CD-03): etapas. «Iniciada» NO es un pago. */
@@ -21,6 +22,7 @@
     pagada_materiales_pendientes: ["Pago confirmado · materiales pendientes", "en_revision", "El sistema de pagos confirmó el primer pago. Pide los materiales al cliente y regístralos aquí."],
     materiales_completos: ["Materiales completos", "aprobada", "Prepara la vista previa y envíasela al cliente. Aprobar y publicar siguen siendo pasos manuales."],
   };
+  const RECONF = " La confirmación de materiales quedó sin efecto: vuelve a marcarlos como completos antes de aprobar.";
   const ENLACE = { pendiente: "Enlace de pago vigente", vencido: "Enlace de pago vencido", usado: "Enlace de pago usado", revocado: "Enlace de pago revocado", sin_enlace: "Sin enlace de pago" };
   const CAMPOS_MAT = [
     ["title", "Cargo o especialidad (opcional)", "text", 120],
@@ -293,7 +295,10 @@
     if (!d) return "";
     const [titulo, clase, texto] = ETAPA[d.etapa] || ETAPA.iniciada;
     const extras = a.extra_images || [];
-    const campos = CAMPOS_MAT.map(([k, label, tipo, max]) =>
+    /* C-2: persona natural: servicios opcionales y contacto público. */
+    const persona = a.contratante_tipo === "persona";
+    const etiqueta = (k, label) => (persona && k === "services" ? "Qué ofrece o qué quiere mostrar (opcional, máx. 500)" : label);
+    const campos = CAMPOS_MAT.map(([k, label0, tipo, max]) => [k, etiqueta(k, label0), tipo, max]).map(([k, label, tipo, max]) =>
       tipo === "area"
         ? `<label>${esc(label)}<textarea name="${k}" rows="3" maxlength="${max}">${esc(a[k] || "")}</textarea><span class="sol-err" data-err="${k}" hidden></span></label>`
         : `<label>${esc(label)}<input name="${k}" type="${tipo === "tel" ? "tel" : "text"}" maxlength="${max}" value="${esc(a[k] || "")}"><span class="sol-err" data-err="${k}" hidden></span></label>`
@@ -301,6 +306,7 @@
     const edit = d.editable
       ? `<form class="sol-form mt" id="matForm">
           <h4>Textos y contacto</h4>
+          ${persona ? `<p class="card__hint">Persona natural: basta con un contacto público (teléfono, WhatsApp, página o una red social).</p>` : ""}
           <div class="sol-form__row sol-form__row--mat">${campos}</div>
           <div class="sol-form__actions"><button class="btn btn--primary" type="submit">Guardar textos</button></div>
         </form>
@@ -388,14 +394,14 @@
       const res = await fetch(base, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) });
       const out = await res.json().catch(() => ({}));
       if (!res.ok) { errores(f, out.errors); return setStatus(out.error || `Error ${res.status}`, true); }
-      listo("Textos guardados.");
+      listo(`Textos guardados.${out.reconfirmar ? RECONF : ""}`);
     });
     const subir = async (slot, kind, file) => {
       if (!file) return setStatus("Elige un archivo.", true);
       if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setStatus("Formato no admitido: usa JPG, PNG o WebP.", true);
       try {
         await api(`${base}/imagen?slot=${encodeURIComponent(slot)}${kind ? `&kind=${encodeURIComponent(kind)}` : ""}`, { method: "POST", headers: { "Content-Type": file.type, Accept: "application/json" }, body: file });
-        listo("Imagen guardada.");
+        listo(`Imagen guardada.${a.materials_received_at ? RECONF : ""}`);
       } catch (e) {
         setStatus(e.message, true);
       }
@@ -404,7 +410,7 @@
     $("#matExtra").addEventListener("submit", (ev) => { ev.preventDefault(); if (ev.target.file) subir(String((a.extra_images || []).length + 1), "", ev.target.file.files[0]); });
     $("#matExtra").querySelectorAll("[data-quitar]").forEach((b) => b.addEventListener("click", async () => {
       if (!window.confirm(`¿Quitar la fotografía adicional ${b.dataset.quitar}?`)) return;
-      try { await postJson(`${base}/quitar`, { n: Number(b.dataset.quitar) }); listo("Fotografía quitada."); } catch (e) { setStatus(e.message, true); }
+      try { await postJson(`${base}/quitar`, { n: Number(b.dataset.quitar) }); listo(`Fotografía quitada.${a.materials_received_at ? RECONF : ""}`); } catch (e) { setStatus(e.message, true); }
     }));
     $("#matOk").addEventListener("submit", async (ev) => {
       ev.preventDefault();
@@ -470,6 +476,12 @@
           <h3>Revisión</h3>
           <label>Estado <select name="status">${options}</select></label>
           <label class="sol-check"><input type="checkbox" name="ownerApproved"${a.owner_approved ? " checked" : ""}> El empresario aprobó la vista previa de su perfil</label>
+          ${a.canal === "directo" && a.status !== "aprobada" && a.status !== "publicada" ? `<fieldset class="sol-form__row" id="aprobacion">
+            <legend>Para aprobar: cómo aprobó el cliente la vista previa (queda en el historial)</legend>
+            <label>Medio <select name="aprMedio"><option value="">—</option>${Object.entries(MEDIO_APR).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
+            <label>Fecha <input name="aprFecha" type="date"></label>
+            <label>Referencia <input name="aprRef" maxlength="200" placeholder="Respuesta al correo de la vista previa"></label>
+          </fieldset>` : ""}
           <div class="sol-form__row">
             <label>BIZ-id publicado <input name="businessId" value="${esc(a.business_id || "")}" placeholder="BIZ-003" pattern="BIZ-\\d{3,6}"></label>
             <label>Slug publicado <input name="businessSlug" value="${esc(a.business_slug || "")}" placeholder="nombre-apellido"></label>
@@ -500,7 +512,7 @@
           await api(`/api/solicitudes/${encodeURIComponent(a.id)}/estado`, {
             method: "POST",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body: JSON.stringify({ status: f.status.value, ownerApproved: f.ownerApproved.checked, businessId: f.businessId.value, businessSlug: f.businessSlug.value, notes: f.notes.value }),
+            body: JSON.stringify({ status: f.status.value, ownerApproved: f.ownerApproved.checked, businessId: f.businessId.value, businessSlug: f.businessSlug.value, notes: f.notes.value, ...(f.aprMedio ? { aprobacion: { medio: f.aprMedio.value, fecha: f.aprFecha.value, referencia: f.aprRef.value } } : {}) }),
           });
           setStatus("Cambios guardados.");
           loadList(a.id);
