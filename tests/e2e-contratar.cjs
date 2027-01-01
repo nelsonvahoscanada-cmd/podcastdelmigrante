@@ -48,6 +48,7 @@ async function llenar(pg, d) {
   if (d.categoryOther) await pg.fill("#ctOther", d.categoryOther);
   await pg.check("input[name=declaracion]");
   await pg.check("input[name=consentData]");
+  await pg.check("input[name=autorizaCobros]"); /* CD-03: autorización de cobros recurrentes (P-4) */
 }
 
 (async () => {

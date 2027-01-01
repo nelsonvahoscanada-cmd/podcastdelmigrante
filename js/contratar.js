@@ -27,7 +27,7 @@ const UI = {
     revisar: "Revisa los campos marcados.",
     red: "No pudimos conectar con el servidor. Revisa tu conexión: tus datos siguen en el formulario.",
     verificar: "Marca la casilla de verificación de Cloudflare para continuar.",
-    redirigiendo: "Listo. Te llevamos al pago seguro…",
+    redirigiendo: "Listo. Te llevamos al pago seguro… También te enviamos una copia del enlace a tu correo.",
     elegir: { category: "Elige una categoría", province: "Elige la provincia o territorio" },
   },
   en: {
@@ -36,7 +36,7 @@ const UI = {
     revisar: "Check the highlighted fields.",
     red: "We could not reach the server. Check your connection: your details are still in the form.",
     verificar: "Tick the Cloudflare verification box to continue.",
-    redirigiendo: "Done. Taking you to secure payment…",
+    redirigiendo: "Done. Taking you to secure payment… We also sent a copy of the link to your email.",
     elegir: { category: "Choose a category", province: "Choose the province or territory" },
   },
 }[lang];
@@ -106,6 +106,20 @@ function aplicarTipo() {
   $("#ctNameHint").textContent = ayuda;
   $("#ctDeclText").textContent = T.declaracion[tipo];
   $("#ctName").setAttribute("autocomplete", tipo === "persona" ? "name" : "organization");
+  /* Persona natural: las categorías del directorio son comerciales; se propone
+     «Otra categoría» y se pregunta cómo quiere presentarse (sin cambiar la lista). */
+  const otraLabel = $("#ctOtherLabel");
+  const otraHint = $("#ctOtherHint");
+  if (otraLabel && !otraLabel.dataset.base) otraLabel.dataset.base = otraLabel.firstChild.nodeValue;
+  if (tipo === "persona") {
+    if (otraLabel) otraLabel.firstChild.nodeValue = T.otraPersona[0] + " ";
+    if (otraHint) { otraHint.textContent = T.otraPersona[1]; otraHint.hidden = false; }
+    const cat = $("#ctCategory");
+    if (!cat.value) { cat.value = "otra"; $("#ctOtherBox").hidden = false; }
+  } else {
+    if (otraLabel) otraLabel.firstChild.nodeValue = otraLabel.dataset.base;
+    if (otraHint) otraHint.hidden = true;
+  }
 }
 
 function mostrarEstado(texto, tipo = "error") {
@@ -139,6 +153,7 @@ function datos() {
   for (const [k, v] of fd.entries()) o[k] = v;
   o.declaracion = !!fd.get("declaracion");
   o.consentData = !!fd.get("consentData");
+  o.autorizaCobros = !!fd.get("autorizaCobros");
   o.idempotencyKey = clave;
   o.lang = lang;
   /* Modo piloto: el código de invitación va en el fragmento (#inv=…), nunca en la dirección. */

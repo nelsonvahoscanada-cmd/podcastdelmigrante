@@ -6,7 +6,8 @@
 
   Seis datos (Plan Maestro V1.0, sección 3) + tipo de contratante +
   declaración de admisión adaptada a cada tipo + autorización de datos
-  (texto vigente directorio-2026-11-v4, reutilizado sin cambios).
+  (texto vigente directorio-2026-11-v4, reutilizado sin cambios) +
+  autorización de cobros recurrentes P-4 (CD-03 simplificado).
 
   Reglas de los campos: las de solicitud-core.js (LIMITS, EMAIL_RE,
   CATEGORIES, PROVINCES), que no se modifican.
@@ -18,6 +19,11 @@ import { CATEGORIES, PROVINCES, EMAIL_RE, LIMITS } from "./solicitud-core.js";
 
 export const ADMISSION_VERSION = "admision-2026-12-v1";
 export const CONSENT_VERSION = "directorio-2026-11-v4";
+/* Autorización expresa de cobros recurrentes (P-4), texto aprobado para
+   desarrollo (CD-03 simplificado, S-3). Su activación queda sujeta a la
+   revisión jurídica. Las cifras deben coincidir con PRICE_LABEL de pagos.js
+   (lo comprueba una prueba). */
+export const AUTORIZACION_VERSION = "autorizacion-cobros-2026-12-v1";
 
 /* Tipos de contratante. Ninguno exige empresa constituida, número de empresa,
    GST/HST ni razón social. «persona»: persona natural, aunque no tenga una
@@ -57,6 +63,8 @@ export const TEXTOS = {
       persona: "Declaro que resido en Canadá, que contrato a título personal, que el uso que daré a mi miniweb es lícito y que la información que envío es verdadera, no es engañosa y no infringe derechos de terceros, como exigen los Términos y condiciones.",
     },
     consentimiento: "Autorizo a eRadio Global Corp. (El Podcast del Migrante) a tratar los datos de esta solicitud para gestionarla, como se explica en la Política de privacidad, incluido su tratamiento por Cloudflare, Resend y Gmail (Google), que puede ocurrir fuera de Canadá.",
+    autorizacion: "Autorizo a eRadio Global Corp. a realizar cobros recurrentes de $24.99 CAD mensuales a través de Stripe, utilizando la tarjeta que registre, hasta que cancele mi suscripción conforme a estas condiciones y a los Términos y condiciones.",
+    otraPersona: ["¿Cómo quieres presentarte?", "Por ejemplo: artista, creador de contenido, conferencista, proyecto comunitario."],
     errores: {
       tipo: "Elige cómo vas a contratar.",
       name: "Escribe el nombre.",
@@ -68,6 +76,7 @@ export const TEXTOS = {
       categoryOther: "Indica a qué te dedicas.",
       declaracion: "Para continuar, confirma la declaración.",
       consentData: "Necesitamos tu autorización para tratar estos datos.",
+      autorizaCobros: "Para contratar, autoriza los cobros mensuales recurrentes.",
       max: (n) => `Máximo ${n} caracteres.`,
       idempotencyKey: "Solicitud no válida. Recarga la página.",
     },
@@ -92,6 +101,8 @@ export const TEXTOS = {
       persona: "I declare that I reside in Canada, that I subscribe in a personal capacity, that my use of the mini website will be lawful, and that the information I submit is true, not misleading and does not infringe third-party rights, as required by the Terms and Conditions.",
     },
     consentimiento: "I authorize eRadio Global Corp. (El Podcast del Migrante) to process the data in this request to manage it, as explained in the Privacy Policy, including its processing by Cloudflare, Resend and Gmail (Google), which may take place outside Canada.",
+    autorizacion: "I authorize eRadio Global Corp. to process recurring monthly charges of $24.99 CAD through Stripe, using the card I register, until I cancel my subscription in accordance with these terms and the Terms and Conditions.",
+    otraPersona: ["How do you want to present yourself?", "For example: artist, content creator, speaker, community project."],
     errores: {
       tipo: "Choose how you are subscribing.",
       name: "Enter the name.",
@@ -103,6 +114,7 @@ export const TEXTOS = {
       categoryOther: "Tell us what you do.",
       declaracion: "To continue, confirm the declaration.",
       consentData: "We need your authorization to process this data.",
+      autorizaCobros: "To subscribe, authorize the recurring monthly charges.",
       max: (n) => `Maximum ${n} characters.`,
       idempotencyKey: "Invalid request. Reload the page.",
     },
@@ -129,6 +141,7 @@ export function normalizar(raw) {
     categoryOther: one(g("categoryOther")),
     declaracion: checked(g("declaracion")),
     consentData: checked(g("consentData")),
+    autorizaCobros: checked(g("autorizaCobros")),
     honey: one(g("company_website")),
     idempotencyKey: one(g("idempotencyKey")),
   };
@@ -153,8 +166,19 @@ export function validar(input, lang = "es") {
   } else d.categoryOther = "";
   if (!d.declaracion) e.declaracion = E.declaracion;
   if (!d.consentData) e.consentData = E.consentData;
+  if (!d.autorizaCobros) e.autorizaCobros = E.autorizaCobros;
   if (!/^[A-Za-z0-9-]{16,64}$/.test(d.idempotencyKey || "")) e.idempotencyKey = E.idempotencyKey;
   return { data: d, errors: e };
+}
+
+/* Textos exactos que la persona acepta en este envío (para las constancias). */
+export function textosAceptados(lang, tipo) {
+  const T = TEXTOS[idioma(lang)];
+  return [
+    { kind: `declaracion:${tipo}`, version: ADMISSION_VERSION, texto: T.declaracion[tipo] },
+    { kind: "datos", version: CONSENT_VERSION, texto: T.consentimiento },
+    { kind: "autorizacion_cobros", version: AUTORIZACION_VERSION, texto: T.autorizacion },
+  ];
 }
 
 export function categorias(lang) {

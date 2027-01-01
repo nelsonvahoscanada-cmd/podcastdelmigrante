@@ -225,3 +225,21 @@ summary { cursor: pointer; color: var(--verde-oscuro); font-weight: 600; font-si
 .badge--gracia_vencida, .badge--cancelada, .badge--enlace_vencido { background: #fdecea; color: var(--rojo); }
 .badge--sin_suscripcion, .badge--sin_enlace { background: var(--gris-100); color: var(--gris-800); }
 .fac-table td:last-child:not(.num) { text-align: left; }
+
+/* ---------- Contratación directa (CD-03) ---------- */
+.badge--directo { background: #e8f4d4; color: #35540a; margin-left: 4px; }
+.sol-directa h4 { margin: 0; font-size: 15px; }
+.sol-etapa { margin: 6px 0 12px; padding: 10px 12px; border-radius: 6px; font-size: 14px; line-height: 1.45; }
+.sol-etapa--iniciada { background: #fff4d6; color: #5c4100; border: 1px solid #f0d48a; }
+.sol-etapa--pagada_materiales_pendientes { background: #e3eefb; color: #173f6e; border: 1px solid #b9d1ef; }
+.sol-etapa--materiales_completos { background: var(--verde-suave); color: var(--verde-oscuro); border: 1px solid #b9d98c; }
+.sol-form__row--mat label:has(textarea) { grid-column: 1 / -1; }
+.sol-err { color: var(--rojo); font-size: 12px; font-weight: 600; }
+.sol-extras { margin: 0; padding-left: 18px; font-size: 14px; }
+.sol-extras li { margin: 4px 0; }
+.btn--sm { padding: 2px 8px; font-size: 12px; margin-left: 6px; }
+.preview__vacia { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 120px; margin: 0; color: var(--gris-600); font-size: 13px; }
+.sol-constancia { border-top: 1px solid var(--gris-200, #e5e5e5); padding-top: 10px; }
+.sol-textos { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.sol-textos li { margin: 0 0 8px; }
+.sol-textos q { color: var(--gris-800, #333); }

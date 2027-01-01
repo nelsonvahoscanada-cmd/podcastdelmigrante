@@ -15,6 +15,26 @@
   };
   const MAIL = { enviado: "Enviado", error: "Error", pendiente: "Pendiente" };
   const ACTION = { recibida: "Solicitud recibida", correos: "Correos", estado: "Cambio de estado", revision: "Revisión" };
+  /* Contratación directa (CD-03): etapas. «Iniciada» NO es un pago. */
+  const ETAPA = {
+    iniciada: ["Iniciada · pago pendiente", "pendiente", "El cliente completó el formulario y recibió su enlace de pago. Todavía NO hay un pago confirmado: no prepares la miniweb."],
+    pagada_materiales_pendientes: ["Pago confirmado · materiales pendientes", "en_revision", "El sistema de pagos confirmó el primer pago. Pide los materiales al cliente y regístralos aquí."],
+    materiales_completos: ["Materiales completos", "aprobada", "Prepara la vista previa y envíasela al cliente. Aprobar y publicar siguen siendo pasos manuales."],
+  };
+  const ENLACE = { pendiente: "Enlace de pago vigente", vencido: "Enlace de pago vencido", usado: "Enlace de pago usado", revocado: "Enlace de pago revocado", sin_enlace: "Sin enlace de pago" };
+  const CAMPOS_MAT = [
+    ["title", "Cargo o especialidad (opcional)", "text", 120],
+    ["summary", "Reseña corta (máx. 300)", "area", 300],
+    ["services", "Productos o servicios principales (máx. 500)", "area", 500],
+    ["phone", "Teléfono", "tel", 40],
+    ["whatsapp", "WhatsApp (con código de país)", "tel", 40],
+    ["website", "Página web", "text", 300],
+    ["address", "Dirección comercial (opcional)", "text", 200],
+    ["instagram", "Instagram", "text", 300],
+    ["facebook", "Facebook", "text", 300],
+    ["tiktok", "TikTok", "text", 300],
+    ["linkedin", "LinkedIn", "text", 300],
+  ];
   const CHANNEL = { correo: "Correo electrónico", telefono: "Teléfono", whatsapp: "WhatsApp", otro: "Otro" };
   const DEL_STATUS = { programada: "Programada", cancelada: "Cancelada", ejecutada: "Ejecutada" };
   const $ = (s, r = document) => r.querySelector(s);
@@ -77,6 +97,7 @@
                 <span class="badge badge--${esc(a.status)}">${esc(STATUS[a.status] || a.status)}</span>
                 ${a.internal_email_status === "error" || a.confirmation_email_status === "error" ? '<span class="badge badge--error">Correo con error</span>' : ""}
                 ${a.deletion_pending ? '<span class="badge badge--error">Eliminación programada</span>' : ""}
+                ${a.canal === "directo" ? `<span class="badge badge--directo">Contratación directa</span>${a.materials_received_at ? "" : '<span class="badge badge--pendiente">Materiales pendientes</span>'}` : ""}
               </button></li>`
             )
             .join("")
@@ -97,14 +118,14 @@
     ].filter(Boolean);
     const social = ["instagram", "facebook", "tiktok", "linkedin"].filter((k) => a[k]);
     return `<div class="preview">
-      <div class="preview__media${a.image_kind === "logo" ? " preview__media--logo" : ""}"><img src="/api/solicitudes/${esc(a.id)}/imagen" alt="Imagen enviada"></div>
+      <div class="preview__media${a.image_kind === "logo" ? " preview__media--logo" : ""}">${Number(a.image_bytes) > 0 ? `<img src="/api/solicitudes/${esc(a.id)}/imagen?v=${esc(a.updated_at || "")}" alt="Imagen enviada">` : '<p class="preview__vacia">Imagen pendiente</p>'}</div>
       <div class="preview__body">
         <span class="preview__label">Perfil empresarial · vista previa</span>
         <h3 class="preview__name">${esc(a.image_kind === "foto" && a.representative && a.representative.toLowerCase() !== a.name.toLowerCase() ? a.representative : a.name)}</h3>
         ${a.title ? `<p class="preview__title">${esc(a.title)}</p>` : ""}
         ${a.image_kind === "foto" && a.representative.toLowerCase() !== a.name.toLowerCase() ? `<p class="preview__company">${esc(a.name)}</p>` : ""}
         <p class="preview__place">${esc(a.city)}, ${esc(a.province)}</p>
-        <p class="preview__summary">${esc(a.summary)}</p>
+        <p class="preview__summary">${esc(a.summary || "Reseña pendiente.")}</p>
         <div class="preview__buttons">${buttons.map((b) => `<span class="preview__btn">${esc(b)}</span>`).join("")}</div>
         ${social.length ? `<p class="preview__social">Redes: ${social.map((k) => esc(k[0].toUpperCase() + k.slice(1))).join(" · ")}</p>` : ""}
         <p class="preview__qr">+ Código QR «Visita mi perfil» y «Guarda mi contacto» (se generan al publicar).</p>
@@ -267,10 +288,140 @@
     }
   }
 
+  /* ---------- Contratación directa: etapa y materiales (CD-03) ---------- */
+  function directaHtml(a, d) {
+    if (!d) return "";
+    const [titulo, clase, texto] = ETAPA[d.etapa] || ETAPA.iniciada;
+    const extras = a.extra_images || [];
+    const campos = CAMPOS_MAT.map(([k, label, tipo, max]) =>
+      tipo === "area"
+        ? `<label>${esc(label)}<textarea name="${k}" rows="3" maxlength="${max}">${esc(a[k] || "")}</textarea><span class="sol-err" data-err="${k}" hidden></span></label>`
+        : `<label>${esc(label)}<input name="${k}" type="${tipo === "tel" ? "tel" : "text"}" maxlength="${max}" value="${esc(a[k] || "")}"><span class="sol-err" data-err="${k}" hidden></span></label>`
+    ).join("");
+    const edit = d.editable
+      ? `<form class="sol-form mt" id="matForm">
+          <h4>Textos y contacto</h4>
+          <div class="sol-form__row sol-form__row--mat">${campos}</div>
+          <div class="sol-form__actions"><button class="btn btn--primary" type="submit">Guardar textos</button></div>
+        </form>
+        <form class="sol-form mt" id="matImg">
+          <h4>Imagen principal</h4>
+          <div class="sol-form__row">
+            <label>Tipo <select name="kind"><option value="logo"${a.image_kind === "logo" ? " selected" : ""}>Logotipo</option><option value="foto"${a.image_kind === "foto" ? " selected" : ""}>Fotografía</option></select></label>
+            <label>Archivo (JPG, PNG o WebP · máx. 5 MB · mín. 300 px) <input name="file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+          </div>
+          <div class="sol-form__actions"><button class="btn btn--primary" type="submit">${Number(a.image_bytes) > 0 ? "Reemplazar imagen" : "Subir imagen"}</button></div>
+        </form>
+        <form class="sol-form mt" id="matExtra">
+          <h4>Fotografías adicionales (opcional, hasta 3)</h4>
+          ${extras.length ? `<ul class="sol-extras">${extras.map((x) => `<li><a href="/api/solicitudes/${esc(a.id)}/adicional/${x.n}" target="_blank" rel="noopener">Fotografía ${x.n}</a> · ${x.width}×${x.height} px <button class="btn btn--outline btn--sm" type="button" data-quitar="${x.n}">Quitar</button></li>`).join("")}</ul>` : ""}
+          ${extras.length < 3 ? `<label>Añadir fotografía ${extras.length + 1} <input name="file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+          <div class="sol-form__actions"><button class="btn btn--outline" type="submit">Añadir fotografía</button></div>` : ""}
+        </form>
+        <form class="sol-form mt" id="matOk">
+          <h4>Materiales completos</h4>
+          <p class="card__hint">${d.faltan.length ? `Falta: ${esc(d.faltan.join(", "))}.` : "Están todos los materiales necesarios."} Marcar los materiales como completos <strong>no aprueba ni publica</strong> la miniweb.</p>
+          <label>¿Cómo los envió el cliente? <input name="origen" maxlength="200" placeholder="Correo del cliente del 05-01-2027" required></label>
+          <label class="sol-check"><input type="checkbox" name="derechos"> El cliente declaró tener derecho a usar las imágenes</label>
+          <label class="sol-check"><input type="checkbox" name="publicacion"> El cliente autorizó publicar la información comercial</label>
+          <div class="sol-form__actions"><button class="btn btn--primary" type="submit"${d.faltan.length ? " disabled" : ""}>Marcar materiales completos</button></div>
+        </form>`
+      : `<p class="card__hint mt">La solicitud está «${esc(STATUS[a.status] || a.status)}»: sus materiales ya no se editan aquí.</p>`;
+    return `<div class="card sol-directa" id="directa">
+      <div class="sol-detail__head"><h3>Contratación directa</h3><span class="badge badge--${clase}">${esc(titulo)}</span></div>
+      <p class="sol-etapa sol-etapa--${esc(d.etapa)}">${esc(texto)}</p>
+      <table class="table sol-table"><tbody>
+        ${row("Pago", d.pago === "confirmado" ? "Confirmado por el sistema de pagos" : "Pendiente (no hay pago confirmado)")}
+        ${row("Enlace de pago", ENLACE[d.enlace] || d.enlace)}
+        ${row("Materiales", d.materialesCompletos ? `Completos · confirmados el ${fmtDate(d.materialesConfirmados)}` : d.faltan.length ? `Pendientes: ${d.faltan.join(", ")}` : "Pendiente de confirmar")}
+      </tbody></table>
+      ${edit}
+      <h4 class="mt">Constancias de aceptación</h4>
+      <p class="card__hint">Texto exacto, versión, idioma, fecha e identidad de cada aceptación (declaración, datos y autorización de cobros recurrentes), con su comprobación de integridad.</p>
+      <button class="btn btn--outline" type="button" id="verConstancias">Ver constancias</button>
+      <div id="constancias"></div>
+    </div>`;
+  }
+
+  function constanciasHtml(lista) {
+    if (!lista.length) return '<p class="card__hint mt">Sin constancias registradas.</p>';
+    const KIND = { datos: "Autorización de datos", autorizacion_cobros: "Autorización de cobros recurrentes" };
+    return lista.map((c) => `<div class="sol-constancia mt">
+      <p><span class="badge badge--${c.integra && c.enHistorial ? "aprobada" : "error"}">${c.integra && c.enHistorial ? "Íntegra" : "Revisar"}</span>
+        ${esc(fmtDate(c.accepted_at))} · ${esc(c.lang === "en" ? "inglés" : "español")} · ${esc((c.identidad || {}).responsable || "")} (${esc((c.identidad || {}).contratante_tipo || "")})</p>
+      <table class="table sol-table"><tbody>
+        ${row("Registro", c.key)}
+        ${row("Huella del registro", c.huella)}
+        ${row("Anotada en el historial", c.enHistorial ? "Sí, coincide" : "No coincide")}
+        ${row("Membresía · enlace", `${c.membership_id || "—"} · ${c.payment_link_id || "—"}`)}
+        ${c.enlace ? row("Enlace de pago", `${c.enlace.estado}${c.enlace.sesion ? ` · sesión ${c.enlace.sesion.slice(0, 18)}…` : " · sin sesión de pago todavía"}${c.enlace.condiciones ? ` · condiciones ${c.enlace.condiciones}` : ""}`) : ""}
+      </tbody></table>
+      <ul class="sol-textos">${c.textos.map((t) => `<li><strong>${esc(KIND[t.kind] || "Declaración (" + t.kind.split(":")[1] + ")")}</strong> · ${esc(t.version)} · ${t.coincide ? "huella verificada" : "HUELLA DISTINTA"}<br><q>${esc(t.texto)}</q></li>`).join("")}</ul>
+    </div>`).join("");
+  }
+
+  function bindDirecta(a, d) {
+    if (!d) return;
+    $("#verConstancias").addEventListener("click", async () => {
+      try {
+        const { constancias } = await api(`/api/solicitudes/${encodeURIComponent(a.id)}/constancias`);
+        $("#constancias").innerHTML = constanciasHtml(constancias);
+      } catch (e) {
+        setStatus(e.message, true);
+      }
+    });
+    if (!d.editable) return;
+    const base = `/api/solicitudes/${encodeURIComponent(a.id)}/materiales`;
+    const listo = async (msg) => { await openDetail(a.id); loadList(); setStatus(msg); };
+    const errores = (f, errs) => {
+      f.querySelectorAll(".sol-err").forEach((el) => { el.hidden = true; el.textContent = ""; });
+      for (const [k, msg] of Object.entries(errs || {})) {
+        const el = f.querySelector(`[data-err="${k}"]`);
+        if (el) { el.textContent = msg; el.hidden = false; }
+      }
+    };
+    $("#matForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const f = ev.target;
+      const data = {};
+      for (const [k] of CAMPOS_MAT) data[k] = f[k].value;
+      const res = await fetch(base, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) { errores(f, out.errors); return setStatus(out.error || `Error ${res.status}`, true); }
+      listo("Textos guardados.");
+    });
+    const subir = async (slot, kind, file) => {
+      if (!file) return setStatus("Elige un archivo.", true);
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return setStatus("Formato no admitido: usa JPG, PNG o WebP.", true);
+      try {
+        await api(`${base}/imagen?slot=${encodeURIComponent(slot)}${kind ? `&kind=${encodeURIComponent(kind)}` : ""}`, { method: "POST", headers: { "Content-Type": file.type, Accept: "application/json" }, body: file });
+        listo("Imagen guardada.");
+      } catch (e) {
+        setStatus(e.message, true);
+      }
+    };
+    $("#matImg").addEventListener("submit", (ev) => { ev.preventDefault(); subir("principal", ev.target.kind.value, ev.target.file.files[0]); });
+    $("#matExtra").addEventListener("submit", (ev) => { ev.preventDefault(); if (ev.target.file) subir(String((a.extra_images || []).length + 1), "", ev.target.file.files[0]); });
+    $("#matExtra").querySelectorAll("[data-quitar]").forEach((b) => b.addEventListener("click", async () => {
+      if (!window.confirm(`¿Quitar la fotografía adicional ${b.dataset.quitar}?`)) return;
+      try { await postJson(`${base}/quitar`, { n: Number(b.dataset.quitar) }); listo("Fotografía quitada."); } catch (e) { setStatus(e.message, true); }
+    }));
+    $("#matOk").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const f = ev.target;
+      try {
+        await postJson(`${base}/confirmar`, { origen: f.origen.value, derechos: f.derechos.checked, publicacion: f.publicacion.checked });
+        listo("Materiales marcados como completos. La solicitud sigue en revisión: nada se aprobó ni se publicó.");
+      } catch (e) {
+        setStatus(e.message, true);
+      }
+    });
+  }
+
   async function openDetail(id) {
     document.querySelectorAll(".sol-item").forEach((b) => b.classList.toggle("is-active", b.dataset.id === id));
     try {
-      const { application: a, history: events, deletion } = await api(`/api/solicitudes/${encodeURIComponent(id)}`);
+      const { application: a, history: events, deletion, directa } = await api(`/api/solicitudes/${encodeURIComponent(id)}`);
       history.replaceState(null, "", `/solicitudes?id=${encodeURIComponent(a.id)}`);
       const options = [a.status].concat(a.transitions).map((s) => `<option value="${esc(s)}"${s === a.status ? " selected" : ""}>${esc(STATUS[s] || s)}</option>`).join("");
       $("#detail").innerHTML = `
@@ -293,7 +444,7 @@
             ${row("Facebook", a.facebook, safeUrl(a.facebook))}
             ${row("TikTok", a.tiktok, safeUrl(a.tiktok))}
             ${row("LinkedIn", a.linkedin, safeUrl(a.linkedin))}
-            ${row("Imagen", `${a.image_kind === "logo" ? "Logotipo" : "Fotografía"} · ${a.image_width}×${a.image_height} px · ${Math.round(a.image_bytes / 1024)} KB`, `/api/solicitudes/${a.id}/imagen`)}
+            ${Number(a.image_bytes) > 0 ? row("Imagen", `${a.image_kind === "logo" ? "Logotipo" : "Fotografía"} · ${a.image_width}×${a.image_height} px · ${Math.round(a.image_bytes / 1024)} KB`, `/api/solicitudes/${a.id}/imagen`) : row("Imagen", "Pendiente")}
             ${(a.extra_images || []).map((x) => row(`Fotografía adicional ${x.n}`, `${x.width}×${x.height} px · ${Math.round(x.bytes / 1024)} KB`, `/api/solicitudes/${a.id}/adicional/${x.n}`)).join("")}
             ${row("Correo interno", MAIL[a.internal_email_status] || a.internal_email_status)}
             ${row("Confirmación al empresario", MAIL[a.confirmation_email_status] || a.confirmation_email_status)}
@@ -302,10 +453,12 @@
             ${row("Última revisión", a.reviewed_by ? `${a.reviewed_by} · ${fmtDate(a.reviewed_at)}` : "")}
           </tbody></table>
           <h3 class="mt">Reseña</h3>
-          <p class="sol-summary">${esc(a.summary)}</p>
+          <p class="sol-summary">${esc(a.summary || "Pendiente.")}</p>
           ${a.services ? `<h3 class="mt">Productos o servicios principales</h3><p class="sol-summary">${esc(a.services)}</p>` : ""}
           ${a.notes ? `<h3 class="mt">Información adicional (privada)</h3><p class="sol-summary">${esc(a.notes)}</p>` : ""}
         </div>
+
+        ${directaHtml(a, directa)}
 
         <div class="card">
           <h3>Vista previa del perfil</h3>
@@ -338,6 +491,7 @@
         ${deletionHtml(a, deletion)}`;
 
       bindDeletion(a);
+      bindDirecta(a, directa);
 
       $("#statusForm").addEventListener("submit", async (ev) => {
         ev.preventDefault();

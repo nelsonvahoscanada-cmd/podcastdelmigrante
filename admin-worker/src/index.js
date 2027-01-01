@@ -16,6 +16,8 @@
     GET  /api/solicitudes/SOL-…/imagen         imagen privada (R2)
     GET  /api/solicitudes/SOL-…/adicional/1–3  fotografías adicionales privadas (R2)
     GET  /api/solicitudes/SOL-…/paquete        ficha para publicar con un Pull Request
+    GET  /api/solicitudes/SOL-…/constancias    constancias de aceptación verificadas (contratación directa)
+    POST /api/solicitudes/SOL-…/materiales[/imagen|/quitar|/confirmar]  materiales de una contratación directa
     POST /api/solicitudes/SOL-…/estado         cambio de estado (JSON, mismo origen; queda en el historial)
     POST /api/solicitudes/SOL-…/eliminacion    pedido de eliminación: programar | cancelar | ejecutar
     GET  /api/eliminaciones                    registro de pedidos de eliminación
@@ -64,6 +66,8 @@ import { canManageBilling } from "./facturacion.js";
 import { parseMonth, DEFAULT_TIMEZONE } from "./period.js";
 import { listBusinesses, businessStats, BUSINESS_ID_RE } from "./stats.js";
 import { listApplications, getApplication, applicationImage, applicationExtraImage, updateApplication, publicationPackage, applicationHistory, materialesPendientes, MATERIALES_PENDIENTES } from "./solicitudes.js";
+import { estadoDirecta, guardarTextos, subirImagen, quitarAdicional, confirmarMateriales, constancias } from "./materiales.js";
+import { LIMITS as SOL_LIMITS } from "../../js/directorio/solicitud-core.js";
 import { deletionState, scheduleDeletion, cancelDeletion, executeDeletion, listDeletions, markDeletionStep } from "./eliminaciones.js";
 import { emailConfig, sendReportEmail, MAX_BODY_BYTES } from "./reportes.js";
 import { overview, createInvitation, revokeInvitation, renewInvitation, prepareSchema, membershipAction, membershipHistory } from "./membresias.js";
@@ -162,7 +166,7 @@ function withNoStore(res) {
 }
 
 /* Únicas rutas que aceptan POST (todas JSON y del mismo origen). */
-const POST_ROUTES = [/^\/api\/solicitudes\/[^/]+\/(?:estado|eliminacion)$/, /^\/api\/eliminaciones\/[^/]+\/pasos$/, /^\/api\/reportes\/enviar$/, /^\/api\/invitaciones(?:\/instalar|\/[^/]+\/(?:revocar|renovar))?$/, /^\/api\/membresias\/[^/]+\/accion$/, F.BILLING_POST_RE];
+const POST_ROUTES = [/^\/api\/solicitudes\/[^/]+\/(?:estado|eliminacion)$/, /^\/api\/solicitudes\/[^/]+\/materiales(?:\/(?:imagen|quitar|confirmar))?$/, /^\/api\/eliminaciones\/[^/]+\/pasos$/, /^\/api\/reportes\/enviar$/, /^\/api\/invitaciones(?:\/instalar|\/[^/]+\/(?:revocar|renovar))?$/, /^\/api\/membresias\/[^/]+\/accion$/, F.BILLING_POST_RE];
 
 /* Defensa contra CSRF además de Access: mismo origen y JSON.
    Devuelve { input } o { error: Response }. */
@@ -239,6 +243,38 @@ export default {
         const img = await applicationExtraImage(env, extra[1], extra[2]);
         return img ? withSecurity(img) : deny(404, "Imagen no encontrada");
       }
+      const cons = url.pathname.match(/^\/api\/solicitudes\/([^/]+)\/constancias$/);
+      if (cons) {
+        if (identity.role !== "admin") return deny(403, "Solo administradores");
+        const lista = await constancias(env, cons[1]);
+        return lista ? json({ constancias: lista }) : deny(404, "Solicitud no encontrada");
+      }
+      /* Materiales de una contratación directa (CD-03): solo administradores, mismo origen. */
+      const mat = url.pathname.match(/^\/api\/solicitudes\/([^/]+)\/materiales(?:\/(imagen|quitar|confirmar))?$/);
+      if (mat) {
+        if (!isPost) return deny(405, "Método no permitido");
+        if (identity.role !== "admin") return deny(403, "Solo administradores");
+        const [, mid, paso] = mat;
+        let out;
+        if (paso === "imagen") {
+          /* Cuerpo binario: el Origin es obligatorio (defensa contra CSRF además de Access). */
+          if (request.headers.get("Origin") !== url.origin) return deny(403, "Origen no permitido");
+          if (!/^image\/(jpeg|png|webp)$/.test(request.headers.get("Content-Type") || "")) return deny(415, "Formato no admitido: usa JPG, PNG o WebP.");
+          if (Number(request.headers.get("Content-Length") || 0) > SOL_LIMITS.imageMaxBytes) return deny(413, "La imagen pesa demasiado (máximo 5 MB).");
+          const bytes = new Uint8Array(await request.arrayBuffer());
+          if (bytes.byteLength > SOL_LIMITS.imageMaxBytes) return deny(413, "La imagen pesa demasiado (máximo 5 MB).");
+          out = await subirImagen(env, mid, { slot: url.searchParams.get("slot") || "", kind: url.searchParams.get("kind") || "", bytes }, identity);
+        } else {
+          const { input, error } = await readJson(request, url);
+          if (error) return error;
+          if (!paso) out = await guardarTextos(env.DIRECTORIO_DB, mid, input, identity);
+          else if (paso === "quitar") out = await quitarAdicional(env, mid, input, identity);
+          else out = await confirmarMateriales(env.DIRECTORIO_DB, mid, input, identity);
+        }
+        if (!out.ok) return out.errors ? json({ error: out.error, errors: out.errors }, out.status) : deny(out.status, out.error);
+        const row = await getApplication(env.DIRECTORIO_DB, mid);
+        return json({ ok: true, application: row, directa: await estadoDirecta(env.DIRECTORIO_DB, row), history: await applicationHistory(env.DIRECTORIO_DB, mid) });
+      }
       const m = url.pathname.match(/^\/api\/solicitudes\/([^/]+)(?:\/(imagen|paquete|estado|eliminacion))?$/);
       if (!m) return deny(404, "No encontrado");
       const [, id, action] = m;
@@ -262,7 +298,7 @@ export default {
       const row = await getApplication(env.DIRECTORIO_DB, id);
       if (!row) return deny(404, "Solicitud no encontrada");
       if (action === "paquete") return materialesPendientes(row) ? deny(409, MATERIALES_PENDIENTES) : json(publicationPackage(row));
-      return json({ application: row, history: await applicationHistory(env.DIRECTORIO_DB, id), deletion: await deletionState(env.DIRECTORIO_DB, id) });
+      return json({ application: row, directa: await estadoDirecta(env.DIRECTORIO_DB, row), history: await applicationHistory(env.DIRECTORIO_DB, id), deletion: await deletionState(env.DIRECTORIO_DB, id) });
     }
 
     /* ---------- Invitaciones empresariales y membresías ---------- */

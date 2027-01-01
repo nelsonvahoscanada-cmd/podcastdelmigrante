@@ -17,6 +17,7 @@
 */
 import { categoryLabel, CATEGORIES, REQUEST_ID_RE, IMAGE_KINDS } from "../../js/directorio/solicitud-core.js";
 import { hasOpenDeletion, openDeletionIds } from "./eliminaciones.js";
+import { pagoConfirmado } from "./materiales.js";
 
 export const STATUSES = ["pendiente", "en_revision", "aprobada", "publicada", "rechazada", "duplicada"];
 const TRANSITIONS = {
@@ -46,16 +47,19 @@ function extraImagesOf(row) {
 export async function listApplications(db, status) {
   const where = STATUSES.includes(status) ? "WHERE status = ?" : "";
   const stmt = db.prepare(
-    `SELECT id, created_at, status, name, category, category_other, city, province, image_kind, internal_email_status, confirmation_email_status
-     FROM business_applications ${where} ORDER BY created_at DESC LIMIT 200`
+    `SELECT * FROM business_applications ${where} ORDER BY created_at DESC LIMIT 200`
   );
   const { results } = await (where ? stmt.bind(status) : stmt).all();
   const counts = await db.prepare("SELECT status, COUNT(*) AS n FROM business_applications GROUP BY status").all();
   const pendingDeletion = await openDeletionIds(db);
   return {
-    applications: results.map((r) =>
-      Object.assign(r, { category_label: categoryLabel({ category: r.category, categoryOther: r.category_other }), deletion_pending: pendingDeletion.has(r.id) })
-    ),
+    /* SELECT * para tolerar la falta de la migración 0009 (canal); se entregan solo estas columnas. */
+    applications: results.map((r) => ({
+      id: r.id, created_at: r.created_at, status: r.status, name: r.name, category: r.category, category_other: r.category_other, city: r.city, province: r.province,
+      image_kind: r.image_kind, internal_email_status: r.internal_email_status, confirmation_email_status: r.confirmation_email_status,
+      canal: r.canal || null, materials_received_at: r.materials_received_at || null,
+      category_label: categoryLabel({ category: r.category, categoryOther: r.category_other }), deletion_pending: pendingDeletion.has(r.id),
+    })),
     counts: Object.fromEntries(counts.results.map((c) => [c.status, c.n])),
   };
 }
@@ -95,6 +99,7 @@ export function materialesPendientes(row) {
   if (!row || row.canal !== "directo") return false;
   return !row.materials_received_at || !(Number(row.image_bytes) > 0) || !String(row.summary || "").trim();
 }
+export const PAGO_PENDIENTE = "Contratación directa sin pago confirmado: no se puede aprobar ni publicar hasta que el sistema de pagos confirme el primer pago.";
 export const MATERIALES_PENDIENTES = "Contratación directa con materiales pendientes: falta la reseña, la imagen o la confirmación de materiales. No se puede aprobar, publicar ni preparar la ficha todavía.";
 
 export async function applicationImage(env, id) {
@@ -130,6 +135,10 @@ export async function updateApplication(db, id, input, identity) {
   }
   if ((next === "aprobada" || next === "publicada") && next !== row.status && materialesPendientes(row)) {
     return { ok: false, status: 409, error: MATERIALES_PENDIENTES };
+  }
+  /* CD-03: una contratación directa solo se aprueba con el pago confirmado por el sistema de pagos. */
+  if ((next === "aprobada" || next === "publicada") && next !== row.status && row.canal === "directo" && !(await pagoConfirmado(db, id))) {
+    return { ok: false, status: 409, error: PAGO_PENDIENTE };
   }
   if (next === "aprobada" && !ownerApproved) {
     return { ok: false, status: 409, error: "Antes de aprobar, marca que el empresario aprobó la vista previa del perfil." };
